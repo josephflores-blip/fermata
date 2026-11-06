@@ -153,6 +153,29 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 #pRec[aria-pressed="true"] .recdot{animation:recblink 1s steps(2,start) infinite}
 @keyframes recblink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#pRec[aria-pressed="true"] .recdot{animation:none}}
+@media screen{
+  /* Paper modes. Own tokens (--score-*) so the app's --ink/--bg for controls are untouched.
+     Ink rules are not !important, so lit notes and hand colours (which are) still win. */
+  .viewer.paper-warm{--score-paper:#F6EEDA;--score-ink:#2A2016}
+  .viewer.paper-night{--score-paper:#17140F;--score-ink:#ECE5D3;--hand-r:#8DBBEA;--hand-l:#E8A766}
+  .viewer:is(.paper-warm,.paper-night) .pg > svg{background-color:var(--score-paper)!important}
+  .viewer:is(.paper-warm,.paper-night) .pages.single,.viewer:is(.paper-warm,.paper-night) .pages.single .pg{background:var(--score-paper)}
+  /* Black ink in any spelling, including shapes with no fill (SVG's default is black) */
+  .viewer:is(.paper-warm,.paper-night) :where(.pg svg) :is([fill="#000000"],[fill="#000"],[fill="black"],[fill="#000000ff"]),
+  .viewer:is(.paper-warm,.paper-night) :where(.pg svg) :is(path,text,rect,polygon,ellipse,circle,tspan):not([fill]){fill:var(--score-ink)}
+  .viewer:is(.paper-warm,.paper-night) :where(.pg svg) :is([stroke="#000000"],[stroke="#000"],[stroke="black"]){stroke:var(--score-ink)}
+  .viewer:is(.paper-warm,.paper-night) :where(.pg svg) :is([fill="#FFFFFF"],[fill="#ffffff"],[fill="#fff"],[fill="white"]){fill:var(--score-paper)}
+  .viewer.paper-night :where(.pg svg) text.barnum{fill:#62D2C7}
+  .viewer.paper-night .pg svg .ksmark{fill:#FF7EB3}
+  /* On dark paper the playing note must be the brightest thing, not darker than the hand colour */
+  .viewer.paper-night .pg svg g.litR path,.viewer.paper-night .pg svg g.litR rect{fill:#D2ECFF!important;stroke:#D2ECFF!important}
+  .viewer.paper-night .pg svg g.litL path,.viewer.paper-night .pg svg g.litL rect{fill:#FFDDA8!important;stroke:#FFDDA8!important}
+  .viewer.paper-night .vbody{background:#0D0B08}
+  .viewer.paper-night .vbody :is(.status,.gennote,.vnote){color:#C9C2B2}
+  /* Pages drawn as images (PDF, photos, sheets written out from MIDI) */
+  .viewer.paper-warm .pg img{filter:sepia(.3) brightness(.99)}
+  .viewer.paper-night .pg img{filter:invert(.92) hue-rotate(180deg)}
+}
 .pg svg .ksmark{display:none;fill:#C2185B;font-family:Georgia,'Times New Roman',serif;font-weight:700;pointer-events:none}
 @media screen{ .pages.keysig .pg svg .ksmark{display:inline} }
 .barhi{position:absolute;display:none;background:rgba(46,158,106,.11);box-shadow:inset 0 0 0 2px rgba(36,130,86,.55);border-radius:4px;pointer-events:none;z-index:0}
@@ -242,7 +265,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .mdots i.first.on{background:var(--brass)}
 .pages:not(.single) .pg > svg{display:block;background:#fff;box-shadow:0 0 0 1px var(--line)}
 .pg svg g.litR path,.pg svg g.litR rect{fill:#1E88C8!important;stroke:#1E88C8!important}
-.pg svg g.litL path,.pg svg g.litL rect{fill:#D9861A!important;stroke:#D9861A!important}
+.pg svg g.litL path,.pg svg g.litL rect{fill:#B86C0C!important;stroke:#B86C0C!important}
 .pg svg g.dimmed{opacity:.25}
 @media screen{
   /* Hand colours: darker shades at rest, so the brighter, bolder playing note still stands out */
@@ -352,6 +375,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
       <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
+      <label class="vsel" id="vPaperWrap">Paper <select id="vPaper" aria-label="Page colour"><option value="white">White</option><option value="warm">Warm</option><option value="night">Night</option></select></label>
       <button class="btn" id="vSave" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
         Save as PDF
@@ -2394,6 +2418,13 @@ let current=null;
 // Viewer learning-aid settings (off by default, remembered between visits)
 let handColors=readPref('md-handcol')==='1', barHighlight=readPref('md-barhi')==='1',
     keySig=readPref('md-keysig')==='1', barNums=readPref('md-barnums')==='1';
+let paper=readPref('md-paper')||'white';
+// Re-read the viewer settings (after a library backup restored them)
+function reloadViewerPrefs(){
+  handColors=readPref('md-handcol')==='1'; barHighlight=readPref('md-barhi')==='1';
+  keySig=readPref('md-keysig')==='1'; barNums=readPref('md-barnums')==='1';
+  paper=readPref('md-paper')||'white'; applyPaper();
+}
 function fillViewerHead(it){
   $('vTitle').textContent=it.title||'Untitled';
   $('vBy').textContent=[it.composer, it.level].filter(Boolean).join(', ');
@@ -2445,7 +2476,7 @@ async function openViewer(it){
   const v=$('viewer');
   v.classList.toggle('midionly', !hasSheet);
   v.classList.add('hasplayer');
-  $('vPrint').hidden=!hasSheet; $('vSave').hidden=!hasSheet; $('vHint').hidden=!hasSheet;
+  $('vPrint').hidden=!hasSheet; $('vSave').hidden=!hasSheet; $('vHint').hidden=!hasSheet; $('vPaperWrap').hidden=!hasSheet;
   $('pbar').hidden=!hasPlay;
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
@@ -2652,6 +2683,14 @@ function updateLights(){
   want.forEach((h,el)=>{ el.classList.toggle('litR',h==='R'); el.classList.toggle('litL',h==='L'); });
   litEls=new Set(want.keys());
 }
+// Page colour: white, warm paper, or night (light notes on dark). Styling only, never redraws.
+function applyPaper(){
+  if(['white','warm','night'].indexOf(paper)<0) paper='white';
+  $('vPaper').value=paper;
+  const v=$('viewer'); v.classList.toggle('paper-warm',paper==='warm'); v.classList.toggle('paper-night',paper==='night');
+}
+$('vPaper').addEventListener('change',()=>{ paper=$('vPaper').value; writePref('md-paper',paper); applyPaper(); });
+applyPaper();
 // Colour each hand's notes (blue right, orange left). Styling only, so it switches instantly.
 function applyHandColors(){
   $('vHands').setAttribute('aria-pressed',String(handColors));
@@ -3355,7 +3394,10 @@ async function importLibrary(file){
         have.add(backupKey(s.meta)); added++;
       }catch(e){ console.error(e); failed++; if(e && (e.code==='quota_or_state' || isQuotaError(e))) { failed+=data.scores.length-i-1; break; } }
     }
-    if(data.prefs && typeof data.prefs==='object') for(const k in data.prefs) if(k.indexOf('md-')===0 && !PREF_SKIP.has(k)) writePref(k, String(data.prefs[k]));
+    if(data.prefs && typeof data.prefs==='object'){
+      for(const k in data.prefs) if(k.indexOf('md-')===0 && !PREF_SKIP.has(k)) writePref(k, String(data.prefs[k]));
+      reloadViewerPrefs();
+    }
     const parts=[];
     parts.push(added ? 'Restored '+added+' score'+(added===1?'':'s') : 'No new scores to restore');
     if(skipped) parts.push(skipped+' already in your library');
