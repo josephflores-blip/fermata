@@ -1371,7 +1371,11 @@ function xmlTimeline(xmlText){
     if(w.back){
       const done=count.get(i)||1;
       if(done<w.back){ count.set(i,done+1); pass=done+1; count.set('j'+repStart,true); i=repStart; continue; }
-      count.delete(i); count.delete('j'+repStart); pass=1;
+      // Repeat finished: a later :| with no |: of its own goes back to here, not to the earlier repeat
+      count.delete(i); count.delete('j'+repStart); pass=1; repStart=i+1;
+    } else if(w.endings && !(i+1<M && W[i+1].endings===w.endings)){
+      // Leaving the last ending (e.g. a 2nd ending with no :|): that repeat is done too
+      count.delete('j'+repStart); pass=1; repStart=i+1;
     }
     i++;
     if(i<M && W[i].fwd && !W[i].endings){ pass=1; }
