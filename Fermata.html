@@ -11,6 +11,7 @@
 :root{
   --bg:#F2F3F7; --surface:#FFFFFF; --ink:#131A27; --muted:#5A6375; --line:#DCE0E8;
   --accent:#B4610A; --accent-ink:#FFFFFF; --accent-soft:#FBEBD6;
+  --hand-r:#1C4670; --hand-l:#874708;
   --brass:#2C78AE; --brass-soft:#E2EEF8; --danger:#B3362B; --paper:#FFFFFF;
   --head:#0F1522; --head-ink:#EEF1F6; --head-muted:#9BA6BA; --mark:#F0A84A;
   --serif:"Bodoni Moda", "Didot", "Bodoni 72", Georgia, "Times New Roman", serif;
@@ -240,6 +241,12 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .pg svg g.litR path,.pg svg g.litR rect{fill:#1E88C8!important;stroke:#1E88C8!important}
 .pg svg g.litL path,.pg svg g.litL rect{fill:#D9861A!important;stroke:#D9861A!important}
 .pg svg g.dimmed{opacity:.25}
+@media screen{
+  /* Hand colours: darker shades at rest, so the brighter, bolder playing note still stands out */
+  .pages.handcol .pg svg g.hR:not(.litR):not(.litL) path,.pages.handcol .pg svg g.hR:not(.litR):not(.litL) rect{fill:var(--hand-r)!important;stroke:var(--hand-r)!important}
+  .pages.handcol .pg svg g.hL:not(.litR):not(.litL) path,.pages.handcol .pg svg g.hL:not(.litR):not(.litL) rect{fill:var(--hand-l)!important;stroke:var(--hand-l)!important}
+  .pages.handcol .pg svg g.litR .vf-notehead path,.pages.handcol .pg svg g.litL .vf-notehead path{stroke-width:2.2px!important}
+}
 .vsel{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;font-weight:500}
 .vsel[hidden]{display:none}
 .vsel select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;min-height:42px;max-width:15em}
@@ -336,6 +343,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vNames" type="button" aria-pressed="false" hidden>Note names</button>
       <button class="btn" id="vRepeat" type="button" aria-pressed="true" hidden>Repeat signs</button>
       <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
+      <button class="btn" id="vHands" type="button" aria-pressed="false" hidden>Hand colours</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
       <button class="btn" id="vSave" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
@@ -2042,7 +2050,7 @@ async function renderPages(kind, blob, opts){
               hands[inst.Staves.length>=2 ? (si>=1?'L':'R') : (insts.length>1 ? (ii===0?'R':'L') : (midi>=60?'R':'L'))].push(id);
             }));
           }); }));
-          out.noteMap=nm; out.handIds=hands;
+          out.noteMap=nm; out.handIds=hands; out.pianoHands=insts.some(i=>i.Staves.length>=2);
         }catch(e){ console.warn('note map', e); }
       }
       const svgs=[...host.querySelectorAll('svg')].slice(0,max);
@@ -2369,7 +2377,7 @@ async function openViewer(it){
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
   $('mbar').hidden=hasPlay; Metro.stop(); Metro.set(it.bpm||80, it.beats||4, false);
-  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
+  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vHands').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
   const kbOn=readPref('md-kbd')!=='0';
   $('pKeys').hidden=!hasPlay; $('pKeys').setAttribute('aria-pressed',String(kbOn));
   $('kbd').hidden=!(hasPlay && kbOn);
@@ -2424,7 +2432,7 @@ async function showSheet(token, generated){
   const it=token.item, pg=$('pages'), req=++token.sheetReq;
   token.follow=null; lastFollowKey=null; cursorEl.style.display='none';
   token.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); token.pages=[];
-  pg.textContent='';
+  pg.textContent=''; $('vHands').hidden=true;
   setToolsEnabled(false); $('vEdit').disabled=false; $('vDel').disabled=false;
   const stale=()=>current!==token || token.sheetReq!==req;
   const st=document.createElement('p'); st.className='status'; st.textContent='Opening score…'; pg.appendChild(st);
@@ -2482,6 +2490,14 @@ async function showSheet(token, generated){
       const byId=id=>document.getElementById('vf-'+id);
       const ne=new Map(); pages.noteMap.forEach((ids,k)=>{ const els=ids.map(byId).filter(Boolean); if(els.length) ne.set(k,els); });
       token.noteEls=ne; token.handEls={R:pages.handIds.R.map(byId).filter(Boolean), L:pages.handIds.L.map(byId).filter(Boolean)};
+      if(pages.pianoHands){
+        // A drawn note claimed by both hands (a chord split across hands) gets no hand colour
+        const inL=new Set(token.handEls.L);
+        token.handEls.R.forEach(el=>{ if(!inL.has(el)) el.classList.add('hR'); });
+        const inR=new Set(token.handEls.R);
+        token.handEls.L.forEach(el=>{ if(!inR.has(el)) el.classList.add('hL'); });
+        $('vHands').hidden=false; applyHandColors();
+      }
       applyDim();
     }
     setToolsEnabled(true);
@@ -2533,6 +2549,13 @@ function updateLights(){
   want.forEach((h,el)=>{ el.classList.toggle('litR',h==='R'); el.classList.toggle('litL',h==='L'); });
   litEls=new Set(want.keys());
 }
+// Colour each hand's notes (blue right, orange left). Styling only, so it switches instantly.
+let handColors=readPref('md-handcol')==='1';   // kept in memory too, so it works when storage is blocked
+function applyHandColors(){
+  $('vHands').setAttribute('aria-pressed',String(handColors));
+  $('pages').classList.toggle('handcol',handColors);
+}
+$('vHands').onclick=()=>{ handColors=!handColors; writePref('md-handcol', handColors?'1':'0'); applyHandColors(); };
 function applyDim(){
   const he=current&&current.handEls; if(!he) return;
   ['R','L'].forEach(h=>he[h].forEach(el=>el.classList.toggle('dimmed', !!Player.muted[h])));
