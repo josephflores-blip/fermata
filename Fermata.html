@@ -605,34 +605,66 @@ function use(name){
   return withTimeout(window.claude.use(name).catch(()=>null),10000);
 }
 
+const TIMED_OUT={timedOut:true};
+function useOrTimeout(name, ms){
+  return Promise.race([window.claude.use(name).then(c=>c||null, ()=>null), new Promise(r=>setTimeout(()=>r(TIMED_OUT),ms))]);
+}
+
 /* ---------- storage: cloud (db + assets) or this browser (IndexedDB) ---------- */
 const Store = {
   mode:'memory', items:[], onChange:()=>{},
-  _col:null, _assets:null, _idb:null, _urls:new Map(),
+  loading:false, problem:null,
+  _col:null, _assets:null, _idb:null, _urls:new Map(), _unsub:null,
 
+  // The cloud library couldn't be reached. Don't fall back to this browser's storage:
+  // that would show a different (empty or stale) library and save new scores to the wrong place.
+  _unavailable(msg){
+    this.mode='unavailable'; this.loading=false; this.items=[];
+    this.problem=msg||'Your library couldn’t be reached. Check your connection, then try again.';
+    this.onChange();
+  },
   async init(){
+    this.problem=null; this.loading=false;
+    if(this._unsub){ try{ this._unsub(); }catch(e){} this._unsub=null; }
     // Wait briefly for the claude runtime to be ready
     for(let i=0;i<20 && !window.claude;i++) await new Promise(r=>setTimeout(r,100));
-    const [db, assets, user] = await Promise.all([use('db'), use('assets'), use('user')]);
-    let uid=null;
-    if(user){ try{ uid = await user.id(); }catch(e){} }
-    let col=null;
-    if(db && assets && uid){ try{ col = db.collection('data/users/'+uid); }catch(e){ console.error(e); col=null; } }
-    if(col){
-      this.mode='cloud'; this._assets=assets;
-      this._col = col;
-      await new Promise(resolve=>{
-        let first=true; const timer=setTimeout(()=>{ if(first){first=false;resolve();} },10000);
-        this._col.onSnapshot(snap=>{
-          this.items = snap.docs.map(d=>Object.assign({id:d.id}, d.data()));
-          this.onChange();
-          if(first){first=false;clearTimeout(timer);resolve();}
-        }, err=>{
-          console.error(err); toast('Your library couldn’t be loaded. Reload the page to try again.');
-          if(first){first=false;clearTimeout(timer);resolve();}
+    const hasRuntime = !!(window.claude && typeof window.claude.use==='function');
+    const wasCloud = readPref('md-store')==='cloud';
+    if(hasRuntime){
+      const caps = await Promise.all(['db','assets','user'].map(n=>useOrTimeout(n,15000)));
+      const [db, assets, user] = caps;
+      const timedOut = caps.some(c=>c===TIMED_OUT);
+      const got = caps.filter(c=>c && c!==TIMED_OUT).length;
+      // All three missing (and never used the cloud here): this host has no cloud library, so use this browser.
+      // Anything else that isn't a full set means the cloud library is there but not reachable right now.
+      if(timedOut || (got>0 && got<3) || (got===0 && wasCloud)){ this._unavailable(); return; }
+      if(got===3){
+        let uid=null;
+        try{ uid = await Promise.race([user.id(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),15000))]); }catch(e){ console.error(e); }
+        let col=null;
+        if(uid){ try{ col = db.collection('data/users/'+uid); }catch(e){ console.error(e); } }
+        if(!col){ this._unavailable(); return; }
+        this.mode='cloud'; this._assets=assets; this._col=col; this.items=[]; this.loading=true;
+        writePref('md-store','cloud');
+        this.onChange();
+        await new Promise(resolve=>{
+          let first=true;
+          // Keep showing "Opening your library…" until the first snapshot arrives; never show an empty library early.
+          const timer=setTimeout(()=>{ if(first){ toast('Your library is taking a while to load…'); } },10000);
+          const unsub=this._col.onSnapshot(snap=>{
+            this.items = snap.docs.map(d=>Object.assign({id:d.id}, d.data()));
+            this.loading=false;
+            this.onChange();
+            if(first){first=false;clearTimeout(timer);resolve();}
+          }, err=>{
+            console.error(err); clearTimeout(timer);
+            if(first){ first=false; this._unavailable('Your library couldn’t be loaded. Check your connection, then try again.'); resolve(); }
+            else toast('Your library stopped updating. Reload the page to see the latest changes.');
+          });
+          if(typeof unsub==='function') this._unsub=unsub;
         });
-      });
-      return;
+        return;
+      }
     }
     try{
       this._idb = await new Promise((res,rej)=>{
@@ -655,6 +687,7 @@ const Store = {
     });
   },
   async add(meta, file, thumb, midi){
+    if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     meta.createdAt = meta.createdAt || Date.now(); meta.hasMidi = !!midi;
     if(this.mode==='cloud'){
       if(!this._col) throw new Error('Your library isn\u2019t connected. Reload the page and try again.');
@@ -671,6 +704,7 @@ const Store = {
     this.items = this.items.concat([rec]); this.onChange();
   },
   async update(item, meta, midi){
+    if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     meta = Object.assign({}, meta);
     if(this.mode==='cloud'){
       let old=null;
@@ -686,6 +720,7 @@ const Store = {
     return meta;
   },
   async remove(item){
+    if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     if(this.mode==='cloud'){
       await this._col.doc(item.id).delete();
       for(const a of [item.fileId,item.thumbId,item.midiId]) if(a){ try{ await this._assets.delete(a);}catch(e){} }
@@ -704,6 +739,7 @@ const Store = {
     return item.file;
   },
   async setThumb(item, blob){
+    if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     if(this.mode==='cloud'){
       const up=await this._assets.upload(blob,{type:'image/jpeg'});
       await this._col.doc(item.id).update({thumbId:up.id, sheetThumb:true});
@@ -2036,6 +2072,18 @@ let filter='all', query='', sortBy='new';
 function renderLibrary(){
   const lib=$('lib'); lib.textContent='';
   const items=Store.items;
+  $('addBtn').disabled = Store.mode==='unavailable' || Store.loading;
+  if(Store.mode==='unavailable' || Store.loading){
+    $('controls').hidden=true; $('notice').hidden=true; updateBackupUI();
+    const p=document.createElement('div'); p.className='status';
+    p.textContent = Store.loading ? 'Opening your library…' : Store.problem;
+    if(!Store.loading){
+      const b=document.createElement('button'); b.className='btn'; b.type='button'; b.textContent='Try again'; b.style.marginTop='14px';
+      b.onclick=()=>{ b.disabled=true; lib.innerHTML='<p class="status">Opening your library…</p>'; Store.init().then(renderLibrary).catch(e=>{ console.error(e); renderLibrary(); }); };
+      p.appendChild(document.createElement('br')); p.appendChild(b);
+    }
+    lib.appendChild(p); return;
+  }
   $('controls').hidden = items.length===0;
   const n=$('notice');
   if(Store.mode==='local'){ n.hidden=false; n.textContent='Scores are saved in this browser on this device.'; }
@@ -2992,7 +3040,7 @@ async function saveBlob(blob, filename){
 /* ---------- library backup: export / import ---------- */
 const BACKUP_FORMAT='fermata-library', DAY=86400000;
 const EXPORT_SKIP=new Set(['id','file','thumb','midi','fileId','thumbId','midiId']);
-const PREF_SKIP=new Set(['md-lastexport','md-remindsnooze']);
+const PREF_SKIP=new Set(['md-lastexport','md-remindsnooze','md-store']);
 let backupBusy=false;
 function backupKey(m){ return [m.title||'',m.composer||'',m.fileName||'',m.createdAt||''].join('\u0001'); }
 async function exportLibrary(){
@@ -3078,7 +3126,7 @@ function backupDue(){
   return days>=30 ? 'Your last library backup was '+days+' days ago. Export a fresh copy to keep everything safe.' : null;
 }
 function updateBackupUI(){
-  const ok=Store.mode==='local'||Store.mode==='cloud'||Store.mode==='memory';
+  const ok=(Store.mode==='local'||Store.mode==='cloud'||Store.mode==='memory') && !Store.loading;
   $('backup').hidden=!ok;
   $('exportBtn').disabled=backupBusy||!Store.items.length;
   $('importBtn').disabled=backupBusy;
