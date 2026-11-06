@@ -153,6 +153,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 #pRec[aria-pressed="true"] .recdot{animation:recblink 1s steps(2,start) infinite}
 @keyframes recblink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#pRec[aria-pressed="true"] .recdot{animation:none}}
+.barhi{position:absolute;display:none;background:rgba(46,158,106,.11);box-shadow:inset 0 0 0 2px rgba(36,130,86,.55);border-radius:4px;pointer-events:none;z-index:0}
 .loopbox{position:absolute;background:rgba(90,174,220,.18);box-shadow:inset 0 0 0 1px rgba(44,120,174,.45);border-radius:3px;pointer-events:none}
 .pages.tappable .pg{cursor:pointer}
 .looprow{max-width:900px;margin:8px auto 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:.88rem}
@@ -257,7 +258,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 @media print{
   @page{margin:10mm}
   body{background:#fff}
-  body::before,.top,main,.scrim,.toast,.vhead,.vnote,.pbar,.roll,.kbd,.gennote,.loopbox{display:none!important}
+  body::before,.top,main,.scrim,.toast,.vhead,.vnote,.pbar,.roll,.kbd,.gennote,.loopbox,.barhi{display:none!important}
   .viewer{position:static;display:block!important;padding:0;background:#fff}
   .vbody{overflow:visible;padding:0}
   .pages{max-width:none;gap:0}
@@ -344,6 +345,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vRepeat" type="button" aria-pressed="true" hidden>Repeat signs</button>
       <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
       <button class="btn" id="vHands" type="button" aria-pressed="false" hidden>Hand colours</button>
+      <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
       <button class="btn" id="vSave" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
@@ -2089,7 +2091,16 @@ async function renderPages(kind, blob, opts){
             ents.forEach(e=>{ const l=pts[pts.length-1]; if(l && Math.abs(l[0]-e[0])<1e-6) l[1]=Math.min(l[1],e[1]); else pts.push(e.slice()); });
             pts.push([a.parentSourceMeasure.Duration.RealValue, ax+w]);
             if(pts[0][0]>0) pts.unshift([0, pts[0][1]]);
-            return {page, x0:ax*unit/pw.w, x1:(ax+w)*unit/pw.w, y0:((a.PositionAndShape.AbsolutePosition.y-1.5)*unit-pw.vy)/pw.h, y1:((b.PositionAndShape.AbsolutePosition.y+5.5)*unit-pw.vy)/pw.h,
+            // Staff top/bottom (cursor), and the same widened for ledger-line notes (bar highlight).
+            // The widening is capped: measure borders also include lyrics and fingering.
+            const st=a.PositionAndShape.AbsolutePosition.y-1.5, sb=b.PositionAndShape.AbsolutePosition.y+5.5, LEDGER=4;
+            let ty=st, by=sb;
+            ms.forEach(mm=>{ if(!mm) return; const ps=mm.PositionAndShape, y=ps.AbsolutePosition.y;
+              if(isFinite(ps.BorderMarginTop)) ty=Math.min(ty, y+ps.BorderMarginTop-0.5);
+              if(isFinite(ps.BorderMarginBottom)) by=Math.max(by, y+ps.BorderMarginBottom+0.5); });
+            ty=Math.max(ty, st-LEDGER); by=Math.min(by, sb+LEDGER);
+            const fy=v=>(v*unit-pw.vy)/pw.h;
+            return {page, x0:ax*unit/pw.w, x1:(ax+w)*unit/pw.w, y0:fy(st), y1:fy(sb), hy0:fy(ty), hy1:fy(by),
               pts:pts.map(e=>[e[0], e[1]*unit/pw.w])};
           });
           // Glide into the next bar's first note instead of jumping from the bar line
@@ -2377,7 +2388,7 @@ async function openViewer(it){
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
   $('mbar').hidden=hasPlay; Metro.stop(); Metro.set(it.bpm||80, it.beats||4, false);
-  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vHands').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
+  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
   const kbOn=readPref('md-kbd')!=='0';
   $('pKeys').hidden=!hasPlay; $('pKeys').setAttribute('aria-pressed',String(kbOn));
   $('kbd').hidden=!(hasPlay && kbOn);
@@ -2432,7 +2443,7 @@ async function showSheet(token, generated){
   const it=token.item, pg=$('pages'), req=++token.sheetReq;
   token.follow=null; lastFollowKey=null; cursorEl.style.display='none';
   token.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); token.pages=[];
-  pg.textContent=''; $('vHands').hidden=true;
+  pg.textContent=''; $('vHands').hidden=true; $('vBar').hidden=true; barEl.style.display='none'; lastBarKey=null;
   setToolsEnabled(false); $('vEdit').disabled=false; $('vDel').disabled=false;
   const stale=()=>current!==token || token.sheetReq!==req;
   const st=document.createElement('p'); st.className='status'; st.textContent='Opening score…'; pg.appendChild(st);
@@ -2485,6 +2496,7 @@ async function showSheet(token, generated){
       const xr=await token.xmlReady.catch(()=>null); if(stale()) return;
       if(xr) token.follow={locate:xr.tl.locate, layout:pages.layout, pd:xr.tl.pd};
     }
+    if(token.follow){ $('vBar').hidden=false; $('vBar').setAttribute('aria-pressed',String(barHighlight)); }
     token.noteEls=null; token.handEls=null; litEls=new Set();
     if(pages.noteMap){
       const byId=id=>document.getElementById('vf-'+id);
@@ -2515,6 +2527,29 @@ async function showSheet(token, generated){
 
 /* ---------- follow-along line ---------- */
 const cursorEl=document.createElement('div'); cursorEl.className='cursor'; cursorEl.setAttribute('aria-hidden','true');
+// Soft box around the bar at the playhead (optional learning aid)
+const barEl=document.createElement('div'); barEl.className='barhi'; barEl.setAttribute('aria-hidden','true');
+let barHighlight=readPref('md-barhi')==='1';   // kept in memory too, so it works when storage is blocked
+// Position a box over a bar from its layout entry (fractions of the page)
+function placeBox(el, L, y0, y1){
+  el.style.left=(L.x0*100)+'%'; el.style.width=((L.x1-L.x0)*100)+'%';
+  el.style.top=(y0*100)+'%'; el.style.height=((y1-y0)*100)+'%';
+}
+let lastBarKey=null;
+function placeBar(f,p,wrap){
+  const L=barHighlight && p && wrap && f.layout[p.bar];
+  if(!L){ barEl.style.display='none'; lastBarKey=null; return; }
+  const key=p.page+':'+p.bar;
+  if(key===lastBarKey && barEl.parentNode===wrap) return;   // same bar: nothing to move
+  lastBarKey=key;
+  if(barEl.parentNode!==wrap) wrap.insertBefore(barEl, wrap.firstChild);
+  barEl.style.display='block';
+  placeBox(barEl, L, L.hy0, L.hy1);
+}
+$('vBar').onclick=()=>{
+  barHighlight=!barHighlight; writePref('md-barhi', barHighlight?'1':'0');
+  $('vBar').setAttribute('aria-pressed',String(barHighlight)); lastBarKey=null; updateFollow();
+};
 let lastFollowKey=null;
 function followPos(f,t){
   let lo, tw;
@@ -2526,13 +2561,13 @@ function followPos(f,t){
     const m=ms[lo]; if(!m) return null;
     tw=Math.max(0,Math.min(m.len,p16-m.start))/16;
   }
-  const L=f.layout[f.pd?f.pd[lo]:lo]; if(!L) return null;
+  const bar=f.pd?f.pd[lo]:lo, L=f.layout[bar]; if(!L) return null;
   const pts=L.pts;
   let x=pts[pts.length-1][1];
   for(let i=0;i<pts.length-1;i++){
     if(tw<pts[i+1][0]){ const a=pts[i], b=pts[i+1], span=b[0]-a[0]; const r=span>0?(tw-a[0])/span:0; x=a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,r)); break; }
   }
-  return {page:L.page, x, y0:L.y0, y1:L.y1, key:L.page+':'+L.y0.toFixed(4)};
+  return {page:L.page, bar, x, y0:L.y0, y1:L.y1, key:L.page+':'+L.y0.toFixed(4)};
 }
 let litEls=new Set();
 function updateLights(){
@@ -2563,9 +2598,10 @@ function applyDim(){
 function updateFollow(){
   updateLights();
   const f=current&&current.follow;
-  if(!f || !Player.data){ cursorEl.style.display='none'; return; }
+  if(!f || !Player.data){ cursorEl.style.display='none'; barEl.style.display='none'; return; }
   const p=followPos(f, Player.time());
   const wrap=p && $('pages').querySelectorAll('.pg')[p.page];
+  placeBar(f,p,wrap);
   if(!wrap){ cursorEl.style.display='none'; return; }
   if(cursorEl.parentNode!==wrap) wrap.appendChild(cursorEl);
   cursorEl.style.display='block';
@@ -2577,7 +2613,10 @@ function updateFollow(){
   if(Player.playing && p.key!==lastFollowKey){ lastFollowKey=p.key; scrollToCursor(); }
 }
 function scrollToCursor(){
-  const body=$('vBody'), br=body.getBoundingClientRect(), cr=cursorEl.getBoundingClientRect();
+  const body=$('vBody'), br=body.getBoundingClientRect();
+  // Keep the bar highlight in view too: it can reach above/below the staves for ledger-line notes
+  let cr=cursorEl.getBoundingClientRect();
+  if(barEl.style.display==='block' && barEl.isConnected){ const b=barEl.getBoundingClientRect(); cr={top:Math.min(cr.top,b.top), bottom:Math.max(cr.bottom,b.bottom)}; }
   const rollH=0;
   const top=br.top+rollH+12;
   if(cr.top<top || cr.bottom>br.bottom-8 || cr.top>top+(br.bottom-top)*0.55){
@@ -2662,7 +2701,7 @@ function drawLoopBoxes(){
   for(let i=L.A-1;i<=L.B-1;i++){
     const m=f.layout[i]; if(!m||m.x0==null) continue; const w=wraps[m.page]; if(!w) continue;
     const d=document.createElement('div'); d.className='loopbox';
-    d.style.left=(m.x0*100)+'%'; d.style.width=((m.x1-m.x0)*100)+'%'; d.style.top=(m.y0*100)+'%'; d.style.height=((m.y1-m.y0)*100)+'%';
+    placeBox(d, m, m.y0, m.y1);
     w.appendChild(d);
   }
 }
