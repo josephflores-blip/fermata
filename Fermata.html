@@ -69,6 +69,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
 .notice{font-size:.88rem;color:var(--muted);margin:0 0 14px}
+.remind[hidden],.backup[hidden]{display:none}
+.remind{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:.92rem}
+.remind p{margin:0;flex:1 1 240px}
+.remind .acts{display:flex;gap:8px}
+.backup{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:36px;padding-top:16px;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted)}
+.backup span{flex:1 1 220px}
 .controls[hidden]{display:none}
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
 .search{flex:1 1 220px;min-width:0;position:relative}
@@ -274,6 +280,10 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 
 <main>
   <p class="notice" id="notice" hidden></p>
+  <div class="remind" id="remind" role="status" hidden>
+    <p id="remindText"></p>
+    <div class="acts"><button class="btn small primary" id="remindExport" type="button">Export library</button><button class="btn small ghost" id="remindLater" type="button">Not now</button></div>
+  </div>
   <div class="controls" id="controls" hidden>
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -294,6 +304,12 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
     </select>
   </div>
   <div id="lib"><p class="status">Opening your library…</p></div>
+  <section class="backup" id="backup" aria-label="Back up your library" hidden>
+    <span id="backupText">Save a copy of your whole library (scores, sections and settings) as one file, or restore one.</span>
+    <button class="btn small" id="exportBtn" type="button">Export library</button>
+    <button class="btn small" id="importBtn" type="button">Import library</button>
+    <input type="file" id="importFile" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+  </section>
 </main>
 
 <!-- Viewer -->
@@ -571,6 +587,7 @@ function loadImg(src){
 function canvasToBlob(c,type,q){return new Promise(r=>c.toBlob(r,type,q));}
 function cleanName(n){return n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim();}
 function safeFile(n){return (n||'score').replace(/[\\/:*?"<>|]+/g,'').trim().slice(0,80)||'score';}
+function isQuotaError(e){ return !!e && (e.name==='QuotaExceededError' || e.name==='NS_ERROR_DOM_QUOTA_REACHED' || e.code===22 || e.code==='quota_or_state'); }
 function withTimeout(p,ms){return Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);}
 function use(name){
   if(!window.claude || typeof window.claude.use!=='function') return Promise.resolve(null);
@@ -614,6 +631,7 @@ const Store = {
       });
       this.mode='local';
       this.items = await this._tx('readonly', s=>s.getAll());
+      this.requestPersist();
     }catch(e){ this.mode='memory'; this.items=[]; }
     this.onChange();
   },
@@ -624,7 +642,7 @@ const Store = {
     });
   },
   async add(meta, file, thumb, midi){
-    meta.createdAt = Date.now(); meta.hasMidi = !!midi;
+    meta.createdAt = meta.createdAt || Date.now(); meta.hasMidi = !!midi;
     if(this.mode==='cloud'){
       if(!this._col) throw new Error('Your library isn\u2019t connected. Reload the page and try again.');
       const fileId = file ? (await this._assets.upload(file.blob, {type:file.type})).id : null;
@@ -693,6 +711,24 @@ const Store = {
       text = await r.text();
     } else text = await item.midi.text();
     return b64ToBuf(text.trim());
+  },
+  // Ask the browser not to clear this site's storage (Safari can wipe it after 7 days unvisited)
+  async requestPersist(){
+    try{
+      if(!navigator.storage || !navigator.storage.persist) return false;
+      if(navigator.storage.persisted && await navigator.storage.persisted()) return true;
+      return await navigator.storage.persist();
+    }catch(e){ return false; }
+  },
+  // Raw stored blob for export: which = 'file' | 'thumb' | 'midi'
+  async getBlob(item, which){
+    if(this.mode==='cloud'){
+      const id=item[which+'Id']; if(!id) return null;
+      const r=await fetch('/_blob/'+id);
+      if(!r.ok) throw new Error('Missing '+which);
+      return r.blob();
+    }
+    return item[which]||null;
   },
   thumbSrc(item){
     if(this.mode==='cloud') return item.thumbId ? '/_blob/'+item.thumbId : null;
@@ -1992,6 +2028,7 @@ function renderLibrary(){
   if(Store.mode==='local'){ n.hidden=false; n.textContent='Scores are saved in this browser on this device.'; }
   else if(Store.mode==='memory'){ n.hidden=false; n.textContent='Saving isn’t available here, so scores will be gone when you close this page.'; }
   else n.hidden=true;
+  updateBackupUI();
 
   if(!items.length){
     const e=document.createElement('div'); e.className='empty';
@@ -2935,13 +2972,115 @@ $('vSave').onclick=async ()=>{
 async function saveBlob(blob, filename){
   const dl=await use('downloads');
   if(dl){
-    try{ await dl.save({filename, data:blob}); }
-    catch(e){ if(e&&e.code!=='declined') toast('The file couldn’t be saved here.'); }
-    return;
+    try{ await dl.save({filename, data:blob}); return true; }
+    catch(e){ if(e&&e.code!=='declined') toast('The file couldn’t be saved here.'); return false; }
   }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  return true;
 }
+
+/* ---------- library backup: export / import ---------- */
+const BACKUP_FORMAT='fermata-library', DAY=86400000;
+const EXPORT_SKIP=new Set(['id','file','thumb','midi','fileId','thumbId','midiId']);
+const PREF_SKIP=new Set(['md-lastexport','md-remindsnooze']);
+let backupBusy=false;
+function backupKey(m){ return [m.title||'',m.composer||'',m.fileName||'',m.createdAt||''].join('\u0001'); }
+async function exportLibrary(){
+  if(backupBusy) return; const items=Store.items.slice(); if(!items.length) return;
+  backupBusy=true; updateBackupUI();
+  try{
+    await loadScript(LIB.jszip);
+    const zip=new window.JSZip(), scores=[]; let missing=0;
+    for(let i=0;i<items.length;i++){
+      toast('Packing score '+(i+1)+' of '+items.length+'…');
+      const it=items[i], meta={};
+      for(const k in it) if(!EXPORT_SKIP.has(k)) meta[k]=it[k];
+      const entry={meta};
+      for(const w of ['file','thumb','midi']){
+        try{
+          const b=await Store.getBlob(it,w);
+          if(b){ const path='scores/'+(i+1)+'/'+w; zip.file(path,b); entry[w]={path,type:b.type||''}; }
+        }catch(e){ console.warn(e); if(w!=='thumb') missing++; }
+      }
+      scores.push(entry);
+    }
+    const prefs={};
+    try{ for(let k=0;k<localStorage.length;k++){ const key=localStorage.key(k); if(key && key.indexOf('md-')===0 && !PREF_SKIP.has(key)) prefs[key]=localStorage.getItem(key); } }catch(e){}
+    zip.file('fermata-library.json', JSON.stringify({format:BACKUP_FORMAT, version:1, exportedAt:new Date().toISOString(), prefs, scores}));
+    toast('Making your backup file…');
+    const blob=await zip.generateAsync({type:'blob', compression:'STORE', mimeType:'application/zip'});
+    const d=new Date(), pad=n=>String(n).padStart(2,'0');
+    const ok=await saveBlob(blob, 'Fermata library '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.zip');
+    if(ok){
+      writePref('md-lastexport', String(Date.now()));
+      toast(missing ? 'Library exported, but '+missing+' file'+(missing===1?'':'s')+' couldn’t be read and '+(missing===1?'is':'are')+' missing from it.' : 'Library exported ('+items.length+' score'+(items.length===1?'':'s')+').');
+    }
+  }catch(err){
+    console.error(err); toast('The library couldn’t be exported. Try again.');
+  }finally{ backupBusy=false; updateBackupUI(); }
+}
+async function importLibrary(file){
+  if(backupBusy) return;
+  backupBusy=true; updateBackupUI();
+  let added=0, skipped=0, failed=0;
+  try{
+    await loadScript(LIB.jszip);
+    let zip, data;
+    try{
+      zip=await window.JSZip.loadAsync(file);
+      const man=zip.file('fermata-library.json');
+      data=man && JSON.parse(await man.async('string'));
+    }catch(e){ data=null; }
+    if(!data || data.format!==BACKUP_FORMAT || !Array.isArray(data.scores)) throw new Error('That file isn’t a Fermata library export.');
+    const have=new Set(Store.items.map(backupKey));
+    const read=async ref=>{ const f=ref && zip.file(ref.path); return f ? new Blob([await f.async('arraybuffer')],{type:ref.type||''}) : null; };
+    for(let i=0;i<data.scores.length;i++){
+      const s=data.scores[i]; if(!s || !s.meta) { failed++; continue; }
+      if(have.has(backupKey(s.meta))){ skipped++; continue; }
+      toast('Restoring score '+(i+1)+' of '+data.scores.length+'…');
+      try{
+        const fb=await read(s.file), tb=await read(s.thumb), mb=await read(s.midi);
+        if(!fb && !mb) throw new Error('no file');
+        await withRetry(()=>Store.add(Object.assign({},s.meta), fb?{blob:fb,type:s.file.type||fb.type}:null, tb, mb?{blob:mb}:null));
+        have.add(backupKey(s.meta)); added++;
+      }catch(e){ console.error(e); failed++; if(e && (e.code==='quota_or_state' || isQuotaError(e))) { failed+=data.scores.length-i-1; break; } }
+    }
+    if(data.prefs && typeof data.prefs==='object') for(const k in data.prefs) if(k.indexOf('md-')===0 && !PREF_SKIP.has(k)) writePref(k, String(data.prefs[k]));
+    const parts=[];
+    parts.push(added ? 'Restored '+added+' score'+(added===1?'':'s') : 'No new scores to restore');
+    if(skipped) parts.push(skipped+' already in your library');
+    if(failed) parts.push(failed+' couldn’t be added');
+    toast(parts.join(', ')+'.');
+  }catch(err){
+    console.error(err); toast((err&&err.message)||'The library couldn’t be imported.');
+  }finally{ backupBusy=false; updateBackupUI(); renderLibrary(); }
+}
+function backupDue(){
+  const items=Store.items;
+  if(!items.length || Store.mode==='memory') return null;
+  const now=Date.now(), last=+readPref('md-lastexport')||0, snooze=+readPref('md-remindsnooze')||0;
+  if(snooze>now) return null;
+  if(!last){
+    const oldest=Math.min.apply(null, items.map(x=>x.createdAt||now));
+    return now-oldest>3*DAY ? 'You haven’t backed up your library yet. Export a copy so your scores, sections and settings are safe if this browser’s data is ever cleared.' : null;
+  }
+  const days=Math.floor((now-last)/DAY);
+  return days>=30 ? 'Your last library backup was '+days+' days ago. Export a fresh copy to keep everything safe.' : null;
+}
+function updateBackupUI(){
+  const ok=Store.mode==='local'||Store.mode==='cloud'||Store.mode==='memory';
+  $('backup').hidden=!ok;
+  $('exportBtn').disabled=backupBusy||!Store.items.length;
+  $('importBtn').disabled=backupBusy;
+  const msg=ok && !backupBusy ? backupDue() : null;
+  $('remind').hidden=!msg; if(msg) $('remindText').textContent=msg;
+}
+$('exportBtn').onclick=exportLibrary;
+$('remindExport').onclick=exportLibrary;
+$('remindLater').onclick=()=>{ writePref('md-remindsnooze', String(Date.now()+7*DAY)); updateBackupUI(); };
+$('importBtn').onclick=()=>{ $('importFile').value=''; $('importFile').click(); };
+$('importFile').addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; if(f) importLibrary(f); });
 $('vEdit').onclick=()=>{ if(current) openForm(current.item); };
 $('vDel').onclick=()=>{
   if(!current) return;
