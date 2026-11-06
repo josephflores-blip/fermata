@@ -587,6 +587,17 @@ function loadImg(src){
 function canvasToBlob(c,type,q){return new Promise(r=>c.toBlob(r,type,q));}
 function cleanName(n){return n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim();}
 function safeFile(n){return (n||'score').replace(/[\\/:*?"<>|]+/g,'').trim().slice(0,80)||'score';}
+function saveErrorMessage(err){
+  if(isQuotaError(err)) return 'There’s no room left to save this. Delete a score you no longer need (or free up space on this device), then try again.';
+  const code=err&&err.code;
+  if(code==='too_large') return 'That file is over 20 MB. Try a smaller copy of the score.';
+  if(code==='rate_limited') return 'Too many uploads at once. Wait a moment, then try again.';
+  return null;
+}
+function saveFailed(err){
+  console.error(err);
+  toast(saveErrorMessage(err) || 'That change couldn’t be saved. Try again.');
+}
 function isQuotaError(e){ return !!e && (e.name==='QuotaExceededError' || e.name==='NS_ERROR_DOM_QUOTA_REACHED' || e.code===22 || e.code==='quota_or_state'); }
 function withTimeout(p,ms){return Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);}
 function use(name){
@@ -638,7 +649,9 @@ const Store = {
   _tx(mode, fn){
     return new Promise((res,rej)=>{
       const t=this._idb.transaction('scores',mode); const req=fn(t.objectStore('scores'));
-      t.oncomplete=()=>res(req && req.result); t.onerror=()=>rej(t.error);
+      t.oncomplete=()=>res(req && req.result);
+      t.onerror=()=>rej(t.error || (req && req.error) || new Error('Save failed'));
+      t.onabort=()=>rej(t.error || (req && req.error) || new Error('Save failed'));
     });
   },
   async add(meta, file, thumb, midi){
@@ -1846,7 +1859,7 @@ function setBpm(v,save){
   if(save){
     clearTimeout(bpmSaveT);
     const it=current&&current.item; if(!it) return;
-    bpmSaveT=setTimeout(()=>{ const pb=v===base?null:v; if((it.playBpm||null)===pb) return; it.playBpm=pb; Store.update(it,{playBpm:pb}).catch(e=>console.warn(e)); },1200);
+    bpmSaveT=setTimeout(()=>{ const pb=v===base?null:v; if((it.playBpm||null)===pb) return; it.playBpm=pb; Store.update(it,{playBpm:pb}).catch(saveFailed); },1200);
   }
 }
 function holdStep(btn,dir){
@@ -2199,11 +2212,7 @@ $('formSave').onclick = async ()=>{
     }
   }catch(err){
     console.error(err);
-    const code=err&&err.code;
-    formError(code==='too_large'?'That file is over 20 MB. Try a smaller copy of the score.'
-      : code==='quota_or_state'?'Your library is out of space. Delete a score you no longer need, then try again.'
-      : code==='rate_limited'?'Too many uploads at once. Wait a moment, then try again.'
-      : (err&&err.message)||'The score couldn’t be saved. Try again.');
+    formError(saveErrorMessage(err) || (err&&err.message) || 'The score couldn’t be saved. Try again.');
     btn.disabled=false; btn.textContent=editing?'Save changes':'Add score';
   } finally { busy=false; }
 };
@@ -2455,7 +2464,7 @@ $('vTrans').addEventListener('change',()=>{
   if(!current) return;
   const it=current.item, k=parseInt($('vTrans').value,10)||0;
   it.transpose=k||null;
-  Store.update(it,{transpose:k||null}).catch(e=>console.warn(e));
+  Store.update(it,{transpose:k||null}).catch(saveFailed);
   openViewer(it);
 });
 $('vFinger').onclick=()=>{
@@ -2472,7 +2481,7 @@ $('vNames').onclick=()=>{
 $('vPedal').onclick=()=>{
   if(!current) return;
   const it=current.item; it.pedalBars=!it.pedalBars;
-  Store.update(it,{pedalBars:it.pedalBars}).catch(e=>console.warn(e));
+  Store.update(it,{pedalBars:it.pedalBars}).catch(saveFailed);
   showSheet(current, current.generated);
 };
 $('vSingle').onclick=()=>{
@@ -2679,14 +2688,14 @@ $('secOk').onclick=()=>{
   const it=current&&current.item; if(!it || !Player.loop){ closeSec(); return; }
   const name=$('secName').value.trim()||('Bars '+Player.loop.A+'–'+Player.loop.B);
   it.sections=(it.sections||[]).concat([{name, a:Player.loop.A, b:Player.loop.B}]);
-  Store.update(it,{sections:it.sections}).catch(e=>console.warn(e));
+  Store.update(it,{sections:it.sections}).catch(saveFailed);
   closeSec(); fillSections(); $('secSel').value=String(it.sections.length-1); $('secDel').hidden=false;
   toast('Saved “'+name+'”');
 };
 $('secDel').onclick=()=>{
   const it=current&&current.item, i=$('secSel').value; if(!it || i==='') return;
   it.sections=(it.sections||[]).filter((_,k)=>k!==+i);
-  Store.update(it,{sections:it.sections}).catch(e=>console.warn(e));
+  Store.update(it,{sections:it.sections}).catch(saveFailed);
   fillSections(); toast('Section deleted');
 };
 
@@ -2768,7 +2777,7 @@ const Metro={
     this.saveT=setTimeout(()=>{
       if(it.bpm===bpm && it.beats===beats) return;
       it.bpm=bpm; it.beats=beats;
-      Store.update(it,{bpm,beats}).catch(e=>console.warn(e));
+      Store.update(it,{bpm,beats}).catch(saveFailed);
     },1200);
   },
   async start(){
@@ -2899,7 +2908,7 @@ $('bulkSave').onclick=async ()=>{
       r.state='ok'; r.status='Added'; done++;
     }catch(err){
       console.error(err); failed++;
-      r.state='bad'; r.status=(err&&err.code==='quota_or_state')?'Library full':'Couldn’t add';
+      r.state='bad'; r.status=isQuotaError(err)?'No space left':'Couldn’t add';
     }
     updateRow(r);
   }
