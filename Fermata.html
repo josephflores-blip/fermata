@@ -153,6 +153,8 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 #pRec[aria-pressed="true"] .recdot{animation:recblink 1s steps(2,start) infinite}
 @keyframes recblink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#pRec[aria-pressed="true"] .recdot{animation:none}}
+.pg svg .ksmark{display:none;fill:#C2185B;font-family:Georgia,'Times New Roman',serif;font-weight:700;pointer-events:none}
+@media screen{ .pages.keysig .pg svg .ksmark{display:inline} }
 .barhi{position:absolute;display:none;background:rgba(46,158,106,.11);box-shadow:inset 0 0 0 2px rgba(36,130,86,.55);border-radius:4px;pointer-events:none;z-index:0}
 .loopbox{position:absolute;background:rgba(90,174,220,.18);box-shadow:inset 0 0 0 1px rgba(44,120,174,.45);border-radius:3px;pointer-events:none}
 .pages.tappable .pg{cursor:pointer}
@@ -346,6 +348,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
       <button class="btn" id="vHands" type="button" aria-pressed="false" hidden>Hand colours</button>
       <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
+      <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
       <button class="btn" id="vSave" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
@@ -1274,16 +1277,28 @@ function xmlTimeline(xmlText){
   const W=[];
   let ts=[4,4];
   const divs=parts.map(()=>1), vel=parts.map(()=>0.62);
+  // Steps the key signature sharpens/flattens (e.g. G major: {F:1}), per part, with per-staff overrides
+  const keyAlt=parts.map(()=>({all:{}}));
+  const keyFromFifths=f=>{ const o={}, sh='FCGDAEB', fl='BEADGCF'; for(let i=0;i<Math.min(7,Math.abs(f));i++) o[(f>0?sh:fl)[i]]=f>0?1:-1; return o; };
+  const keyFor=(pi,staff)=>keyAlt[pi][staff]||keyAlt[pi].all;
+  // Notes that are sharp/flat only because of the key signature: "bar|beat|midi|part|staff" -> '#' or 'b'
+  const ksKeys=new Map();
   for(let mi=0;mi<M;mi++){
+    const barPitches=[];   // every pitched note in this bar (all parts), for key reminders
     const w={notes:[], tempos:[], pedals:[], wedges:[], dyns:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
     let extent=0;
     parts.forEach((p,pi)=>{
       const meas=partMeasures[pi][mi]; if(!meas) return;
-      let cur=0, lastStart=0, lastDur=0;
+      let cur=0, lastStart=0, lastDur=0, docIdx=0;
       for(const el of meas.children){
         const tag=el.localName;
         if(tag==='attributes'){
           const d=kid(el,'divisions'); if(d) divs[pi]=parseFloat(d.textContent)||divs[pi];
+          for(const ky of kids(el,'key')){
+            if(!kid(ky,'fifths')) continue;
+            const o=keyFromFifths(num(ky,'fifths',0)), sn=ky.getAttribute('number');
+            if(sn) keyAlt[pi][sn]=o; else keyAlt[pi]={all:o};
+          }
           const t=kid(el,'time'); if(t && pi===0){ const b=num(t,'beats',NaN), bt=num(t,'beat-type',NaN); if(isFinite(b)&&isFinite(bt)){ ts=[b,bt]; } }
         } else if(tag==='note'){
           const isGrace=!!kid(el,'grace'), isChord=!!kid(el,'chord'), isCue=!!kid(el,'cue');
@@ -1294,6 +1309,8 @@ function xmlTimeline(xmlText){
           const nots=kids(el,'notations');
           if(!isGrace && nots.some(n=>kid(n,'fermata'))) w.fermatas.push({q:start+(isChord?lastDur:dur)});
           const pitch=kid(el,'pitch');
+          if(pitch && !kid(el,'rest')) barPitches.push({pi, staff:num(el,'staff',1), step:(kid(pitch,'step')||{}).textContent, oct:num(pitch,'octave',4),
+            alt:num(pitch,'alter',0), start, grace:isGrace||isCue, doc:docIdx++});
           if(isGrace || isCue || !pitch || kid(el,'rest')) continue;
           const midi=(num(pitch,'octave',4)+1)*12+(STEP[(kid(pitch,'step')||{}).textContent]||0)+num(pitch,'alter',0);
           const staff=num(el,'staff',1);
@@ -1363,6 +1380,25 @@ function xmlTimeline(xmlText){
     w.ts=ts.slice(); w.len=extent>0.001?extent:tsLen;
     w.tsLen=tsLen;
     w.fermatas.forEach(f=>{ if(f.q===Infinity) f.q=w.len; });
+    // Key reminders, decided like an engraver: per staff/step/octave, walk the bar in time order
+    // starting from the key signature; a note needs no written accidental when its alteration equals
+    // the current one. Mark those that are sharp/flat because of the key.
+    const byLine=new Map();
+    for(const b of barPitches){ const k=b.pi+'|'+b.staff+'|'+b.step+'|'+b.oct; if(!byLine.has(k)) byLine.set(k,[]); byLine.get(k).push(b); }
+    byLine.forEach(list=>{
+      list.sort((a,b)=>a.start-b.start || a.doc-b.doc);
+      const keyA=keyFor(list[0].pi, list[0].staff)[list[0].step]||0;
+      let state=keyA, changed=false;
+      for(const b of list){
+        // Not once the bar has changed this line (that sharp/flat comes from an accidental, not the key).
+        // A note that the renderer still prints an accidental on is skipped when drawing.
+        if(!b.grace && !changed && b.alt!==0 && b.alt===keyA && state===keyA){
+          const midi=(b.oct+1)*12+(STEP[b.step]||0)+b.alt;
+          ksKeys.set(mi+'|'+b.start.toFixed(3)+'|'+Math.round(midi)+'|'+b.pi+'|'+(b.staff-1), b.alt>0?'#':'b');
+        }
+        state=b.alt; if(state!==keyA) changed=true;
+      }
+    });
     W.push(w);
   }
   // Endings span from their start bar to their stop bar
@@ -1517,7 +1553,7 @@ function xmlTimeline(xmlText){
     const B=bars[a], span=B.t1-B.t0;
     return {pi:a, tw:Math.max(0,Math.min(1,span>0?(tt-B.t0)/span:0))*B.lenQ/4};
   };
-  return {data, bars:bars.map(b=>({t0:b.t0,t1:b.t1})), pd, locate, writtenCount:M};
+  return {data, bars:bars.map(b=>({t0:b.t0,t1:b.t1})), pd, locate, writtenCount:M, ksKeys};
 }
 
 /* ---------- MusicXML: transpose, note names, fingering ---------- */
@@ -2040,7 +2076,7 @@ async function renderPages(kind, blob, opts){
       if(opts.noteMap){
         // Which drawn note is which: bar | beat position | pitch -> drawing ids (for lighting notes and dimming a hand)
         try{
-          const nm=new Map(), hands={R:[],L:[]}, insts=osmd.Sheet.Instruments;
+          const nm=new Map(), heads=new Map(), chordPitches=new Map(), hands={R:[],L:[]}, insts=osmd.Sheet.Instruments;
           osmd.GraphicSheet.MeasureList.forEach((ms,mi)=>ms.forEach(m=>{ if(!m) return; m.staffEntries.forEach(se=>{
             const q=(se.relInMeasureTimestamp.RealValue*4).toFixed(3);
             se.graphicalVoiceEntries.forEach(gve=>gve.notes.forEach(gn=>{
@@ -2048,11 +2084,14 @@ async function renderPages(kind, blob, opts){
               let id=null; try{ id=gn.getSVGId(); }catch(e){} if(!id) return;
               const midi=sn.halfTone+12, k=mi+'|'+q+'|'+midi;
               if(!nm.has(k)) nm.set(k,[]); nm.get(k).push(id);
+              const inst0=sn.ParentStaff.ParentInstrument, hk=k+'|'+insts.indexOf(inst0)+'|'+inst0.Staves.indexOf(sn.ParentStaff);
+              if(!heads.has(hk)) heads.set(hk,[]); heads.get(hk).push(id);
+              if(!chordPitches.has(id)) chordPitches.set(id,[]); chordPitches.get(id).push(midi);
               const inst=sn.ParentStaff.ParentInstrument, ii=insts.indexOf(inst), si=inst.Staves.indexOf(sn.ParentStaff);
               hands[inst.Staves.length>=2 ? (si>=1?'L':'R') : (insts.length>1 ? (ii===0?'R':'L') : (midi>=60?'R':'L'))].push(id);
             }));
           }); }));
-          out.noteMap=nm; out.handIds=hands; out.pianoHands=insts.some(i=>i.Staves.length>=2);
+          out.noteMap=nm; out.noteHeads=heads; out.chordPitches=chordPitches; out.handIds=hands; out.pianoHands=insts.some(i=>i.Staves.length>=2);
         }catch(e){ console.warn('note map', e); }
       }
       const svgs=[...host.querySelectorAll('svg')].slice(0,max);
@@ -2388,7 +2427,7 @@ async function openViewer(it){
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
   $('mbar').hidden=hasPlay; Metro.stop(); Metro.set(it.bpm||80, it.beats||4, false);
-  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
+  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vKeySig').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
   const kbOn=readPref('md-kbd')!=='0';
   $('pKeys').hidden=!hasPlay; $('pKeys').setAttribute('aria-pressed',String(kbOn));
   $('kbd').hidden=!(hasPlay && kbOn);
@@ -2443,7 +2482,7 @@ async function showSheet(token, generated){
   const it=token.item, pg=$('pages'), req=++token.sheetReq;
   token.follow=null; lastFollowKey=null; cursorEl.style.display='none';
   token.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); token.pages=[];
-  pg.textContent=''; $('vHands').hidden=true; $('vBar').hidden=true; barEl.style.display='none'; lastBarKey=null;
+  pg.textContent=''; $('vHands').hidden=true; $('vBar').hidden=true; $('vKeySig').hidden=true; barEl.style.display='none'; lastBarKey=null;
   setToolsEnabled(false); $('vEdit').disabled=false; $('vDel').disabled=false;
   const stale=()=>current!==token || token.sheetReq!==req;
   const st=document.createElement('p'); st.className='status'; st.textContent='Opening score…'; pg.appendChild(st);
@@ -2497,7 +2536,7 @@ async function showSheet(token, generated){
       if(xr) token.follow={locate:xr.tl.locate, layout:pages.layout, pd:xr.tl.pd};
     }
     if(token.follow){ $('vBar').hidden=false; $('vBar').setAttribute('aria-pressed',String(barHighlight)); }
-    token.noteEls=null; token.handEls=null; litEls=new Set();
+    token.noteEls=null; token.handEls=null; token.ks=null; litEls=new Set();
     if(pages.noteMap){
       const byId=id=>document.getElementById('vf-'+id);
       const ne=new Map(); pages.noteMap.forEach((ids,k)=>{ const els=ids.map(byId).filter(Boolean); if(els.length) ne.set(k,els); });
@@ -2509,6 +2548,12 @@ async function showSheet(token, generated){
         const inR=new Set(token.handEls.R);
         token.handEls.L.forEach(el=>{ if(!inR.has(el)) el.classList.add('hL'); });
         $('vHands').hidden=false; applyHandColors();
+      }
+      const xk=token.xmlReady && await token.xmlReady.catch(()=>null); if(stale()) return;
+      const ks=xk && xk.tl && xk.tl.ksKeys;
+      if(ks && ks.size && pages.noteHeads){
+        token.ks={keys:ks, heads:pages.noteHeads, chords:pages.chordPitches, drawn:new Set()};
+        $('vKeySig').hidden=false; applyKeySig();
       }
       applyDim();
     }
@@ -2591,6 +2636,49 @@ function applyHandColors(){
   $('pages').classList.toggle('handcol',handColors);
 }
 $('vHands').onclick=()=>{ handColors=!handColors; writePref('md-handcol', handColors?'1':'0'); applyHandColors(); };
+// Key reminders: a small ♯/♭ beside notes that are sharp/flat only because of the key signature.
+// Drawn the first time they're switched on for this rendering, then shown/hidden with styling.
+let keySig=readPref('md-keysig')==='1';   // kept in memory too, so it works when storage is blocked
+function drawKeyMarks(ks){
+  const NS='http://www.w3.org/2000/svg', todo=[];
+  // Pass 1: measure. Pick the chord tone by pitch rank (lowest pitch = lowest notehead on the page).
+  ks.keys.forEach((sign,key)=>{
+    if(ks.drawn.has(key)) return;
+    const midi=+key.split('|')[2];
+    (ks.heads.get(key)||[]).forEach(id=>{
+      const g=document.getElementById('vf-'+id); if(!g) return;
+      const nhs=[...g.querySelectorAll('.vf-notehead')]; if(!nhs.length) return;
+      let boxes; try{ boxes=nhs.map(n=>n.getBBox()); }catch(e){ return; }
+      const order=boxes.map((b,i)=>i).sort((a,b)=>(boxes[b].y+boxes[b].height/2)-(boxes[a].y+boxes[a].height/2));
+      const pitches=(ks.chords.get(id)||[midi]).slice().sort((a,b)=>a-b);
+      const rank=Math.max(0,pitches.indexOf(midi));
+      const i=order[Math.min(rank,order.length-1)], b=boxes[i];
+      if(!b || !b.height) return;   // not laid out yet: try again next time
+      // An accidental is already printed beside this notehead (taller than the head, to its left): no reminder
+      const cy=b.y+b.height/2;
+      const printed=[...g.querySelectorAll('.vf-modifiers path')].some(p=>{ let a; try{ a=p.getBBox(); }catch(e){ return false; }
+        return a.height>b.height*1.3 && a.x+a.width<=b.x+1 && a.y<=cy && a.y+a.height>=cy; });
+      if(printed){ ks.drawn.add(key); return; }
+      todo.push({key, parent:nhs[i].parentNode, b, sign});
+    });
+  });
+  // Pass 2: insert (no layout reads in between)
+  todo.forEach(({key,parent,b,sign})=>{
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('class','ksmark'); t.setAttribute('text-anchor','end');
+    t.setAttribute('x', String(b.x - b.height*0.25)); t.setAttribute('y', String(b.y + b.height*1.15));
+    t.setAttribute('font-size', String(b.height*2.3));
+    t.textContent = sign==='#' ? '♯' : '♭';
+    parent.appendChild(t);
+    ks.drawn.add(key);
+  });
+}
+function applyKeySig(){
+  $('vKeySig').setAttribute('aria-pressed',String(keySig));
+  if(keySig && current && current.ks) drawKeyMarks(current.ks);
+  $('pages').classList.toggle('keysig',keySig);
+}
+$('vKeySig').onclick=()=>{ keySig=!keySig; writePref('md-keysig', keySig?'1':'0'); applyKeySig(); };
 function applyDim(){
   const he=current&&current.handEls; if(!he) return;
   ['R','L'].forEach(h=>he[h].forEach(el=>el.classList.toggle('dimmed', !!Player.muted[h])));
