@@ -1,0 +1,12 @@
+{
+  "name": "fermata-tests",
+  "private": true,
+  "description": "Browser tests for Fermata (headless Firefox via Playwright)",
+  "scripts": {
+    "pretest": "playwright install firefox",
+    "test": "node --test --test-concurrency=1 --test-reporter=spec"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}

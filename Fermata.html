@@ -2319,7 +2319,38 @@ function fillViewerHead(it){
   const n=$('vNote'); n.hidden=!it.notes; n.textContent=it.notes||'';
   document.title=(it.title||'Score')+' – Fermata';
 }
+/* ---------- keep the screen awake while a score is open ---------- */
+const Wake={
+  want:false, sentinel:null, pending:false, tries:0, retryT:null,
+  acquire(){ this.want=true; this.tries=0; this._try(); },
+  async _try(){
+    if(!this.want || this.sentinel || this.pending || !navigator.wakeLock || document.visibilityState!=='visible') return;
+    this.pending=true;
+    try{
+      const s=await navigator.wakeLock.request('screen');
+      if(!this.want){ s.release().catch(()=>{}); return; }   // score closed while we waited
+      this.sentinel=s; this.tries=0;
+      // Dropped by the browser (tab hidden, Low Power Mode…): ask again once the score is on screen
+      s.addEventListener('release',()=>{ if(this.sentinel!==s) return; this.sentinel=null; this._retryLater(); });
+    }catch(e){ this._retryLater(); }   // refused, e.g. the page was hidden mid-request
+    finally{ this.pending=false; }
+  },
+  _retryLater(){
+    if(!this.want || this.tries>=3) return;   // give up quietly: the screen just sleeps as usual
+    this.tries++; clearTimeout(this.retryT);
+    this.retryT=setTimeout(()=>this._try(),1500);
+  },
+  release(){
+    this.want=false; clearTimeout(this.retryT);
+    const s=this.sentinel; this.sentinel=null;
+    if(s) s.release().catch(()=>{});
+  }
+};
+// The browser always drops the lock when the tab is hidden; take it again when the score is back on screen
+document.addEventListener('visibilitychange',()=>{ if(Wake.want && document.visibilityState==='visible'){ Wake.tries=0; Wake._try(); } });
+
 async function openViewer(it){
+  Wake.acquire();
   closeViewerPages();
   Player.unload();
   current={item:it, blob:null, pages:[]};
@@ -3022,7 +3053,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ Wake.release(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
