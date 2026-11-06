@@ -686,6 +686,24 @@ const Store = {
       t.onabort=()=>rej(t.error || (req && req.error) || new Error('Save failed'));
     });
   },
+  // Read-modify-write inside ONE transaction. IndexedDB runs overlapping readwrite
+  // transactions on a store one after another, so each change starts from the latest record.
+  _merge(id, patch, fallback){
+    return new Promise((res,rej)=>{
+      const t=this._idb.transaction('scores','readwrite'), st=t.objectStore('scores');
+      let rec=null;
+      const g=st.get(id);
+      g.onsuccess=()=>{ rec=Object.assign({}, g.result||fallback, patch); st.put(rec); };
+      t.oncomplete=()=>res(rec);
+      t.onerror=()=>rej(t.error || g.error || new Error('Save failed'));
+      t.onabort=()=>rej(t.error || g.error || new Error('Save failed'));
+    });
+  },
+  // Apply a saved record to the in-memory list, keeping changes from other saves that finished first.
+  _applyLocal(id, patch, rec){
+    this.items = this.items.map(x=>x.id===id ? (rec || Object.assign({}, x, patch)) : x);
+    this.onChange();
+  },
   async add(meta, file, thumb, midi){
     if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     meta.createdAt = meta.createdAt || Date.now(); meta.hasMidi = !!midi;
@@ -714,9 +732,8 @@ const Store = {
       return meta;
     }
     if(midi){ meta.midi=midi.blob; meta.hasMidi=true; }
-    const rec = Object.assign({}, this.items.find(x=>x.id===item.id)||item, meta);
-    if(this.mode==='local') await this._tx('readwrite', s=>s.put(rec));
-    this.items = this.items.map(x=>x.id===item.id?rec:x); this.onChange();
+    const rec = this.mode==='local' ? await this._merge(item.id, meta, this.items.find(x=>x.id===item.id)||item) : null;
+    this._applyLocal(item.id, meta, rec);
     return meta;
   },
   async remove(item){
@@ -746,11 +763,10 @@ const Store = {
       if(item.thumbId){ try{ await this._assets.delete(item.thumbId); }catch(e){} }
       return;
     }
-    const base=this.items.find(x=>x.id===item.id)||item;
-    const rec=Object.assign({},base,{thumb:blob,sheetThumb:true});
-    if(this.mode==='local') await this._tx('readwrite', s=>s.put(rec));
+    const patch={thumb:blob,sheetThumb:true};
+    const rec = this.mode==='local' ? await this._merge(item.id, patch, this.items.find(x=>x.id===item.id)||item) : null;
     const u=this._urls.get(item.id); if(u){ URL.revokeObjectURL(u); this._urls.delete(item.id); }
-    this.items=this.items.map(x=>x.id===item.id?rec:x); this.onChange();
+    this._applyLocal(item.id, patch, rec);
   },
   async getMidi(item){
     let text;
