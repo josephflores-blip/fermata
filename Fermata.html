@@ -555,7 +555,9 @@ const LIB = {
   osmd: 'https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js',
   midi: 'https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js'
 };
-const SAMPLES_URLS = ['/_blob/f4a16dad3bf0a8902e9e93f710ad4320']; // Salamander Grand Piano (CC BY 3.0)
+// Salamander Grand Piano (CC BY 3.0). The published site serves it from its asset store;
+// a local copy in samples/ is used when Fermata is opened from this folder through a local server.
+const SAMPLES_URLS = ['/_blob/f4a16dad3bf0a8902e9e93f710ad4320', 'samples/salamander-piano.json'];
 const STATUS = {want:'Want to learn', learning:'Learning', learned:'Learned'};
 const $ = id => document.getElementById(id);
 
@@ -1779,7 +1781,9 @@ const Piano={
     }catch(e){
       // Use a simple tone for now, but try the real piano again on the next play
       console.warn('Piano samples unavailable; using a simple tone', e); this.bufs=null;
-      toast('The piano sound couldn’t load, so a simple tone is playing. It’ll try again next time you press play.');
+      toast(location.protocol==='file:'
+        ? 'The piano sound can’t load from a file opened directly, so a simple tone is playing. Open Fermata through a local server instead (see README).'
+        : 'The piano sound couldn’t load, so a simple tone is playing. It’ll try again next time you press play.');
     }
     this.loading=null;
   },
