@@ -367,7 +367,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
       <button class="btn" id="vSingle" type="button" aria-pressed="false" hidden>Single line</button>
       <button class="btn" id="vPedal" type="button" aria-pressed="false" hidden>Pedal marks</button>
-      <button class="btn" id="vNames" type="button" aria-pressed="false" hidden>Note names</button>
+      <label class="vsel" id="vNamesWrap" hidden>Note names <select id="vNames" aria-label="Show note names"><option value="off">Off</option><option value="ledger">Ledger-line notes</option><option value="all">All notes</option></select></label>
       <button class="btn" id="vBarNums" type="button" aria-pressed="false" hidden>Bar numbers</button>
       <button class="btn" id="vRepeat" type="button" aria-pressed="true" hidden>Repeat signs</button>
       <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
@@ -1634,6 +1634,15 @@ function transposeXml(xml,k){
   return new XMLSerializer().serializeToString(d);
 }
 // Letter names under each note (top note of a chord first), and optional removal of fingering
+// Diatonic number (octave*7 + step index) of the bottom staff line for a clef, or null if not pitched
+function clefBottom(clef){
+  if(!clef) return null;
+  const sign=((clef.getElementsByTagName('sign')[0]||{}).textContent||'').trim();
+  const line=parseInt((clef.getElementsByTagName('line')[0]||{}).textContent,10);
+  const oct=parseInt((clef.getElementsByTagName('clef-octave-change')[0]||{}).textContent,10)||0;
+  const ref={G:[32,2], F:[24,4], C:[28,3]}[sign]; if(!ref) return null;   // G4, F3, C4 and their usual lines
+  return ref[0]-2*((isFinite(line)?line:ref[1])-1)+7*oct;
+}
 function decorateXml(d,{names,hideFingering}){
   let changed=false;
   if(hideFingering){
@@ -1641,7 +1650,9 @@ function decorateXml(d,{names,hideFingering}){
   }
   if(names){
     const SYM={'1':'♯','-1':'♭','2':'𝄪','-2':'𝄫'};
+    let part=null, clefs={};   // staff number -> bottom-line diatonic number, per part
     for(const meas of d.getElementsByTagName('measure')){
+      if(meas.parentNode!==part){ part=meas.parentNode; clefs={1:30, 2:18}; }   // bottom lines E4 (treble) / G2 (bass) until a clef says otherwise
       let group=[];
       const flush=()=>{
         if(!group.length) return;
@@ -1658,6 +1669,10 @@ function decorateXml(d,{names,hideFingering}){
         group=[];
       };
       for(const el of meas.children){
+        if(el.localName==='attributes'){
+          for(const c of el.children){ if(c.localName!=='clef') continue; const b=clefBottom(c); if(b!=null) clefs[c.getAttribute('number')||'1']=b; }
+          continue;
+        }
         if(el.localName!=='note') continue;
         const isChord=[...el.children].some(c=>c.localName==='chord');
         if(!isChord) flush();
@@ -1668,7 +1683,14 @@ function decorateXml(d,{names,hideFingering}){
         if(!p || grace || tieStop || hasLyric) continue;
         const step=(p.getElementsByTagName('step')[0]||{}).textContent||'C', al=String(Math.round(parseFloat((p.getElementsByTagName('alter')[0]||{}).textContent)||0));
         const oc=parseInt((p.getElementsByTagName('octave')[0]||{}).textContent,10)||4;
-        group.push({el, name:step+(SYM[al]||''), h:oc*7+'CDEFGAB'.indexOf(step)});
+        const h=oc*7+'CDEFGAB'.indexOf(step);
+        if(names==='ledger'){
+          // Only notes that need ledger lines: more than one step below the bottom line or above the top line
+          const stf=((([...el.children].find(c=>c.localName==='staff'))||{}).textContent||'1').trim();
+          const bottom=clefs[stf];
+          if(bottom==null || (h>=bottom-1 && h<=bottom+9)) continue;
+        }
+        group.push({el, name:step+(SYM[al]||''), h});
       }
       flush();
     }
@@ -2084,6 +2106,8 @@ async function renderPages(kind, blob, opts){
       const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,oo);
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
+      // Note names are drawn as lyrics: make them larger for reading at the piano
+      if(opts.decorate && opts.decorate.names==='all'){ try{ osmd.EngravingRules.LyricsHeight=2.6; }catch(e){} }
       let xmlShow=xml;
       try{
         const d=new DOMParser().parseFromString(xml,'application/xml'); let changed=false;
@@ -2481,7 +2505,7 @@ async function openViewer(it){
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
   $('mbar').hidden=hasPlay; Metro.stop(); Metro.set(it.bpm||80, it.beats||4, false);
-  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNames').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vBarNums').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vKeySig').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
+  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNamesWrap').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vBarNums').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vKeySig').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
   const kbOn=readPref('md-kbd')!=='0';
   $('pKeys').hidden=!hasPlay; $('pKeys').setAttribute('aria-pressed',String(kbOn));
   $('kbd').hidden=!(hasPlay && kbOn);
@@ -2547,21 +2571,21 @@ async function showSheet(token, generated){
       st.textContent='Writing out the sheet music…';
       midi=await token.midiReady;
       if(stale()) return;
-      conv={pedal: it.pedalBars?'bars':'midi', noteNames: readPref('md-names')==='1', noRepeats: readPref('md-repeats')==='0'};
+      conv={pedal: it.pedalBars?'bars':'midi', noteNames: false, noRepeats: readPref('md-repeats')==='0'};
       blob=new Blob([midiToMusicXML(midi, it.title, it.composer, conv)],{type:'text/plain'}); kind='musicxml';
     }
     if(stale()) return;
     token.blob=blob; token.kind=kind; token.generated=generated;
     $('vPedal').hidden=!(generated && conv && !conv.midiPedal);
     $('vRepeat').hidden=!(generated && conv && (conv.repeatCount>0 || conv.noRepeats)); $('vRepeat').setAttribute('aria-pressed',String(!(conv&&conv.noRepeats)));
-    $('vNames').hidden=!(generated || kind==='musicxml'); $('vNames').setAttribute('aria-pressed',String(readPref('md-names')==='1'));
+    $('vNamesWrap').hidden=kind!=='musicxml'; $('vNames').value=namesMode();
     $('vBarNums').hidden=kind!=='musicxml'; $('vBarNums').setAttribute('aria-pressed',String(barNums));
     $('vPedal').setAttribute('aria-pressed',String(!!it.pedalBars));
     const single=!!token.singlePref && kind==='musicxml';
     token.single=single;
     $('vSingle').hidden=kind!=='musicxml'; $('vSingle').setAttribute('aria-pressed',String(single));
     pg.classList.toggle('single',single);
-    const pages=await renderPages(kind, blob, {width:1600, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:(!generated&&kind==='musicxml')?{names:readPref('md-names')==='1', hideFingering:readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    const pages=await renderPages(kind, blob, {width:1600, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -2812,11 +2836,14 @@ $('vBarNums').onclick=()=>{
   $('vBarNums').setAttribute('aria-pressed',String(barNums));
   showSheet(current, current.generated);
 };
-$('vNames').onclick=()=>{
+// Note names: 'off' | 'ledger' (only notes on ledger lines above/below a staff) | 'all'.
+// The old on/off setting ('1'/'0') still works: '1' means all notes.
+function namesMode(){ const v=readPref('md-names'); return v==='1'||v==='all' ? 'all' : v==='ledger' ? 'ledger' : 'off'; }
+$('vNames').addEventListener('change',()=>{
   if(!current) return;
-  writePref('md-names', readPref('md-names')==='1'?'0':'1');
+  writePref('md-names', $('vNames').value);
   showSheet(current, current.generated);
-};
+});
 $('vPedal').onclick=()=>{
   if(!current) return;
   const it=current.item; it.pedalBars=!it.pedalBars;

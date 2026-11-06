@@ -69,8 +69,8 @@ test('Bar numbers setting is remembered, and works (including after reopening) w
   await h.waitForSheet(b.page);
   await waitNumbered(b.page, EVERY.length);
   // Other viewer toggles work with blocked storage too (Note names)
-  await b.page.click('#vNames');
-  await b.page.waitForFunction(() => document.getElementById('vNames').getAttribute('aria-pressed') === 'true', null, { timeout: 20000 });
+  await b.page.selectOption('#vNames', 'all');
+  await b.page.waitForFunction(() => [...document.querySelectorAll('#vBody .pg svg text')].some(t => /^[A-G]$/.test(t.textContent.trim())), null, { timeout: 20000 });
   await b.context.close();
 });
 
