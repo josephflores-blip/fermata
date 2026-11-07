@@ -1864,10 +1864,11 @@ function drawKeys(ctx,W,H,data,now,muted,dpr,ahead){
   const full=W/52>=16*dpr, lo=full?21:data.lo, hi=full?108:data.hi;
   const {keys,ww}=keyLayout(lo,hi,W);
   const active={};
-  for(const x of data.notes){ if(x.t>now) break; if(x.t+(x.d0||x.d)>now && x.n>=lo && x.n<=hi) active[x.n]=x.h; }
+  const ns=data.notes;
+  for(let i=firstSounding(data,now);i<ns.length;i++){ const x=ns[i]; if(x.t>now) break; if(x.t+(x.d0||x.d)>now && x.n>=lo && x.n<=hi) active[x.n]=x.h; }
   // Keys coming up next glow faintly so your hands can get ready
   const next={};
-  if(ahead>0) for(const x of data.notes){ if(x.t<=now) continue; if(x.t>now+ahead) break; if(!active[x.n] && !muted[x.h] && x.n>=lo && x.n<=hi && !next[x.n]) next[x.n]=x.h; }
+  if(ahead>0) for(let i=lowerBound(ns,now);i<ns.length;i++){ const x=ns[i]; if(x.t<=now) continue; if(x.t>now+ahead) break; if(!active[x.n] && !muted[x.h] && x.n>=lo && x.n<=hi && !next[x.n]) next[x.n]=x.h; }
   ctx.fillStyle='#0B0D11'; ctx.fillRect(0,0,W,H);
   const paint=(k,y,h,base,n)=>{
     ctx.fillStyle=base; ctx.fillRect(k.x,y,k.w,h);
@@ -1924,7 +1925,7 @@ const Piano={
     o.type='sine'; o.frequency.value=accent?1760:1175;
     g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(accent?1:0.6,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
     o.connect(g); g.connect(this.clickOut); o.start(t); o.stop(t+0.06);
-    const v={src:o,g}; this.voices.add(v);
+    const v={src:o,g,click:true}; this.voices.add(v);   // clicks don't count towards the note limit
     o.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
   },
   async start(){
@@ -1968,6 +1969,7 @@ const Piano={
   },
   note(n,vel,when,dur){
     const c=this.ctx, t=Math.max(when,c.currentTime), end=t+dur;
+    this._limitVoices(c);
     const g=c.createGain();
     // Low notes lean left, high notes lean right, like sitting at the piano
     if(c.createStereoPanner){ const pan=c.createStereoPanner(); pan.pan.value=Math.max(-0.6,Math.min(0.6,(n-64)/40)); g.connect(pan); pan.connect(this.out); }
@@ -1990,8 +1992,33 @@ const Piano={
     }
     g.gain.setTargetAtTime(0,end,0.08);
     src.connect(tone); src.start(t); src.stop(end+0.6);
-    const v={src,g}; this.voices.add(v);
+    const v={src,g,t,end}; this.voices.add(v);
     src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
+  },
+  // At most 64 piano notes at once (pedalled runs can stack up dozens): too many makes the iPhone's audio
+  // crackle and the page stutter. Fade out, in order of preference: a note already past its end (only its
+  // release tail is left), else the note that ends soonest. Notes that haven't started and clicks are kept.
+  _limitVoices(c){
+    for(;;){
+      const now=c.currentTime; let count=0, best=null;
+      for(const v of this.voices){
+        if(v.click) continue;
+        count++;
+        if(v.t>now) continue;
+        const done=v.end<=now;
+        if(!best || (done && !(best.end<=now)) || (done===(best.end<=now) && v.end<best.end)) best=v;
+      }
+      if(count<64 || !best) return;
+      this.voices.delete(best);
+      const gp=best.g.gain;
+      try{
+        if(gp.cancelAndHoldAtTime) gp.cancelAndHoldAtTime(now); else { const val=gp.value; gp.cancelScheduledValues(now); gp.setValueAtTime(val,now); }
+        gp.setTargetAtTime(0,now,0.015);
+      }catch(e){}
+      try{ best.src.stop(now+0.08); }catch(e){}
+      // Even if stop() was refused (older Safari), cut the note's sound chain so it does no more work
+      setTimeout(()=>{ try{ best.g.disconnect(); }catch(e){} }, 120);
+    }
   },
   stopAll(){
     if(!this.ctx) return;
@@ -2003,6 +2030,20 @@ const Piano={
 
 /* ---------- player ---------- */
 function lowerBound(arr,t){ let a=0,b=arr.length; while(a<b){ const m=(a+b)>>1; if(arr[m].t<t) a=m+1; else b=m; } return a; }
+// First note that could still be sounding at `now`, so drawing code can skip everything before it instead of
+// scanning the whole piece every frame. ends[i] = latest end time among notes 0..i (never decreases), so
+// the first i with ends[i] > now is found by binary search, however long any single note is.
+function firstSounding(data, now){
+  const ns=data.notes;
+  if(data._endsFor!==ns || data._ends.length!==ns.length){
+    const e=new Float64Array(ns.length); let m=-Infinity;
+    for(let i=0;i<ns.length;i++){ const x=ns[i], t=x.t+(x.d0||x.d); if(t>m) m=t; e[i]=m; }
+    data._ends=e; data._endsFor=ns;
+  }
+  const e=data._ends; let a=0, b=e.length;
+  while(a<b){ const m=(a+b)>>1; if(e[m]<=now) a=m+1; else b=m; }
+  return a;
+}
 function setPlayIcon(playing){
   $('pIcon').setAttribute('d', playing?'M7 5h4v14H7zM13 5h4v14h-4z':'M8 5v14l11-7z');
   $('pPlay').setAttribute('aria-label', playing?'Pause':'Play');
@@ -2777,8 +2818,9 @@ let litEls=new Set();
 function updateLights(){
   const map=current&&current.noteEls;
   if(!map || !Player.data){ if(litEls.size){ litEls.forEach(el=>el.classList.remove('litR','litL')); litEls=new Set(); } return; }
-  const now=Player.time(), want=new Map();
-  for(const x of Player.data.notes){
+  const now=Player.time(), want=new Map(), ns=Player.data.notes;
+  for(let i=firstSounding(Player.data,now);i<ns.length;i++){
+    const x=ns[i];
     if(x.t>now) break;
     if(!x.parts || x.t+(x.d0||x.d)<=now) continue;
     let pick=null; for(const pp of x.parts){ if(pp.t<=now+1e-3) pick=pp; }
