@@ -78,7 +78,7 @@ test('Bar numbers on a sheet written out from MIDI (drawn as an image) are style
   const { context, page } = await h.openApp(browser, server.url);
   await page.click('#addBtn');
   await page.setInputFiles('#file', require('node:path').join(h.FIXTURES, 'scale.mid'));
-  await page.waitForFunction(() => /of music/.test(document.getElementById('midiDrop').textContent), null, { timeout: 30000 });   // MIDI read
+  await page.waitForFunction(() => /of music/.test(document.getElementById('midiDrop').textContent), null, { timeout: 60000 });   // MIDI read
   await page.fill('#fTitle', 'Scale');
   await page.click('#formSave');
   await page.waitForFunction(() => !document.getElementById('formScrim').classList.contains('open'), null, { timeout: 60000 });

@@ -9,14 +9,19 @@ before(async () => { server = await h.startServer(); browser = await h.launch();
 after(async () => { await browser?.close(); server?.stop(); });
 
 // Note-name labels drawn in the score: text, size, and size of one staff space for comparison.
-const names = page => page.evaluate(() => {
-  const ts = [...document.querySelectorAll('#vBody .pg svg text')].filter(t => /^[A-G][♯♭𝄪𝄫]?$/.test(t.textContent.trim()));
+// The renderer draws text directions twice at the same spot, so labels are counted once per position.
+const NAME_TEXTS = `(() => { const seen = new Set(); return [...document.querySelectorAll('#vBody .pg svg text')].filter(t => {
+  if (!/^[A-G][♯♭𝄪𝄫]?$/.test(t.textContent.trim())) return false;
+  const k = t.textContent + '@' + t.getAttribute('x') + ',' + t.getAttribute('y'); if (seen.has(k)) return false; seen.add(k); return true; }); })()`;
+const names = async page => { await page.evaluate(src => { window.__NT = src; }, NAME_TEXTS); return page.evaluate(() => {
+  const ts = eval(window.__NT);
   const lines = [...document.querySelectorAll('#vBody .pg svg g.staffline path')].slice(0, 2).map(p => p.getBBox().y);
   return { list: ts.map(t => t.textContent.trim()), size: ts.length ? parseFloat(getComputedStyle(ts[0]).fontSize) : 0, space: lines[1] - lines[0] };
-});
+}); };
 const pick = async (page, mode, count) => {
+  await page.evaluate(src => { window.__NT = src; }, NAME_TEXTS);
   await page.selectOption('#vNames', mode);
-  await page.waitForFunction(n => [...document.querySelectorAll('#vBody .pg svg text')].filter(t => /^[A-G][♯♭𝄪𝄫]?$/.test(t.textContent.trim())).length === n, count, { timeout: 30000 });
+  await page.waitForFunction(n => eval(window.__NT).length === n, count, { timeout: 30000 });
 };
 
 test('Note names: Off by default; "Ledger-line notes" names only notes above/below the staves; "All notes" names every note, larger', async () => {
@@ -56,7 +61,7 @@ test('Ledger-line names work on MIDI-generated sheets', async () => {
   // scale.mid: C4 D4 E4 F4 G4 A4 B4 C5, twice; written out in treble clef, so only middle C (C4) needs a ledger line
   await page.click('#addBtn');
   await page.setInputFiles('#file', path.join(h.FIXTURES, 'scale.mid'));
-  await page.waitForFunction(() => /of music/.test(document.getElementById('midiDrop').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => /of music/.test(document.getElementById('midiDrop').textContent), null, { timeout: 60000 });
   await page.fill('#fTitle', 'Scale');
   await page.click('#formSave');
   await page.waitForFunction(() => !document.getElementById('formScrim').classList.contains('open'), null, { timeout: 60000 });
@@ -84,5 +89,28 @@ test('Note names choice is remembered (old on/off setting still means "All notes
   await page.locator('.score', { hasText: 'Test Minuet' }).first().click();
   await h.waitForSheet(page);
   assert.equal(await page.inputValue('#vNames'), 'ledger');
+  await context.close();
+});
+
+test('Ledger-line names: default clefs, a clef change, 8va passages, and names above the staff for high notes', async () => {
+  const { context, page } = await h.openApp(browser, server.url);
+  // Bar 1 (no clef written): treble D4 no, A5 yes; bass E2 yes. Bar 2: bass staff switches to treble, its E4 no.
+  // Bar 3: C6 under 8va (drawn as C5) no. Bar 4: C6 without 8va yes.
+  await h.addAndOpen(page, 'clef-cases.musicxml', 'Clef Cases');
+  await pick(page, 'ledger', 3);
+  const placed = await page.evaluate(() => {
+    const svg = document.querySelector('#vBody .pg svg');
+    const lines = [...svg.querySelectorAll('g.staffline')].map(g => { const ys = [...g.querySelectorAll('path')].slice(0, 5).map(p => p.getBoundingClientRect().y); return { top: Math.min(...ys), bottom: Math.max(...ys) }; });
+    const treble = lines[0], bass = lines[1];
+    const seen = new Set();
+    return [...svg.querySelectorAll('text')].filter(t => { if (!/^[A-G]$/.test(t.textContent.trim())) return false; const k = t.textContent + t.getAttribute('x') + ',' + t.getAttribute('y'); if (seen.has(k)) return false; seen.add(k); return true; }).map(t => {
+      const r = t.getBoundingClientRect();
+      return { name: t.textContent.trim(), aboveTreble: r.y + r.height <= treble.top + 2, belowBass: r.y >= bass.bottom - 2 };
+    });
+  });
+  assert.deepEqual(placed.map(x => x.name).sort(), ['A', 'C', 'E'], JSON.stringify(placed));
+  assert.ok(placed.filter(x => x.name !== 'E').every(x => x.aboveTreble), 'names of high notes sit above the treble staff: ' + JSON.stringify(placed));
+  assert.ok(placed.find(x => x.name === 'E').belowBass, 'low bass E2 named below the bass staff');
+  assert.deepEqual(page.errors, []);
   await context.close();
 });

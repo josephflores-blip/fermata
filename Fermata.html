@@ -1156,8 +1156,6 @@ function midiToMusicXML(midi,title,composer,opts){
     }
   }
   const clefXml=(st,c)=>'<clef number="'+(st+1)+'"><sign>'+CLEFS[c].sign+'</sign><line>'+CLEFS[c].line+'</line></clef>';
-  const showNames=!!(opts&&opts.noteNames);
-  const noteName=p=>{ const sp=spell[p%12]; return sp[0]+(sp[1]===1?'♯':sp[1]===-1?'♭':''); };
   const pedalXml=type=>'<direction placement="below"><direction-type><pedal type="'+type+'" line="yes"/></direction-type><staff>2</staff></direction>';
   // Repeats: MIDI files write repeated sections out in full, so find them and fold them back into repeat signs
   const N=measures.length, sig=measures.map(()=>[]);
@@ -1276,7 +1274,6 @@ function midiToMusicXML(midi,title,composer,opts){
               if(stem && p!==null) out+='<stem>'+stem+'</stem>';
               out+='<staff>'+(st+1)+'</staff>';
               if(tStop||tStart) out+='<notations>'+(tStop?'<tied type="stop"/>':'')+(tStart?'<tied type="start"/>':'')+'</notations>';
-              if(showNames && p!==null && pi===0 && !e.tieStop) out+='<lyric number="'+(e.ps.length-ci)+'" placement="below"><syllabic>single</syllabic><text>'+noteName(p)+'</text></lyric>';
               out+='</note>';
             });
           });
@@ -1649,48 +1646,68 @@ function decorateXml(d,{names,hideFingering}){
     for(const f of [...d.getElementsByTagName('fingering')]){ const tech=f.parentNode; f.remove(); changed=true; if(tech && !tech.children.length){ const nn=tech.parentNode; tech.remove(); if(nn && !nn.children.length) nn.remove(); } }
   }
   if(names){
-    const SYM={'1':'♯','-1':'♭','2':'𝄪','-2':'𝄫'};
-    let part=null, clefs={};   // staff number -> bottom-line diatonic number, per part
+    const SYM={'1':'♯','-1':'♭','2':'𝄪','-2':'𝄫'}, STEPS='CDEFGAB';
+    const txt=(el,tag)=>{ const e=el && el.getElementsByTagName(tag)[0]; return e ? e.textContent.trim() : null; };
+    // Per part: bottom staff line of each staff (diatonic number) and any 8va/8vb shift in force
+    let part=null, clefs={}, shift={};
+    const bottomOf=stf=>clefs[stf]!=null ? clefs[stf] : (stf==='1' ? 30 : 18);   // no clef written: treble E4 / bass G2
     for(const meas of d.getElementsByTagName('measure')){
-      if(meas.parentNode!==part){ part=meas.parentNode; clefs={1:30, 2:18}; }   // bottom lines E4 (treble) / G2 (bass) until a clef says otherwise
-      let group=[];
+      if(meas.parentNode!==part){ part=meas.parentNode; clefs={}; shift={}; }
+      let group=[], chordStart=null;
       const flush=()=>{
         if(!group.length) return;
-        const st={C:0,D:1,E:2,F:3,G:4,A:5,B:6};
-        group.sort((a,b)=>b.h-a.h);
-        group.forEach((g,i)=>{
-          const ly=d.createElementNS(g.el.namespaceURI,'lyric'); ly.setAttribute('number',String(i+1)); ly.setAttribute('placement','below');
+        group.sort((a,b)=>b.h-a.h);   // highest name first
+        // Names of notes above the staff go above it. Lyrics are always drawn below the staff, so these are
+        // written as text directions placed above, just before the chord.
+        const ns=group[0].el.namespaceURI;
+        group.filter(g=>g.place==='above').reverse().forEach(g=>{
+          const di=d.createElementNS(ns,'direction'); di.setAttribute('placement','above');
+          const dt=d.createElementNS(ns,'direction-type'), w=d.createElementNS(ns,'words');
+          w.setAttribute('font-size','12'); w.setAttribute('font-weight','bold'); w.textContent=g.name;
+          dt.appendChild(w); di.appendChild(dt);
+          const sf=d.createElementNS(ns,'staff'); sf.textContent=g.stf; di.appendChild(sf);
+          chordStart.parentNode.insertBefore(di,chordStart); changed=true;
+        });
+        let num=0;
+        group.filter(g=>g.place==='below').forEach(g=>{
+          const ly=d.createElementNS(g.el.namespaceURI,'lyric'); ly.setAttribute('number',String(++num)); ly.setAttribute('placement','below');
           const sy=d.createElementNS(g.el.namespaceURI,'syllabic'); sy.textContent='single';
           const tx=d.createElementNS(g.el.namespaceURI,'text'); tx.textContent=g.name;
           ly.appendChild(sy); ly.appendChild(tx);
-          const before=[...g.el.children].find(c=>c.localName==='play'||c.localName==='listen');
-          g.el.insertBefore(ly,before||null); changed=true;
+          let before=null; for(const c of g.el.children) if(c.localName==='play'||c.localName==='listen'){ before=c; break; }
+          g.el.insertBefore(ly,before); changed=true;
         });
         group=[];
       };
-      for(const el of meas.children){
+      // A fixed copy: names written as directions are inserted into the bar while we walk it
+      for(const el of [...meas.children]){
         if(el.localName==='attributes'){
           for(const c of el.children){ if(c.localName!=='clef') continue; const b=clefBottom(c); if(b!=null) clefs[c.getAttribute('number')||'1']=b; }
           continue;
         }
-        if(el.localName!=='note') continue;
-        const isChord=[...el.children].some(c=>c.localName==='chord');
-        if(!isChord) flush();
-        const p=[...el.children].find(c=>c.localName==='pitch');
-        const grace=[...el.children].some(c=>c.localName==='grace');
-        const tieStop=[...el.children].some(c=>c.localName==='tie' && c.getAttribute('type')==='stop');
-        const hasLyric=[...el.children].some(c=>c.localName==='lyric');
-        if(!p || grace || tieStop || hasLyric) continue;
-        const step=(p.getElementsByTagName('step')[0]||{}).textContent||'C', al=String(Math.round(parseFloat((p.getElementsByTagName('alter')[0]||{}).textContent)||0));
-        const oc=parseInt((p.getElementsByTagName('octave')[0]||{}).textContent,10)||4;
-        const h=oc*7+'CDEFGAB'.indexOf(step);
-        if(names==='ledger'){
-          // Only notes that need ledger lines: more than one step below the bottom line or above the top line
-          const stf=((([...el.children].find(c=>c.localName==='staff'))||{}).textContent||'1').trim();
-          const bottom=clefs[stf];
-          if(bottom==null || (h>=bottom-1 && h<=bottom+9)) continue;
+        if(el.localName==='direction'){
+          // 8va (type "down": drawn an octave lower than it sounds), 8vb ("up"), 15ma/15mb, and their stop
+          const os=el.getElementsByTagName('octave-shift')[0]; if(!os) continue;
+          const stf=txt(el,'staff')||'1', type=os.getAttribute('type'), k=(parseInt(os.getAttribute('size'),10)||8)>=15 ? 2 : 1;
+          shift[stf] = type==='down' ? -7*k : type==='up' ? 7*k : 0;
+          continue;
         }
-        group.push({el, name:step+(SYM[al]||''), h});
+        if(el.localName!=='note') continue;
+        let isChord=false, p=null, grace=false, tieStop=false, hasLyric=false, stf='1';
+        for(const c of el.children){
+          const n=c.localName;
+          if(n==='chord') isChord=true; else if(n==='pitch') p=c; else if(n==='grace') grace=true;
+          else if(n==='tie' && c.getAttribute('type')==='stop') tieStop=true; else if(n==='lyric') hasLyric=true;
+          else if(n==='staff') stf=c.textContent.trim();
+        }
+        if(!isChord){ flush(); chordStart=el; }
+        if(!p || grace || tieStop || hasLyric) continue;
+        const step=txt(p,'step')||'C', al=String(Math.round(parseFloat(txt(p,'alter'))||0));
+        const oc=parseInt(txt(p,'octave'),10)||4, h=oc*7+STEPS.indexOf(step);
+        const drawn=h+(shift[stf]||0), bottom=bottomOf(stf);
+        const above=drawn>bottom+9, below=drawn<bottom-1;   // needs ledger lines above / below the staff
+        if(names==='ledger' && !above && !below) continue;
+        group.push({el, stf, name:step+(SYM[al]||''), h, place:(names==='ledger' && above) ? 'above' : 'below'});
       }
       flush();
     }
@@ -2571,7 +2588,7 @@ async function showSheet(token, generated){
       st.textContent='Writing out the sheet music…';
       midi=await token.midiReady;
       if(stale()) return;
-      conv={pedal: it.pedalBars?'bars':'midi', noteNames: false, noRepeats: readPref('md-repeats')==='0'};
+      conv={pedal: it.pedalBars?'bars':'midi', noRepeats: readPref('md-repeats')==='0'};
       blob=new Blob([midiToMusicXML(midi, it.title, it.composer, conv)],{type:'text/plain'}); kind='musicxml';
     }
     if(stale()) return;

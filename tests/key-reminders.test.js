@@ -108,8 +108,8 @@ test('Key reminders stay correct after transposing (written accidentals are drop
   await page.click('#vKeySig');
   const val = await page.evaluate(() => [...document.querySelectorAll('#vTrans option')].find(o => /A major/.test(o.textContent)).value);
   await page.selectOption('#vTrans', val);
-  await page.waitForFunction(() => /A major/.test(document.querySelector('#vTrans option:checked').textContent) && document.querySelectorAll('#vBody .pg svg .ksmark').length > 0, null, { timeout: 30000 });
-  await page.waitForTimeout(500);
+  // Wait for the transposed drawing's own marks (the old drawing's marks can still be on screen for a moment)
+  await page.waitForFunction(() => /A major/.test(document.querySelector('#vTrans option:checked').textContent) && document.querySelectorAll('#vBody .pg svg .ksmark').length === 8, null, { timeout: 30000 });
   const m = await markInfo(page);
   // A major (F#, C#, G#): B->C# x4 (bars 1,3,5,7), E->F# x1 (bar 4), F#->G# x3 (bars 2,4,5).
   // Bar 6 (G♮ G♮ G# G#, the sharps following a natural) gets none.

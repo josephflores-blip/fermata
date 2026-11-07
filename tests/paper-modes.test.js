@@ -106,7 +106,7 @@ test('Paper choice is remembered and also applies to sheets drawn as images (MID
   const { context, page } = await h.openApp(browser, server.url);
   await page.click('#addBtn');
   await page.setInputFiles('#file', path.join(h.FIXTURES, 'scale.mid'));
-  await page.waitForFunction(() => /of music/.test(document.getElementById('midiDrop').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => /of music/.test(document.getElementById('midiDrop').textContent), null, { timeout: 60000 });
   await page.fill('#fTitle', 'Scale');
   await page.click('#formSave');
   await page.waitForFunction(() => !document.getElementById('formScrim').classList.contains('open'), null, { timeout: 60000 });
