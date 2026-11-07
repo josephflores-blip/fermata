@@ -57,7 +57,9 @@ async function addAndOpen(page, fixture = 'two-hands.musicxml', title = 'Test Mi
   await page.fill('#fTitle', title);
   await page.click('#formSave');
   await page.waitForFunction(() => !document.getElementById('formScrim').classList.contains('open'), null, { timeout: 60000 });
-  await page.locator('.score', { hasText: title }).first().click();
+  const card = page.locator('.score', { hasText: title }).first();
+  await card.waitFor({ timeout: 60000 });   // the library redraw can lag under load
+  await card.click({ timeout: 60000 });
   await waitForSheet(page);
 }
 
