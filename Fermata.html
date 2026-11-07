@@ -369,6 +369,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vPedal" type="button" aria-pressed="false" hidden>Pedal marks</button>
       <label class="vsel" id="vNamesWrap" hidden>Note names <select id="vNames" aria-label="Show note names"><option value="off">Off</option><option value="ledger">Ledger-line notes</option><option value="all">All notes</option></select></label>
       <button class="btn" id="vBarNums" type="button" aria-pressed="false" hidden>Bar numbers</button>
+      <button class="btn" id="vCounting" type="button" aria-pressed="false" hidden title="Write 1 &amp; 2 &amp; under the right-hand notes">Counting</button>
       <button class="btn" id="vRepeat" type="button" aria-pressed="true" hidden>Repeat signs</button>
       <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
       <button class="btn" id="vHands" type="button" aria-pressed="false" hidden>Hand colours</button>
@@ -1640,14 +1641,82 @@ function clefBottom(clef){
   const ref={G:[32,2], F:[24,4], C:[28,3]}[sign]; if(!ref) return null;   // G4, F3, C4 and their usual lines
   return ref[0]-2*((isFinite(line)?line:ref[1])-1)+7*oct;
 }
-function decorateXml(d,{names,hideFingering}){
+// Count label for a position in the bar (in quarter notes): beat number, or e / & / a, or trip / let.
+// Compound time (6/8, 9/8, 12/8) is counted in dotted-quarter beats: 1 & a 2 & a.
+function countLabel(q, beats, beatType){
+  const compound=beatType>=8 && beats%3===0 && beats>3;   // 6/8, 9/8, 12/8, 6/16…
+  const len=(compound ? 3 : 1)*4/beatType;
+  let b=Math.floor(q/len+1e-6), f=q/len-b;
+  if(f>0.98){ b++; f=0; }
+  const near=x=>Math.abs(f-x)<0.02;
+  if(near(0)) return String(b+1);
+  if(compound) return near(1/3)?'&' : near(2/3)?'a' : '';
+  return near(0.5)?'&' : near(0.25)?'e' : near(0.75)?'a' : near(1/3)?'trip' : near(2/3)?'let' : '';
+}
+const xmlText=(el,tag)=>{ const e=el && el.getElementsByTagName(tag)[0]; return e ? e.textContent.trim() : null; };
+// Add a single-syllable lyric line to a note (before <play>/<listen>, which must come last)
+function addLyric(d, note, number, text, name){
+  const ns=note.namespaceURI, ly=d.createElementNS(ns,'lyric');
+  ly.setAttribute('number',String(number)); ly.setAttribute('placement','below'); if(name) ly.setAttribute('name',name);
+  const sy=d.createElementNS(ns,'syllabic'); sy.textContent='single';
+  const tx=d.createElementNS(ns,'text'); tx.textContent=text;
+  ly.appendChild(sy); ly.appendChild(tx);
+  let before=null; for(const c of note.children) if(c.localName==='play'||c.localName==='listen'){ before=c; break; }
+  note.insertBefore(ly,before);
+}
+function decorateXml(d,{names,hideFingering,counting}){
   let changed=false;
   if(hideFingering){
     for(const f of [...d.getElementsByTagName('fingering')]){ const tech=f.parentNode; f.remove(); changed=true; if(tech && !tech.children.length){ const nn=tech.parentNode; tech.remove(); if(nn && !nn.children.length) nn.remove(); } }
   }
+  if(counting){
+    // "1 & 2 &" under the top staff of the first part (the right hand), one count per moment a note is struck.
+    // Lyric line 1 is the counting line; note names (below) start on line 2.
+    const txt=xmlText;
+    const firstPart=d.getElementsByTagName('part')[0];
+    let div=1, beats=4, beatType=4;
+    for(const meas of (firstPart ? firstPart.getElementsByTagName('measure') : [])){
+      let cur=0, end=0, lastStart=0;
+      const at=new Map();   // start -> first newly struck top-staff note there (or null if only held notes / words)
+      for(const el of meas.children){
+        const n=el.localName;
+        if(n==='attributes'){
+          const dv=parseFloat(txt(el,'divisions')); if(dv>0) div=dv;
+          const tm=el.getElementsByTagName('time')[0];
+          if(tm){
+            const b=(txt(tm,'beats')||'').split('+').reduce((a,x)=>a+(parseInt(x,10)||0),0), bt=parseInt(txt(tm,'beat-type'),10);   // "3+2" = 5
+            if(b>0 && bt>0){ beats=b; beatType=bt; }
+          }
+        } else if(n==='backup'){ cur-=parseFloat(txt(el,'duration'))||0; }
+        else if(n==='forward'){ cur+=parseFloat(txt(el,'duration'))||0; end=Math.max(end,cur); }
+        else if(n==='note'){
+          let chord=false, grace=false, rest=false, tieStop=false, words=false, staff='1';
+          for(const c of el.children){ const k=c.localName;
+            if(k==='chord') chord=true; else if(k==='grace') grace=true; else if(k==='rest') rest=true;
+            else if(k==='tie' && c.getAttribute('type')==='stop') tieStop=true;
+            else if(k==='lyric') words=true; else if(k==='staff') staff=c.textContent.trim(); }
+          if(grace) continue;
+          const dur=parseFloat(txt(el,'duration'))||0, start=chord?lastStart:cur;
+          if(!chord){ lastStart=cur; cur+=dur; end=Math.max(end,cur); }
+          if(staff!=='1' || rest) continue;
+          if(words){ at.set(start,null); continue; }   // the song's own words are here: don't count over them
+          if(!at.has(start)) at.set(start, tieStop ? undefined : el);
+          else if(at.get(start)===undefined && !tieStop) at.set(start, el);   // a chord whose first tone is held over
+        }
+      }
+      // A pickup bar is counted from the end of the bar (a one-beat pickup in 3/4 is beat 3)
+      const full=beats*4/beatType*div;
+      const offset=(meas.getAttribute('implicit')==='yes' && end<full-1e-6) ? full-end : 0;
+      at.forEach((el,start)=>{
+        if(!el) return;
+        const label=countLabel((start+offset)/div, beats, beatType); if(!label) return;
+        addLyric(d, el, 1, label, 'count'); changed=true;
+      });
+    }
+  }
   if(names){
     const SYM={'1':'♯','-1':'♭','2':'𝄪','-2':'𝄫'}, STEPS='CDEFGAB';
-    const txt=(el,tag)=>{ const e=el && el.getElementsByTagName(tag)[0]; return e ? e.textContent.trim() : null; };
+    const txt=xmlText;
     // Per part: bottom staff line of each staff (diatonic number) and any 8va/8vb shift in force
     let part=null, clefs={}, shift={};
     const bottomOf=stf=>clefs[stf]!=null ? clefs[stf] : (stf==='1' ? 30 : 18);   // no clef written: treble E4 / bass G2
@@ -1668,15 +1737,8 @@ function decorateXml(d,{names,hideFingering}){
           const sf=d.createElementNS(ns,'staff'); sf.textContent=g.stf; di.appendChild(sf);
           chordStart.parentNode.insertBefore(di,chordStart); changed=true;
         });
-        let num=0;
-        group.filter(g=>g.place==='below').forEach(g=>{
-          const ly=d.createElementNS(g.el.namespaceURI,'lyric'); ly.setAttribute('number',String(++num)); ly.setAttribute('placement','below');
-          const sy=d.createElementNS(g.el.namespaceURI,'syllabic'); sy.textContent='single';
-          const tx=d.createElementNS(g.el.namespaceURI,'text'); tx.textContent=g.name;
-          ly.appendChild(sy); ly.appendChild(tx);
-          let before=null; for(const c of g.el.children) if(c.localName==='play'||c.localName==='listen'){ before=c; break; }
-          g.el.insertBefore(ly,before); changed=true;
-        });
+        let num=counting?1:0;   // line 1 is the counting line whenever counting is on
+        group.filter(g=>g.place==='below').forEach(g=>{ addLyric(d, g.el, ++num, g.name); changed=true; });
         group=[];
       };
       // A fixed copy: names written as directions are inserted into the bar while we walk it
@@ -1697,7 +1759,8 @@ function decorateXml(d,{names,hideFingering}){
         for(const c of el.children){
           const n=c.localName;
           if(n==='chord') isChord=true; else if(n==='pitch') p=c; else if(n==='grace') grace=true;
-          else if(n==='tie' && c.getAttribute('type')==='stop') tieStop=true; else if(n==='lyric') hasLyric=true;
+          else if(n==='tie' && c.getAttribute('type')==='stop') tieStop=true;
+          else if(n==='lyric'){ if(c.getAttribute('name')!=='count') hasLyric=true; }
           else if(n==='staff') stf=c.textContent.trim();
         }
         if(!isChord){ flush(); chordStart=el; }
@@ -2124,7 +2187,7 @@ async function renderPages(kind, blob, opts){
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
       // Note names are drawn as lyrics: make them larger for reading at the piano
-      if(opts.decorate && opts.decorate.names==='all'){ try{ osmd.EngravingRules.LyricsHeight=2.6; }catch(e){} }
+      if(opts.decorate && (opts.decorate.names==='all' || opts.decorate.counting)){ try{ osmd.EngravingRules.LyricsHeight=2.6; }catch(e){} }
       let xmlShow=xml;
       try{
         const d=new DOMParser().parseFromString(xml,'application/xml'); let changed=false;
@@ -2522,7 +2585,7 @@ async function openViewer(it){
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
   $('mbar').hidden=hasPlay; Metro.stop(); Metro.set(it.bpm||80, it.beats||4, false);
-  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNamesWrap').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vBarNums').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vKeySig').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
+  current.singlePref=readPref('md-single')==='1'; $('vSingle').hidden=true; $('vPedal').hidden=true; $('vNamesWrap').hidden=true; $('vRepeat').hidden=true; $('vFinger').hidden=true; $('vBarNums').hidden=true; $('vCounting').hidden=true; $('vHands').hidden=true; $('vBar').hidden=true; $('vKeySig').hidden=true; $('vTransWrap').hidden=!hasXml; $('vTrans').textContent='';
   const kbOn=readPref('md-kbd')!=='0';
   $('pKeys').hidden=!hasPlay; $('pKeys').setAttribute('aria-pressed',String(kbOn));
   $('kbd').hidden=!(hasPlay && kbOn);
@@ -2597,12 +2660,13 @@ async function showSheet(token, generated){
     $('vRepeat').hidden=!(generated && conv && (conv.repeatCount>0 || conv.noRepeats)); $('vRepeat').setAttribute('aria-pressed',String(!(conv&&conv.noRepeats)));
     $('vNamesWrap').hidden=kind!=='musicxml'; $('vNames').value=namesMode();
     $('vBarNums').hidden=kind!=='musicxml'; $('vBarNums').setAttribute('aria-pressed',String(barNums));
+    $('vCounting').hidden=kind!=='musicxml'; $('vCounting').setAttribute('aria-pressed',String(readPref('md-counting')==='1'));
     $('vPedal').setAttribute('aria-pressed',String(!!it.pedalBars));
     const single=!!token.singlePref && kind==='musicxml';
     token.single=single;
     $('vSingle').hidden=kind!=='musicxml'; $('vSingle').setAttribute('aria-pressed',String(single));
     pg.classList.toggle('single',single);
-    const pages=await renderPages(kind, blob, {width:1600, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    const pages=await renderPages(kind, blob, {width:1600, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -2856,6 +2920,12 @@ $('vBarNums').onclick=()=>{
 // Note names: 'off' | 'ledger' (only notes on ledger lines above/below a staff) | 'all'.
 // The old on/off setting ('1'/'0') still works: '1' means all notes.
 function namesMode(){ const v=readPref('md-names'); return v==='1'||v==='all' ? 'all' : v==='ledger' ? 'ledger' : 'off'; }
+$('vCounting').onclick=()=>{
+  if(!current) return;
+  writePref('md-counting', readPref('md-counting')==='1'?'0':'1');
+  $('vCounting').setAttribute('aria-pressed',String(readPref('md-counting')==='1'));
+  showSheet(current, current.generated);
+};
 $('vNames').addEventListener('change',()=>{
   if(!current) return;
   writePref('md-names', $('vNames').value);
