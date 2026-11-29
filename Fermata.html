@@ -595,9 +595,16 @@ const LIB = {
   osmd: 'https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js',
   midi: 'https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js'
 };
-// Salamander Grand Piano (CC BY 3.0). The published site serves it from its asset store;
-// a local copy in samples/ is used when Fermata is opened from this folder through a local server.
-const SAMPLES_URLS = ['/_blob/f4a16dad3bf0a8902e9e93f710ad4320', 'samples/salamander-piano.json'];
+// Salamander Grand Piano (CC BY 3.0), built by tools/build-piano-samples.js. Each set is tried at these
+// addresses in order. The medium touch loads first so playback can start; the soft and hard touches and the
+// key-release noises follow in the background. The published site's older single set (/_blob/…) stands in
+// for the medium touch until the new files are uploaded there.
+const SAMPLE_SETS = {
+  mf: ['samples/piano-mf.json', '/_blob/f4a16dad3bf0a8902e9e93f710ad4320'],
+  p: ['samples/piano-p.json'],
+  f: ['samples/piano-f.json'],
+  rel: ['samples/piano-rel.json']
+};
 const STATUS = {want:'Want to learn', learning:'Learning', learned:'Learned'};
 const $ = id => document.getElementById(id);
 
@@ -1890,12 +1897,24 @@ async function midiThumb(){ return null; }
 
 /* ---------- piano sound ---------- */
 const Piano={
-  ctx:null, out:null, bufs:null, keys:null, loading:null, voices:new Set(),
+  ctx:null, out:null, bufs:null, keys:null, loading:null, extras:null, sets:{}, voices:new Set(),
   async ensureCtx(){
     if(!this.ctx){
       try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
       const AC=window.AudioContext||window.webkitAudioContext;
-      this.ctx=new AC();
+      // "playback": a larger sound buffer than the default (made for live instruments). Fermata schedules
+      // notes ahead, so the small extra delay costs nothing, and short hiccups no longer come out as static.
+      const make=o=>{ try{ return new AC(Object.assign({latencyHint:'playback'},o)); }catch(e){ return o?null:new AC(); } };
+      this.ctx=make();
+      // Some sound cards run at 96, 192 or even 384 kHz, and the browser then runs all of Fermata's sound
+      // at that rate: up to 8 times the work and memory for no audible gain. Dense pedalled passages then
+      // overload it, so the sound cuts out with a crackle. The samples are 44.1 kHz, so 48 kHz is plenty;
+      // the browser converts for the sound card. (Browsers that can't choose a rate keep the first one.)
+      if(this.ctx.sampleRate>48000){
+        const c=make({sampleRate:48000});
+        if(c){ const old=this.ctx; this.ctx=c; try{ old.close().catch(()=>{}); }catch(e){} }
+      }
+      this.ctx.onstatechange=()=>this._stateChanged();
       // Only catches peaks (big loud chords) so soft and loud stay far apart
       const comp=this.ctx.createDynamicsCompressor(); comp.threshold.value=-4; comp.ratio.value=12; comp.knee.value=2; comp.attack.value=0.003; comp.release.value=0.15;
       this.out=this.ctx.createGain(); this.out.gain.value=0.7;
@@ -1911,13 +1930,54 @@ const Piano={
   },
   setRoom(kind){
     if(!this.ctx) return;
-    const R={dry:{sec:0,wet:0}, room:{sec:1.4,wet:0.22}, hall:{sec:2.9,wet:0.34}}[kind]||{sec:1.4,wet:0.22};
-    if(R.sec){
-      const sr=this.ctx.sampleRate, len=Math.floor(R.sec*sr), ir=this.ctx.createBuffer(2,len,sr), pre=Math.floor(0.012*sr);
-      for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=pre;i<len;i++){ const x=(i-pre)/(len-pre); d[i]=(Math.random()*2-1)*Math.pow(1-x,3.2)*(i<pre+sr*0.06?0.6:0.35); } }
-      this.verb.buffer=ir;
-    }
+    const R={dry:{sec:0,wet:0}, room:{sec:1.4,wet:0.22,pre:0.012,er:0.07}, hall:{sec:2.9,wet:0.34,pre:0.022,er:0.11}}[kind]||{sec:1.4,wet:0.22,pre:0.012,er:0.07};
+    if(R.sec) this.verb.buffer=this._roomEcho(R);
     this.wet.gain.value=R.wet; this.dry.gain.value=1-R.wet*0.35;
+  },
+  // The browser can stop the sound by itself mid-piece (on iPhone and iPad when it's short of time or
+  // memory, or another app takes the sound), which leaves playback running in silence until Play is pressed
+  // again. Wake it straight back up; the piece carries on from where it was, as its clock stopped too. If the
+  // browser won't allow that, pause properly so the Play button shows what's going on.
+  // Seconds between a sound being made and it reaching the speakers (at most half a second, in case a
+  // browser reports something odd)
+  lag(){ const c=this.ctx; if(!c) return 0; const l=(c.outputLatency||0)||(c.baseLatency||0); return l>0&&l<0.5?l:0; },
+  _stateChanged(){
+    const c=this.ctx, playing=()=>typeof Player!=='undefined' && Player.playing;
+    if(!c || c.state==='running' || c.state==='closed' || !playing() || this._waking) return;
+    this._waking=true;
+    let done=false;
+    const giveUp=()=>{ if(done) return; done=true; this._waking=false;
+      if(c.state!=='running' && playing()){ Player.pause(); toast('The sound was interrupted. Press play to carry on.'); } };
+    // The state can turn back to "running" a moment after resume() settles, so judge it after a grace period
+    try{ c.resume().catch(()=>{}); }catch(e){}
+    setTimeout(giveUp,1500);
+  },
+  // The room's echo: a few distinct early reflections off nearby walls, then a smooth tail that fades to
+  // silence over R.sec and grows darker as it fades (walls and air soak up the highs first). Left and right
+  // differ so the echo sounds wide. Scaled to the same energy as the simpler echo this replaces, so the
+  // Room and Concert hall levels stay where they were.
+  _roomEcho(R){
+    const sr=this.ctx.sampleRate, len=Math.floor(R.sec*sr), ir=this.ctx.createBuffer(2,len,sr), pre=Math.floor(R.pre*sr);
+    let ref=0; for(let i=pre;i<len;i++){ const x=(i-pre)/(len-pre), a=Math.pow(1-x,3.2)*(i<pre+sr*0.06?0.6:0.35); ref+=a*a/3; }
+    for(let ch=0;ch<2;ch++){
+      const d=ir.getChannelData(ch);
+      // Tail: noise, its loudness falling 60 dB by the end, through a lowpass that closes as it fades
+      let lp=0;
+      for(let i=pre;i<len;i++){
+        const x=(i-pre)/(len-pre), env=Math.pow(10,-3*x)*Math.min(1,(i-pre)/(0.03*sr));
+        const a=0.25+0.7*x;   // filter: bright at first, dark at the end
+        lp+= (1-a)*((Math.random()*2-1)-lp);
+        d[i]=lp*env;
+      }
+      // Early reflections
+      for(let k=0;k<10;k++){
+        const at=pre+Math.floor((0.004+Math.random()*R.er)*sr);
+        if(at<len) d[at]+=(Math.random()<0.5?-1:1)*(0.9-0.6*k/10)*(0.6+0.4*Math.random());
+      }
+      let e=0; for(let i=0;i<len;i++) e+=d[i]*d[i];
+      const s=e>0?Math.sqrt(ref/e):0; for(let i=0;i<len;i++) d[i]*=s;
+    }
+    return ir;
   },
   click(when,accent){
     const c=this.ctx, t=Math.max(when,c.currentTime);
@@ -1932,32 +1992,48 @@ const Piano={
     await this.ensureCtx();
     if(this.bufs===null){ if(!this.loading) this.loading=this._load(); await this.loading; }
   },
-  async _fetchSamples(){
+  async _fetchSet(name){
     let last=null;
-    for(const url of SAMPLES_URLS){
+    for(const url of SAMPLE_SETS[name]){
       try{
         const r=await fetch(url); if(!r.ok) throw new Error('samples '+r.status+' at '+url);
         const j=await r.json(); if(!j || !j.samples) throw new Error('no samples in '+url);
-        return j.samples;
+        return j;
       }catch(e){ last=e; }
     }
     throw last||new Error('samples unavailable');
   },
+  // Fetch and decode one set: {bufs:{midi:AudioBuffer}, keys:[sorted midi numbers], gain, layered}
+  async _loadSet(name){
+    const j=await this._fetchSet(name), samples=j.samples, out={};
+    // Keep every note that decodes; a missing note is played from the nearest one that worked
+    const names=Object.keys(samples);
+    const results=await Promise.all(names.map(n=>new Promise(res=>{
+      try{
+        const p=this.ctx.decodeAudioData(b64ToBuf(samples[n]), b=>{ out[n]=b; res(true); }, e=>{ console.warn('Piano sample '+name+' '+n+' didn’t decode', e); res(false); });
+        if(p && p.catch) p.catch(()=>{});
+      }catch(e){ console.warn('Piano sample '+name+' '+n+' didn’t decode', e); res(false); }
+    })));
+    const keys=Object.keys(out).map(Number).sort((a,b)=>a-b);
+    if(!keys.length) throw new Error('none of the '+name+' piano samples decoded');
+    if(results.some(ok=>!ok)) console.warn('Piano '+name+': '+keys.length+' of '+names.length+' samples decoded; gaps use the nearest note');
+    // The older single set has no "layer" field: it was made from one hard touch, so it keeps the stronger tone filter
+    return {bufs:out, keys, gain:+j.gain||1, layered:!!j.layer};
+  },
+  // Soft and hard touches and the key-release noises, one after another so decoding doesn't all land at once.
+  // Until each arrives (or if it can't load) the medium touch plays those notes and keys lift silently.
+  async _loadExtras(){
+    for(const name of ['f','p','rel']){
+      if(this.sets[name]) continue;
+      try{ this.sets[name]=await this._loadSet(name); }
+      catch(e){ console.warn('Piano: '+name+' samples unavailable; the medium touch stands in', e); }
+    }
+  },
   async _load(){
     try{
-      const samples=await this._fetchSamples(), out={};
-      // Keep every note that decodes; a missing note is played from the nearest one that worked
-      const names=Object.keys(samples);
-      const results=await Promise.all(names.map(n=>new Promise(res=>{
-        try{
-          const p=this.ctx.decodeAudioData(b64ToBuf(samples[n]), b=>{ out[n]=b; res(true); }, e=>{ console.warn('Piano sample '+n+' didn’t decode', e); res(false); });
-          if(p && p.catch) p.catch(()=>{});
-        }catch(e){ console.warn('Piano sample '+n+' didn’t decode', e); res(false); }
-      })));
-      const keys=Object.keys(out).map(Number).sort((a,b)=>a-b);
-      if(!keys.length) throw new Error('none of the piano samples decoded');
-      if(results.some(ok=>!ok)) console.warn('Piano: '+keys.length+' of '+names.length+' samples decoded; gaps use the nearest note');
-      this.bufs=out; this.keys=keys;
+      const mf=await this._loadSet('mf');
+      this.sets.mf=mf; this.bufs=mf.bufs; this.keys=mf.keys;
+      if(mf.layered && !this.extras) this.extras=this._loadExtras();
     }catch(e){
       // Use a simple tone for now, but try the real piano again on the next play
       console.warn('Piano samples unavailable; using a simple tone', e); this.bufs=null;
@@ -1967,32 +2043,75 @@ const Piano={
     }
     this.loading=null;
   },
-  note(n,vel,when,dur){
+  // Sampled note nearest to n in a set
+  _nearest(set,n){ let k=set.keys[0]; for(const s of set.keys) if(Math.abs(s-n)<Math.abs(k-n)) k=s; return k; },
+  // Which recorded touch to play: soft, medium or hard (Salamander layers 4, 10 and 15 cover these ranges)
+  _layer(vv){ const S=this.sets, want=vv<0.45?'p':vv<0.78?'mf':'f'; return S[want]||S.mf; },
+  // keyUp: the note ends because the key comes up (not because the pedal lifts), so it makes the soft
+  // sound of the damper landing. Notes held on by the pedal stop together, silently, when it lifts.
+  note(n,vel,when,dur,keyUp){
     const c=this.ctx, t=Math.max(when,c.currentTime), end=t+dur;
     this._limitVoices(c);
     const g=c.createGain();
     // Low notes lean left, high notes lean right, like sitting at the piano
-    if(c.createStereoPanner){ const pan=c.createStereoPanner(); pan.pan.value=Math.max(-0.6,Math.min(0.6,(n-64)/40)); g.connect(pan); pan.connect(this.out); }
-    else g.connect(this.out);
+    const route=this._route.bind(this);
+    route(g,n);
     // Loudness follows the dynamics like a real piano: pppp is about 27 dB below fff, still audible
     const vv=Math.max(0.02,Math.min(1,vel));
     const amp=Math.pow(10,(-30*Math.pow(1-vv,1.5))/20);
-    // Soft notes also sound softer: less bright
-    const tone=c.createBiquadFilter(); tone.type='lowpass'; tone.Q.value=0.5;
-    tone.frequency.value=700+15000*Math.pow(vv,1.6);
-    tone.connect(g);
+    const set=this.bufs ? this._layer(vv) : null;
+    // Soft notes also sound softer: less bright. The recorded touches (soft, medium, hard) already do this,
+    // so a filter per note, costly when many notes ring, is only needed for the older single recording.
+    let head=g;
+    if(!(set && set.layered)){
+      const tone=c.createBiquadFilter(); tone.type='lowpass'; tone.Q.value=0.5;
+      tone.frequency.value=700+15000*Math.pow(vv,1.6);
+      tone.connect(g); head=tone;
+    }
+    // The top notes (above D#6) have no dampers, so they ring on after the key comes up, as on a real piano.
+    // Elsewhere the damper stops the string: more slowly on the heavy bass strings than in the treble.
+    const undamped=n>=89;
+    const damp=undamped ? 1.2 : 0.16-0.1*Math.max(0,Math.min(1,(n-21)/67));
     let src;
-    if(this.bufs){
-      let k=this.keys[0]; for(const s of this.keys) if(Math.abs(s-n)<Math.abs(k-n)) k=s;
-      src=c.createBufferSource(); src.buffer=this.bufs[k]; src.playbackRate.value=Math.pow(2,(n-k)/12);
+    if(set){
+      const k=this._nearest(set,n);
+      src=c.createBufferSource(); src.buffer=set.bufs[k]; src.playbackRate.value=Math.pow(2,(n-k)/12);
       g.gain.setValueAtTime(amp,t);
     } else {
       src=c.createOscillator(); src.type='triangle'; src.frequency.value=440*Math.pow(2,(n-69)/12);
       g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(amp*0.45,t+0.01); g.gain.setTargetAtTime(amp*0.1,t+0.01,0.4);
     }
-    g.gain.setTargetAtTime(0,end,0.08);
-    src.connect(tone); src.start(t); src.stop(end+0.6);
+    g.gain.setTargetAtTime(0,end,set?damp:0.08);
+    const stopAt=end+(set?damp*6:0.6);
+    src.connect(head); src.start(t); src.stop(stopAt);
     const v={src,g,t,end}; this.voices.add(v);
+    src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
+    const R=this.sets.rel;
+    // In fast passages the damper noise is lost under the next notes anyway, so skip it there to save work
+    if(keyUp && set && R && !undamped && dur>=0.15) this._release(R,n,amp,end,n,route);
+  },
+  // Notes go through one of a few shared left-to-right positions instead of each having its own panner,
+  // which keeps dense passages light for the browser's sound engine.
+  _route(node,n){
+    const c=this.ctx;
+    if(!c.createStereoPanner){ node.connect(this.out); return; }
+    if(!this.pans || this.pans.ctx!==c){
+      const list=[]; for(let i=0;i<9;i++){ const pn=c.createStereoPanner(); pn.pan.value=-0.6+1.2*i/8; pn.connect(this.out); list.push(pn); }
+      this.pans={ctx:c, list};
+    }
+    const p=Math.max(-0.6,Math.min(0.6,(n-64)/40));
+    node.connect(this.pans.list[Math.round((p+0.6)/1.2*8)]);
+  },
+  _release(R,n,amp,when,pn,route){
+    const c=this.ctx, k=this._nearest(R,n), t=Math.max(when,c.currentTime);
+    const src=c.createBufferSource(), g=c.createGain();
+    src.buffer=R.bufs[k]; src.playbackRate.value=Math.pow(2,(n-k)/12);
+    // Salamander's level for the noise (R.gain), a little quieter for gently played notes
+    g.gain.value=R.gain*Math.min(1.4,0.35+amp*1.5);
+    src.connect(g); route(g,pn);
+    src.start(t);
+    // Counted with the notes, ending as soon as it starts, so it's the first to go if too many pile up
+    const v={src,g,t,end:t}; this.voices.add(v);
     src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
   },
   // At most 64 piano notes at once (pedalled runs can stack up dozens): too many makes the iPhone's audio
@@ -2065,7 +2184,10 @@ const Player={
     $('pPlay').disabled=false; this.draw(); updateFollow();
   },
   unload(){ this.stop(); this.data=null; $('pPlay').disabled=true; },
-  time(){ return this.playing ? this.posStart+Math.max(0,Piano.ctx.currentTime-this.ctxStart)*this.rate : this.pos; },
+  // Where the music is as you hear it: the sound engine's clock, less the time sound takes to leave the
+  // speakers (Fermata asks for a roomy sound buffer so dense passages don't crackle), so the cursor,
+  // keys and pause point match what you hear.
+  time(){ return this.playing ? this.posStart+Math.max(0,Piano.ctx.currentTime-Piano.lag()-this.ctxStart)*this.rate : this.pos; },
   async play(countIn){
     if(!this.data || this.playing || this.starting) return;
     this.starting=true;
@@ -2095,12 +2217,13 @@ const Player={
   },
   tick(){
     if(!this.playing) return;
-    const now=this.time(), horizon=now+0.3*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
+    const now=this.time(), horizon=now+(0.3+Piano.lag())*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
     if(this.loop && now>=this.loop.b-0.005){ this.wrapLoop(); return; }
     while(this.idx<ns.length && ns[this.idx].t<horizon && ns[this.idx].t<lim){
       const x=ns[this.idx++];
       if(this.muted[x.h]) continue;
-      Piano.note(x.n, x.v, this.ctxStart+(x.t-this.posStart)/this.rate, x.d/this.rate);
+      // A note the pedal holds on past its written length ends with the pedal, not with its key
+      Piano.note(x.n, x.v, this.ctxStart+(x.t-this.posStart)/this.rate, x.d/this.rate, !(x.d>(x.d0||x.d)+0.01));
     }
     const bs=this.data.beats||[];
     while(this.bidx<bs.length && bs[this.bidx].t<horizon && bs[this.bidx].t<lim){
@@ -3138,7 +3261,7 @@ async function stepGo(dir){
   for(const x of Player.data.notes){
     if(x.t<grp.t0-1e-6) continue; if(x.t>=end-1e-6) break;
     if(Player.muted[x.h]) continue;
-    Piano.note(x.n, x.v, base+(x.t-grp.t0)/Player.rate, Math.min(x.d0||x.d,1.6)/Player.rate);
+    Piano.note(x.n, x.v, base+(x.t-grp.t0)/Player.rate, Math.min(x.d0||x.d,1.6)/Player.rate, true);
   }
 }
 $('pStep').onclick=()=>{
