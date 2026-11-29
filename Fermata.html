@@ -218,6 +218,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .ptimes{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .popts{max-width:900px;margin:8px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .popts label{font-size:.88rem;display:flex;align-items:center;gap:6px}
+.popts label[hidden]{display:none}
 .popts select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px;min-height:36px}
 .tog{appearance:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-size:.86rem;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .tog[hidden]{display:none}
@@ -414,6 +415,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="tog" id="pStep" type="button" aria-pressed="false">Step</button>
       <button class="tog" id="pRec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span id="pRecLabel">Record</span></button>
       <label id="secWrap" hidden>Section <select id="secSel" aria-label="Saved practice sections"></select></label>
+      <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
       <label>Sound <select id="pRoom" aria-label="Room sound"><option value="dry">Dry</option><option value="room">Room</option><option value="hall">Concert hall</option></select></label>
       <button class="tog" id="pGen" type="button" aria-pressed="false" hidden>Follow-along sheet</button>
     </div>
@@ -1297,6 +1299,22 @@ function midiToMusicXML(midi,title,composer,opts){
 
 /* ---------- MusicXML playback: read notes and timing straight from the score ---------- */
 const DYNV={pppppp:5,ppppp:8,pppp:10,ppp:16,pp:33,p:49,mp:64,mf:80,f:96,ff:112,fff:126,ffff:127,fffff:127,ffffff:127,sf:100,sfz:105,sffz:110,fz:105,rf:96,rfz:100,fp:96,sfp:100};
+// Dynamics that stress a single note rather than set a new level (velocity of that note)
+const SF_DYN={sf:104,sfz:110,sffz:118,fz:108,rf:100,rfz:104,fp:100,sfp:104,sfpp:104,sfzp:108};
+// How a written score's dynamics are played (MusicXML only; MIDI files carry their own performance):
+//  expressive  the markings, plus melody voicing, a lean on the first beat and slight unevenness
+//  written     only what the score marks
+//  even        the markings squeezed into a narrow range, for practising
+const EXPRESSION=['expressive','written','even'];
+function applyExpression(data, mode){
+  if(!data || !data.notes.length || data.notes[0].vw===undefined) return false;
+  for(const x of data.notes){
+    const v = mode==='written' ? x.vw : mode==='even' ? 0.6+(x.vw-0.6)*0.3 : x.vw+x.ex;
+    x.v=Math.max(0.04,Math.min(1,v));
+  }
+  return true;
+}
+function exprMode(){ const m=readPref('md-expr'); return EXPRESSION.indexOf(m)>=0 ? m : 'expressive'; }
 function xmlTimeline(xmlText){
   const doc=new DOMParser().parseFromString(xmlText,'application/xml');
   if(doc.getElementsByTagName('parsererror').length) throw new Error('This MusicXML file couldn’t be read.');
@@ -1321,7 +1339,7 @@ function xmlTimeline(xmlText){
   const ksKeys=new Map();
   for(let mi=0;mi<M;mi++){
     const barPitches=[];   // every pitched note in this bar (all parts), for key reminders
-    const w={notes:[], tempos:[], pedals:[], wedges:[], dyns:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
+    const w={notes:[], tempos:[], pedals:[], wedges:[], dyns:[], sfs:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
     let extent=0;
     parts.forEach((p,pi)=>{
       const meas=partMeasures[pi][mi]; if(!meas) return;
@@ -1368,14 +1386,23 @@ function xmlTimeline(xmlText){
         else if(tag==='direction' || tag==='sound'){
           const off=tag==='direction'?num(el,'offset',0)/divs[pi]:0, at=Math.max(0,cur+off);
           const snds=tag==='sound'?[el]:kids(el,'sound');
+          // sf, sfz, fz… stress one note and the music carries on at its level; fp and sfp then drop to piano.
+          // Their <sound dynamics> (which some programs add) must not become the new level.
+          let oneNote=null;
+          if(tag==='direction') for(const dt of kids(el,'direction-type')) for(const c of dt.children)
+            if(c.localName==='dynamics' && c.firstElementChild && SF_DYN[c.firstElementChild.localName]) oneNote=c.firstElementChild.localName;
           for(const sd of snds){
             const tp=parseFloat(sd.getAttribute('tempo')); if(isFinite(tp)&&tp>0) w.tempos.push({q:at,bpm:tp});
-            const dy=parseFloat(sd.getAttribute('dynamics')); if(isFinite(dy)){ vel[pi]=Math.min(1,dy/100*90/127); w.dyns.push({q:at,v:vel[pi],pi}); }
+            const dy=parseFloat(sd.getAttribute('dynamics')); if(isFinite(dy) && !oneNote){ vel[pi]=Math.min(1,dy/100*90/127); w.dyns.push({q:at,v:vel[pi],pi}); }
+          }
+          if(oneNote){
+            w.sfs.push({q:at,v:SF_DYN[oneNote]/127,pi});
+            if(/^s?fp$/.test(oneNote)){ vel[pi]=DYNV.p/127; w.dyns.push({q:at+0.01,v:vel[pi],pi}); }
           }
           if(tag==='direction'){
             for(const dt of kids(el,'direction-type')){
               for(const c of dt.children){
-                if(c.localName==='dynamics' && c.firstElementChild){ const v=DYNV[c.firstElementChild.localName]; if(v){ vel[pi]=v/127; w.dyns.push({q:at,v:v/127,pi}); } }
+                if(c.localName==='dynamics' && c.firstElementChild && !oneNote){ const v=DYNV[c.firstElementChild.localName]; if(v){ vel[pi]=v/127; w.dyns.push({q:at,v:v/127,pi}); } }
                 if(c.localName==='pedal') w.pedals.push({q:at,type:c.getAttribute('type')});
                 if(c.localName==='wedge') w.wedges.push({q:at,type:c.getAttribute('type'),pi});
                 if(c.localName==='words'){
@@ -1468,7 +1495,7 @@ function xmlTimeline(xmlText){
   let bpm=120, firstBpm=null;
   for(const w of W){ if(w.tempos.length){ firstBpm=w.tempos[0].bpm; break; } }
   bpm=firstBpm||120;
-  const bars=[], notes=[], beats=[], pedEv=[], pd=[], wedgeEv=[], dynEv=[], wordEv=[], tempoEv=[], ferEv=[];
+  const bars=[], notes=[], beats=[], pedEv=[], pd=[], wedgeEv=[], dynEv=[], sfEv=[], wordEv=[], tempoEv=[], ferEv=[];
   const pend=new Map();
   let t=0;
   for(const wi of order){
@@ -1485,13 +1512,17 @@ function xmlTimeline(xmlText){
       const k=nt.key+':'+nt.n, mk=wi+'|'+nt.q.toFixed(3)+'|'+nt.n;
       const p=pend.get(k);
       if(nt.tStop && p && Math.abs(p.t+p.d-st)<0.06){ p.d=en-p.t; p.d0=p.d; p.parts.push({key:mk,t:st}); if(!nt.tStart) pend.delete(k); continue; }
-      const ev={t:st, d:Math.max(0.05,en-st), d0:Math.max(0.05,en-st), n:nt.n, v:nt.v, h:nt.h, pi:nt.pi, arts:nt.arts, parts:[{key:mk,t:st}]};
+      // beat: how strong the note's place in the bar is (2 first beat, 1 other beats, 0 between beats)
+      const [tn,tdn]=w.ts, cmp=tdn===8 && tn%3===0 && tn>3, bstep=cmp?1.5:4/tdn, onBeat=Math.abs(nt.q/bstep-Math.round(nt.q/bstep))<0.02;
+      const beat=nt.q<0.01 && w.len>=w.tsLen-1e-6 ? 2 : onBeat ? 1 : 0;
+      const ev={t:st, d:Math.max(0.05,en-st), d0:Math.max(0.05,en-st), n:nt.n, v:nt.v, h:nt.h, pi:nt.pi, arts:nt.arts, beat, parts:[{key:mk,t:st}]};
       notes.push(ev);
       if(nt.tStart) pend.set(k,ev); else pend.delete(k);
     }
     for(const pe of w.pedals) pedEv.push({t:t0+qs(pe.q), type:pe.type});
     for(const we of w.wedges) wedgeEv.push({t:t0+qs(we.q), type:we.type, pi:we.pi, open:!!we.open});
     for(const de of w.dyns) dynEv.push({t:t0+qs(de.q), v:de.v, pi:de.pi});
+    for(const se of w.sfs) sfEv.push({t:t0+qs(se.q), v:se.v, pi:se.pi});
     for(const wd of w.words) wordEv.push({t:t0+qs(wd.q), type:wd.type, bar:bars.length-1});
     for(const tp of tps) tempoEv.push(t0+qs(tp.q));
     const qBeat=60/segs[segs.length-1].bpm;
@@ -1522,13 +1553,35 @@ function xmlTimeline(xmlText){
     if(ws.type==='diminuendo' && v1>v0) v1=v0-0.12;
     v1=Math.max(0.05,Math.min(1,v1));
     for(const x of notes){ if(x.pi!==ws.pi || x.t<ws.t-1e-6 || x.t>=te) continue; x.v=v0+(v1-v0)*(x.t-ws.t)/(te-ws.t); }
+    // After the hairpin the music stays at the level it reached (rather than jumping back) until the next
+    // dynamic mark
+    { const stop=dynEv.find(d=>d.pi===ws.pi && d.t>=te-1e-6), until=stop?stop.t:Infinity;
+      for(const x of notes){ if(x.pi===ws.pi && x.t>=te-1e-6 && x.t<until-1e-6) x.v=v1; } }
   }
+  // sf, sfz, fz…: that one moment is played strongly (all the notes struck together with it)
+  for(const s of sfEv) for(const x of notes){ if(x.pi===s.pi && Math.abs(x.t-s.t)<0.03) x.v=Math.max(x.v,s.v); }
   // Articulations
   for(const x of notes){
     const a=x.arts||{};
     if(a['strong-accent']) x.v=Math.min(1,x.v+0.25); else if(a.accent) x.v=Math.min(1,x.v+0.15);
-    const f=a.staccatissimo?0.3:a.spiccato?0.4:a.staccato?0.5:a['detached-legato']?0.75:1;
+    else if(a.tenuto) x.v=Math.min(1,x.v+0.05);   // tenuto: a little weight, and its full length
+    const f=a.tenuto?1:a.staccatissimo?0.3:a.spiccato?0.4:a.staccato?0.5:a['detached-legato']?0.75:1;
     if(f<1){ x.d=Math.max(0.06,x.d*f); x.d0=x.d; }
+  }
+  // As written (x.vw) and the pianist's touch on top of it (x.ex); applyExpression() picks how they're used.
+  //  - melody: the top note of right-hand chords sings out, the rest of the chord and the left hand sit under it
+  //  - the first beat of a bar leans in a little, notes between beats are a touch lighter
+  //  - a tiny, repeatable unevenness, so repeated notes don't sound mechanical
+  const groups=new Map();
+  for(const x of notes){ const k=x.pi+x.h+Math.round(x.t*200); let g=groups.get(k); if(!g) groups.set(k,g=[]); g.push(x); }
+  for(const g of groups.values()){
+    const top=Math.max(...g.map(x=>x.n));
+    for(const x of g){
+      let e = x.h==='L' ? -0.07 : (g.length>1 ? (x.n===top ? 0.05 : -0.04) : 0.02);
+      e += x.beat===2 ? 0.035 : x.beat===0 ? -0.025 : 0;
+      const r=Math.sin(x.n*12.9898+x.t*78.233)*43758.5453; e += ((r-Math.floor(r))-0.5)*0.05;
+      x.vw=x.v; x.ex=e;
+    }
   }
   // "rit." and "accel." ease the tempo down or up, unless the score already spells it out with tempo marks
   const spans=[];
@@ -2765,6 +2818,7 @@ async function openViewer(it){
     midiReady=(async ()=>parseMidi(await Store.getMidi(it)))();
     midiReady.then(m=>{
       if(current!==token) return;
+      $('pExprWrap').hidden=true;
       setRollMsg(''); Player.load(buildNotes(m)); Player.bars=midiBars(m); if(it.playBpm) setBpm(it.playBpm,false); drawLoopBoxes(); fillSections();
     }).catch(err=>{
       console.error(err);
@@ -2788,6 +2842,7 @@ async function openViewer(it){
     }).catch(()=>{});
     xmlReady.then(({tl})=>{
       if(current!==token) return;
+      $('pExprWrap').hidden=!applyExpression(tl.data, exprMode()); $('pExpr').value=exprMode();
       setRollMsg(''); Player.load(tl.data); Player.bars=tl.bars; if(it.playBpm) setBpm(it.playBpm,false); drawLoopBoxes(); applyDim(); fillSections();
     }).catch(err=>{
       console.error(err);
@@ -3364,6 +3419,11 @@ $('recSave').onclick=()=>{ if(!Rec.take) return; const ext=/mp4/.test(Rec.take.t
 $('recDel').onclick=()=>recDiscard();
 
 /* ---------- room sound ---------- */
+$('pExpr').addEventListener('change',()=>{
+  writePref('md-expr',$('pExpr').value);
+  // Notes already scheduled keep their old loudness, so pick up again from here with the new one
+  if(applyExpression(Player.data, exprMode()) && Player.playing) Player.seek(Player.time());
+});
 $('pRoom').value=readPref('md-room')||'room';
 $('pRoom').addEventListener('change',()=>{ writePref('md-room',$('pRoom').value); Piano.setRoom($('pRoom').value); });
 
