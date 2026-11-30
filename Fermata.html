@@ -218,6 +218,30 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .ptimes{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .popts{max-width:900px;margin:8px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .popts label{font-size:.88rem;display:flex;align-items:center;gap:6px}
+.popts label[hidden]{display:none}
+/* Collapsible groups: the reading options (Display) and the practice tools. Open, they sit in line as before. */
+.keys-list{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 14px;align-items:baseline}
+.keys-list dt{white-space:nowrap}.keys-list dd{margin:0;color:var(--muted)}
+kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--bg)}
+/* Pencil markings: an overlay on each page; it only takes touches while the pencil is out */
+.pg > svg.ink{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none;background:transparent!important;box-shadow:none!important;overflow:visible;z-index:2}
+.pages.inking .pg > svg.ink{pointer-events:auto;touch-action:none;cursor:crosshair}
+.pages.inking.penseen .pg > svg.ink{touch-action:pan-x pan-y}
+.inkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.inkbar[hidden]{display:none}
+#vInk svg{width:18px;height:18px}
+#vInk[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+@media (max-width:600px){ #vInk .lbl{display:none} #vInk{padding:9px 11px} }
+@media print{ .pg > svg.ink{display:none} }
+.waitrow.wrong{animation:wrongNote .45s}
+@keyframes wrongNote{0%,100%{background:transparent}30%{background:rgba(179,54,43,.18)}}
+.pmore{display:contents}
+.pmore.closed,.vtools.closed{display:none}
+#vToolsBtn svg{width:18px;height:18px}
+#vToolsBtn[aria-expanded="true"],#pMoreBtn[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+#pMoreBtn[aria-expanded="true"] span{display:inline-block;transform:rotate(180deg)}
+/* Phones: icon-only Display and Print buttons so the title keeps its room */
+@media (max-width:600px){ #vToolsBtn .lbl,#vPrint .lbl{display:none} #vToolsBtn,#vPrint{padding:9px 11px} }
 .popts select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px;min-height:36px}
 .tog{appearance:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-size:.86rem;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .tog[hidden]{display:none}
@@ -335,6 +359,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <option value="new">Newest first</option>
       <option value="title">Title A–Z</option>
       <option value="composer">Composer A–Z</option>
+      <option value="practice">Needs practice</option>
     </select>
   </div>
   <div id="lib"><p class="status">Opening your library…</p></div>
@@ -358,12 +383,20 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="vtitle"><h2 id="vTitle"></h2><p id="vBy"></p></div>
+      <button class="btn" id="vToolsBtn" type="button" aria-expanded="true" aria-controls="vTools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span class="lbl">Display</span>
+      </button>
+      <button class="btn" id="vInk" type="button" aria-pressed="false" title="Pencil: draw on the music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg>
+        <span class="lbl">Pencil</span>
+      </button>
       <button class="btn primary" id="vPrint" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></svg>
-        Print
+        <span class="lbl">Print</span>
       </button>
     </div>
-    <div class="vtools">
+    <div class="vtools" id="vTools">
       <button class="btn" id="vFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
       <button class="btn" id="vSingle" type="button" aria-pressed="false" hidden>Single line</button>
       <button class="btn" id="vPedal" type="button" aria-pressed="false" hidden>Pedal marks</button>
@@ -376,6 +409,9 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
       <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
+      <button class="btn" id="vTapTurn" type="button" aria-pressed="false" title="Tap the left or right edge of the music to go back or forward a screen">Tap edges to turn</button>
+      <button class="btn" id="vKeysHelp" type="button" title="Keyboard shortcuts (?)">Shortcuts</button>
+      <label class="vsel" id="vSizeWrap" hidden>Size <select id="vSize" aria-label="Size of the music"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
       <label class="vsel" id="vPaperWrap">Paper <select id="vPaper" aria-label="Page colour"><option value="white">White</option><option value="warm">Warm</option><option value="night">Night</option></select></label>
       <button class="btn" id="vSave" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
@@ -385,6 +421,14 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn danger" id="vDel" type="button">Delete</button>
       <span class="hint" id="vHint">If Print doesn’t open, use Save as PDF and print it from your device.</span>
     </div>
+  </div>
+  <div class="inkbar" id="inkBar" hidden role="toolbar" aria-label="Pencil">
+    <button class="tog" type="button" data-tool="pen" aria-pressed="true"><span class="dot" style="background:#C0392B"></span>Pen</button>
+    <button class="tog" type="button" data-tool="hi" aria-pressed="false"><span class="dot" style="background:#F5C518"></span>Highlighter</button>
+    <button class="tog" type="button" data-tool="erase" aria-pressed="false">Eraser</button>
+    <button class="tog" type="button" id="inkUndo">Undo</button>
+    <button class="tog" type="button" id="inkClear">Clear all</button>
+    <button class="btn small primary" type="button" id="inkDone">Done</button>
   </div>
   <div class="vbody" id="vBody">
     <div class="vnote" id="vNote" hidden></div>
@@ -407,15 +451,21 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       </div>
       <button class="tog" id="pRH" type="button" aria-pressed="true" hidden><span class="dot" style="background:#5AAEDC"></span>Right hand</button>
       <button class="tog" id="pLH" type="button" aria-pressed="true" hidden><span class="dot" style="background:#E9A645"></span>Left hand</button>
+      <button class="tog" id="pMoreBtn" type="button" aria-expanded="true" aria-controls="pMore">Practice <span aria-hidden="true">▾</span></button>
+      <div class="pmore" id="pMore">
       <button class="tog" id="pKeys" type="button" aria-pressed="true" hidden>Keyboard</button>
       <button class="tog" id="pMetro" type="button" aria-pressed="false">Metronome</button>
       <button class="tog" id="pCount" type="button" aria-pressed="false">Count-in</button>
       <button class="tog" id="pLoop" type="button" aria-pressed="false">Loop</button>
       <button class="tog" id="pStep" type="button" aria-pressed="false">Step</button>
+      <button class="tog" id="pMidi" type="button" aria-pressed="false" hidden title="Connect a MIDI keyboard to play along">MIDI keyboard</button>
+      <button class="tog" id="pWait" type="button" aria-pressed="false" hidden title="Wait for you to play each chord before moving on">Wait for me</button>
       <button class="tog" id="pRec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span id="pRecLabel">Record</span></button>
       <label id="secWrap" hidden>Section <select id="secSel" aria-label="Saved practice sections"></select></label>
+      <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
       <label>Sound <select id="pRoom" aria-label="Room sound"><option value="dry">Dry</option><option value="room">Room</option><option value="hall">Concert hall</option></select></label>
       <button class="tog" id="pGen" type="button" aria-pressed="false" hidden>Follow-along sheet</button>
+      </div>
     </div>
     <div class="looprow" id="loopRow" hidden>
       <label>Bars <input type="number" id="loopA" min="1" inputmode="numeric" aria-label="First bar of the loop"> to <input type="number" id="loopB" min="1" inputmode="numeric" aria-label="Last bar of the loop"></label>
@@ -424,6 +474,10 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       </label>
       <button class="btn small" id="secSave" type="button">Save as section</button>
       <button class="btn small danger" id="secDel" type="button" hidden>Delete section</button>
+    </div>
+    <div class="looprow waitrow" id="waitRow" hidden aria-live="polite">
+      <span id="waitMsg"></span>
+      <button class="btn small" id="waitStop" type="button">Stop waiting</button>
     </div>
     <div class="looprow" id="stepRow" hidden>
       <button class="btn" id="stepPrev" type="button">◀ Back</button>
@@ -570,6 +624,25 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 </div>
 
 <!-- Confirm delete -->
+<div class="scrim" id="keysScrim">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="kTitle">
+    <h2 id="kTitle">Keyboard shortcuts</h2>
+    <dl class="keys-list">
+      <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+      <dt><kbd>Page Down</kbd> <kbd>↓</kbd> <kbd>→</kbd></dt><dd>Next screen of music (page-turn pedals too)</dd>
+      <dt><kbd>Page Up</kbd> <kbd>↑</kbd> <kbd>←</kbd></dt><dd>Previous screen</dd>
+      <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Start / end of the score</dd>
+      <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Faster / slower</dd>
+      <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
+      <dt><kbd>M</kbd></dt><dd>Metronome on / off</dd>
+      <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>D</kbd></dt><dd>Show / hide Display options</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+    <p style="margin:0 0 14px;color:var(--muted);font-size:.9rem">In Step mode, ← and → move between notes instead.</p>
+    <div class="actions"><button class="btn primary" id="kClose" type="button">Done</button></div>
+  </div>
+</div>
 <div class="scrim" id="confirmScrim">
   <div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="cTitle">
     <h2 id="cTitle">Delete this score?</h2>
@@ -595,9 +668,16 @@ const LIB = {
   osmd: 'https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js',
   midi: 'https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js'
 };
-// Salamander Grand Piano (CC BY 3.0). The published site serves it from its asset store;
-// a local copy in samples/ is used when Fermata is opened from this folder through a local server.
-const SAMPLES_URLS = ['/_blob/f4a16dad3bf0a8902e9e93f710ad4320', 'samples/salamander-piano.json'];
+// Salamander Grand Piano (CC BY 3.0), built by tools/build-piano-samples.js. Each set is tried at these
+// addresses in order. The medium touch loads first so playback can start; the soft and hard touches and the
+// key-release noises follow in the background. The published site's older single set (/_blob/…) stands in
+// for the medium touch until the new files are uploaded there.
+const SAMPLE_SETS = {
+  mf: ['samples/piano-mf.json', '/_blob/f4a16dad3bf0a8902e9e93f710ad4320'],
+  p: ['samples/piano-p.json'],
+  f: ['samples/piano-f.json'],
+  rel: ['samples/piano-rel.json']
+};
 const STATUS = {want:'Want to learn', learning:'Learning', learned:'Learned'};
 const $ = id => document.getElementById(id);
 
@@ -1290,6 +1370,22 @@ function midiToMusicXML(midi,title,composer,opts){
 
 /* ---------- MusicXML playback: read notes and timing straight from the score ---------- */
 const DYNV={pppppp:5,ppppp:8,pppp:10,ppp:16,pp:33,p:49,mp:64,mf:80,f:96,ff:112,fff:126,ffff:127,fffff:127,ffffff:127,sf:100,sfz:105,sffz:110,fz:105,rf:96,rfz:100,fp:96,sfp:100};
+// Dynamics that stress a single note rather than set a new level (velocity of that note)
+const SF_DYN={sf:104,sfz:110,sffz:118,fz:108,rf:100,rfz:104,fp:100,sfp:104,sfpp:104,sfzp:108};
+// How a written score's dynamics are played (MusicXML only; MIDI files carry their own performance):
+//  expressive  the markings, plus melody voicing, a lean on the first beat and slight unevenness
+//  written     only what the score marks
+//  even        the markings squeezed into a narrow range, for practising
+const EXPRESSION=['expressive','written','even'];
+function applyExpression(data, mode){
+  if(!data || !data.notes.length || data.notes[0].vw===undefined) return false;
+  for(const x of data.notes){
+    const v = mode==='written' ? x.vw : mode==='even' ? 0.6+(x.vw-0.6)*0.3 : x.vw+x.ex;
+    x.v=Math.max(0.04,Math.min(1,v));
+  }
+  return true;
+}
+function exprMode(){ const m=readPref('md-expr'); return EXPRESSION.indexOf(m)>=0 ? m : 'expressive'; }
 function xmlTimeline(xmlText){
   const doc=new DOMParser().parseFromString(xmlText,'application/xml');
   if(doc.getElementsByTagName('parsererror').length) throw new Error('This MusicXML file couldn’t be read.');
@@ -1314,7 +1410,11 @@ function xmlTimeline(xmlText){
   const ksKeys=new Map();
   for(let mi=0;mi<M;mi++){
     const barPitches=[];   // every pitched note in this bar (all parts), for key reminders
-    const w={notes:[], tempos:[], pedals:[], wedges:[], dyns:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
+    // Grace notes waiting for the note they lead into, per voice; groups end up in w.graces with the beat they
+    // lead into (q), or q:null for a run left at the end of the bar (it leads into the next bar)
+    const graceWait=new Map();
+    const flushGraces=(k,q)=>{ const g=graceWait.get(k); if(!g) return; graceWait.delete(k); w.graces.push({pi:g.pi, q, notes:g.notes, slash:g.slash}); };
+    const w={graces:[], notes:[], tempos:[], pedals:[], wedges:[], dyns:[], sfs:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
     let extent=0;
     parts.forEach((p,pi)=>{
       const meas=partMeasures[pi][mi]; if(!meas) return;
@@ -1340,35 +1440,56 @@ function xmlTimeline(xmlText){
           const pitch=kid(el,'pitch');
           if(pitch && !kid(el,'rest')) barPitches.push({pi, staff:num(el,'staff',1), step:(kid(pitch,'step')||{}).textContent, oct:num(pitch,'octave',4),
             alt:num(pitch,'alter',0), start, grace:isGrace||isCue, doc:docIdx++});
-          if(isGrace || isCue || !pitch || kid(el,'rest')) continue;
+          const voiceK=pi+':'+num(el,'voice',1);
+          // A real note in this voice: any grace notes waiting in it lead into this one
+          if(!isGrace && !isChord && !isCue) flushGraces(voiceK,start);
+          if(isCue || !pitch || kid(el,'rest')) continue;
           const midi=(num(pitch,'octave',4)+1)*12+(STEP[(kid(pitch,'step')||{}).textContent]||0)+num(pitch,'alter',0);
           const staff=num(el,'staff',1);
           let hand;
           if(staves[pi]>=2) hand=staff>=2?'L':'R';
           else if(parts.length>1) hand=pi===0?'R':'L';
           else hand=midi>=60?'R':'L';
+          if(isGrace){
+            // Grace notes: collected until the note they lead into (or the end of the bar)
+            const gr=kid(el,'grace'); let g=graceWait.get(voiceK); if(!g) graceWait.set(voiceK,g={pi,notes:[],slash:false});
+            if(gr.getAttribute('slash')==='yes') g.slash=true;
+            g.notes.push({n:Math.round(midi), h:hand, chord:isChord, v:vel[pi]*0.92});
+            continue;
+          }
           let tStart=false, tStop=false;
           for(const t of kids(el,'tie')){ if(t.getAttribute('type')==='start') tStart=true; if(t.getAttribute('type')==='stop') tStop=true; }
           let arp=null; const arts={};
           for(const nn of nots){
-            const a=kid(nn,'arpeggiate'); if(a) arp={down:a.getAttribute('direction')==='down', g:a.getAttribute('number')?('n'+a.getAttribute('number')):('s'+staff)};
+            // Rolled chords struck together in both hands roll as one sweep (bottom of the left hand to the
+            // top of the right), as a pianist plays them, unless the score numbers them as separate rolls
+            const a=kid(nn,'arpeggiate'); if(a) arp={down:a.getAttribute('direction')==='down', g:a.getAttribute('number')?('n'+a.getAttribute('number')):'all'};
             const ar=kid(nn,'articulations'); if(ar) for(const c of ar.children) arts[c.localName]=true;
           }
           const vAttr=parseFloat(el.getAttribute('dynamics'));
-          w.notes.push({arp, arts, pi, q:start, d:Math.max(dur,0.02), n:Math.round(midi), h:hand, v:isFinite(vAttr)?Math.min(1,vAttr/100*90/127):vel[pi], tStart, tStop, key:pi+':'+hand});
+          w.notes.push({arp, arts, pi, q:start, d:Math.max(dur,0.02), n:Math.round(midi), h:hand, v:isFinite(vAttr)?Math.min(1,vAttr/100*90/127):vel[pi], tStart, tStop, key:pi+':'+hand, hidden:el.getAttribute('print-object')==='no'});
         } else if(tag==='backup'){ cur-=num(el,'duration',0)/divs[pi]; if(cur<0) cur=0; }
         else if(tag==='forward'){ cur+=num(el,'duration',0)/divs[pi]; extent=Math.max(extent,cur); }
         else if(tag==='direction' || tag==='sound'){
           const off=tag==='direction'?num(el,'offset',0)/divs[pi]:0, at=Math.max(0,cur+off);
           const snds=tag==='sound'?[el]:kids(el,'sound');
+          // sf, sfz, fz… stress one note and the music carries on at its level; fp and sfp then drop to piano.
+          // Their <sound dynamics> (which some programs add) must not become the new level.
+          let oneNote=null;
+          if(tag==='direction') for(const dt of kids(el,'direction-type')) for(const c of dt.children)
+            if(c.localName==='dynamics' && c.firstElementChild && SF_DYN[c.firstElementChild.localName]) oneNote=c.firstElementChild.localName;
           for(const sd of snds){
             const tp=parseFloat(sd.getAttribute('tempo')); if(isFinite(tp)&&tp>0) w.tempos.push({q:at,bpm:tp});
-            const dy=parseFloat(sd.getAttribute('dynamics')); if(isFinite(dy)){ vel[pi]=Math.min(1,dy/100*90/127); w.dyns.push({q:at,v:vel[pi],pi}); }
+            const dy=parseFloat(sd.getAttribute('dynamics')); if(isFinite(dy) && !oneNote){ vel[pi]=Math.min(1,dy/100*90/127); w.dyns.push({q:at,v:vel[pi],pi}); }
+          }
+          if(oneNote){
+            w.sfs.push({q:at,v:SF_DYN[oneNote]/127,pi});
+            if(/^s?fp$/.test(oneNote)){ vel[pi]=DYNV.p/127; w.dyns.push({q:at+0.01,v:vel[pi],pi}); }
           }
           if(tag==='direction'){
             for(const dt of kids(el,'direction-type')){
               for(const c of dt.children){
-                if(c.localName==='dynamics' && c.firstElementChild){ const v=DYNV[c.firstElementChild.localName]; if(v){ vel[pi]=v/127; w.dyns.push({q:at,v:v/127,pi}); } }
+                if(c.localName==='dynamics' && c.firstElementChild && !oneNote){ const v=DYNV[c.firstElementChild.localName]; if(v){ vel[pi]=v/127; w.dyns.push({q:at,v:v/127,pi}); } }
                 if(c.localName==='pedal') w.pedals.push({q:at,type:c.getAttribute('type')});
                 if(c.localName==='wedge') w.wedges.push({q:at,type:c.getAttribute('type'),pi});
                 if(c.localName==='words'){
@@ -1397,6 +1518,12 @@ function xmlTimeline(xmlText){
         }
       }
     });
+    // Grace notes left at the end of the bar (a cadenza run after a long note) lead into the next bar
+    [...graceWait.keys()].forEach(k=>flushGraces(k,null));
+    // Hidden notes (not printed) that only double a printed note at the same moment: some programs add them
+    // to shape their own playback; playing both would strike the note twice
+    const seen=new Set(w.notes.filter(x=>!x.hidden).map(x=>x.pi+'|'+x.q.toFixed(3)+'|'+x.n));
+    w.notes=w.notes.filter(x=>!x.hidden || !seen.has(x.pi+'|'+x.q.toFixed(3)+'|'+x.n));
     // Rolled chords: spread the notes from the bottom up (or top down)
     const arpG=new Map();
     for(const nt of w.notes){ if(!nt.arp) continue; const k=nt.q.toFixed(4)+'|'+nt.pi+'|'+nt.arp.g; if(!arpG.has(k)) arpG.set(k,[]); arpG.get(k).push(nt); }
@@ -1461,7 +1588,7 @@ function xmlTimeline(xmlText){
   let bpm=120, firstBpm=null;
   for(const w of W){ if(w.tempos.length){ firstBpm=w.tempos[0].bpm; break; } }
   bpm=firstBpm||120;
-  const bars=[], notes=[], beats=[], pedEv=[], pd=[], wedgeEv=[], dynEv=[], wordEv=[], tempoEv=[], ferEv=[];
+  const bars=[], notes=[], beats=[], pedEv=[], pd=[], wedgeEv=[], dynEv=[], sfEv=[], wordEv=[], tempoEv=[], ferEv=[];
   const pend=new Map();
   let t=0;
   for(const wi of order){
@@ -1478,13 +1605,26 @@ function xmlTimeline(xmlText){
       const k=nt.key+':'+nt.n, mk=wi+'|'+nt.q.toFixed(3)+'|'+nt.n;
       const p=pend.get(k);
       if(nt.tStop && p && Math.abs(p.t+p.d-st)<0.06){ p.d=en-p.t; p.d0=p.d; p.parts.push({key:mk,t:st}); if(!nt.tStart) pend.delete(k); continue; }
-      const ev={t:st, d:Math.max(0.05,en-st), d0:Math.max(0.05,en-st), n:nt.n, v:nt.v, h:nt.h, pi:nt.pi, arts:nt.arts, parts:[{key:mk,t:st}]};
+      // beat: how strong the note's place in the bar is (2 first beat, 1 other beats, 0 between beats)
+      const [tn,tdn]=w.ts, cmp=tdn===8 && tn%3===0 && tn>3, bstep=cmp?1.5:4/tdn, onBeat=Math.abs(nt.q/bstep-Math.round(nt.q/bstep))<0.02;
+      const beat=nt.q<0.01 && w.len>=w.tsLen-1e-6 ? 2 : onBeat ? 1 : 0;
+      const ev={t:st, d:Math.max(0.05,en-st), d0:Math.max(0.05,en-st), n:nt.n, v:nt.v, h:nt.h, pi:nt.pi, arts:nt.arts, beat, parts:[{key:mk,t:st}]};
       notes.push(ev);
       if(nt.tStart) pend.set(k,ev); else pend.delete(k);
+    }
+    // Grace notes: quick notes just before the beat they lead into. A few are squeezed in; a longer run
+    // (a cadenza) is given its own time, so it doesn't eat into the note before it.
+    for(const g of w.graces){
+      const anchor=t0+qs(g.q===null?w.len:g.q);
+      const strikes=[]; for(const gn of g.notes){ if(gn.chord && strikes.length) strikes[strikes.length-1].push(gn); else strikes.push([gn]); }
+      const count=strikes.length, step=count>3?0.075:g.slash?0.055:0.085;
+      if(count>3) ferEv.push({t:anchor, extra:count*step});
+      strikes.forEach((s,k)=>s.forEach(gn=>notes.push({t:Math.max(0,anchor-(count-k)*step), d:step*1.6, d0:step*1.6, n:gn.n, v:gn.v, h:gn.h, pi:g.pi, arts:{}, beat:0, parts:[], grace:{anchor, k, count, step}})));
     }
     for(const pe of w.pedals) pedEv.push({t:t0+qs(pe.q), type:pe.type});
     for(const we of w.wedges) wedgeEv.push({t:t0+qs(we.q), type:we.type, pi:we.pi, open:!!we.open});
     for(const de of w.dyns) dynEv.push({t:t0+qs(de.q), v:de.v, pi:de.pi});
+    for(const se of w.sfs) sfEv.push({t:t0+qs(se.q), v:se.v, pi:se.pi});
     for(const wd of w.words) wordEv.push({t:t0+qs(wd.q), type:wd.type, bar:bars.length-1});
     for(const tp of tps) tempoEv.push(t0+qs(tp.q));
     const qBeat=60/segs[segs.length-1].bpm;
@@ -1515,13 +1655,35 @@ function xmlTimeline(xmlText){
     if(ws.type==='diminuendo' && v1>v0) v1=v0-0.12;
     v1=Math.max(0.05,Math.min(1,v1));
     for(const x of notes){ if(x.pi!==ws.pi || x.t<ws.t-1e-6 || x.t>=te) continue; x.v=v0+(v1-v0)*(x.t-ws.t)/(te-ws.t); }
+    // After the hairpin the music stays at the level it reached (rather than jumping back) until the next
+    // dynamic mark
+    { const stop=dynEv.find(d=>d.pi===ws.pi && d.t>=te-1e-6), until=stop?stop.t:Infinity;
+      for(const x of notes){ if(x.pi===ws.pi && x.t>=te-1e-6 && x.t<until-1e-6) x.v=v1; } }
   }
+  // sf, sfz, fz…: that one moment is played strongly (all the notes struck together with it)
+  for(const s of sfEv) for(const x of notes){ if(x.pi===s.pi && Math.abs(x.t-s.t)<0.03) x.v=Math.max(x.v,s.v); }
   // Articulations
   for(const x of notes){
     const a=x.arts||{};
     if(a['strong-accent']) x.v=Math.min(1,x.v+0.25); else if(a.accent) x.v=Math.min(1,x.v+0.15);
-    const f=a.staccatissimo?0.3:a.spiccato?0.4:a.staccato?0.5:a['detached-legato']?0.75:1;
+    else if(a.tenuto) x.v=Math.min(1,x.v+0.05);   // tenuto: a little weight, and its full length
+    const f=a.tenuto?1:a.staccatissimo?0.3:a.spiccato?0.4:a.staccato?0.5:a['detached-legato']?0.75:1;
     if(f<1){ x.d=Math.max(0.06,x.d*f); x.d0=x.d; }
+  }
+  // As written (x.vw) and the pianist's touch on top of it (x.ex); applyExpression() picks how they're used.
+  //  - melody: the top note of right-hand chords sings out, the rest of the chord and the left hand sit under it
+  //  - the first beat of a bar leans in a little, notes between beats are a touch lighter
+  //  - a tiny, repeatable unevenness, so repeated notes don't sound mechanical
+  const groups=new Map();
+  for(const x of notes){ const k=x.pi+x.h+Math.round(x.t*200); let g=groups.get(k); if(!g) groups.set(k,g=[]); g.push(x); }
+  for(const g of groups.values()){
+    const top=Math.max(...g.map(x=>x.n));
+    for(const x of g){
+      let e = x.h==='L' ? -0.07 : (g.length>1 ? (x.n===top ? 0.05 : -0.04) : 0.02);
+      e += x.beat===2 ? 0.035 : x.beat===0 ? -0.025 : 0;
+      const r=Math.sin(x.n*12.9898+x.t*78.233)*43758.5453; e += ((r-Math.floor(r))-0.5)*0.05;
+      x.vw=x.v; x.ex=e;
+    }
   }
   // "rit." and "accel." ease the tempo down or up, unless the score already spells it out with tempo marks
   const spans=[];
@@ -1551,6 +1713,9 @@ function xmlTimeline(xmlText){
     pedEv.forEach(e=>{ e.t=warp(e.t); });
     t=warp(t);
   }
+  // Grace notes sit just before the (now possibly later) beat they lead into: inside the time given to a run
+  for(const x of notes){ if(!x.grace) continue; const g=x.grace; x.t=Math.max(0,warp(g.anchor)-(g.count-g.k)*g.step); x.d=x.d0=g.step*1.6; }
+  notes.sort((a,b)=>a.t-b.t||a.n-b.n);
   // Sustain pedal from the score lengthens how long notes ring (keys still light up for the written length)
   const iv=[]; let ps=null;
   pedEv.sort((a,b)=>a.t-b.t);
@@ -1890,12 +2055,24 @@ async function midiThumb(){ return null; }
 
 /* ---------- piano sound ---------- */
 const Piano={
-  ctx:null, out:null, bufs:null, keys:null, loading:null, voices:new Set(),
+  ctx:null, out:null, bufs:null, keys:null, loading:null, extras:null, sets:{}, voices:new Set(),
   async ensureCtx(){
     if(!this.ctx){
       try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
       const AC=window.AudioContext||window.webkitAudioContext;
-      this.ctx=new AC();
+      // "playback": a larger sound buffer than the default (made for live instruments). Fermata schedules
+      // notes ahead, so the small extra delay costs nothing, and short hiccups no longer come out as static.
+      const make=o=>{ try{ return new AC(Object.assign({latencyHint:'playback'},o)); }catch(e){ return o?null:new AC(); } };
+      this.ctx=make();
+      // Some sound cards run at 96, 192 or even 384 kHz, and the browser then runs all of Fermata's sound
+      // at that rate: up to 8 times the work and memory for no audible gain. Dense pedalled passages then
+      // overload it, so the sound cuts out with a crackle. The samples are 44.1 kHz, so 48 kHz is plenty;
+      // the browser converts for the sound card. (Browsers that can't choose a rate keep the first one.)
+      if(this.ctx.sampleRate>48000){
+        const c=make({sampleRate:48000});
+        if(c){ const old=this.ctx; this.ctx=c; try{ old.close().catch(()=>{}); }catch(e){} }
+      }
+      this.ctx.onstatechange=()=>this._stateChanged();
       // Only catches peaks (big loud chords) so soft and loud stay far apart
       const comp=this.ctx.createDynamicsCompressor(); comp.threshold.value=-4; comp.ratio.value=12; comp.knee.value=2; comp.attack.value=0.003; comp.release.value=0.15;
       this.out=this.ctx.createGain(); this.out.gain.value=0.7;
@@ -1911,13 +2088,54 @@ const Piano={
   },
   setRoom(kind){
     if(!this.ctx) return;
-    const R={dry:{sec:0,wet:0}, room:{sec:1.4,wet:0.22}, hall:{sec:2.9,wet:0.34}}[kind]||{sec:1.4,wet:0.22};
-    if(R.sec){
-      const sr=this.ctx.sampleRate, len=Math.floor(R.sec*sr), ir=this.ctx.createBuffer(2,len,sr), pre=Math.floor(0.012*sr);
-      for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=pre;i<len;i++){ const x=(i-pre)/(len-pre); d[i]=(Math.random()*2-1)*Math.pow(1-x,3.2)*(i<pre+sr*0.06?0.6:0.35); } }
-      this.verb.buffer=ir;
-    }
+    const R={dry:{sec:0,wet:0}, room:{sec:1.4,wet:0.22,pre:0.012,er:0.07}, hall:{sec:2.9,wet:0.34,pre:0.022,er:0.11}}[kind]||{sec:1.4,wet:0.22,pre:0.012,er:0.07};
+    if(R.sec) this.verb.buffer=this._roomEcho(R);
     this.wet.gain.value=R.wet; this.dry.gain.value=1-R.wet*0.35;
+  },
+  // The browser can stop the sound by itself mid-piece (on iPhone and iPad when it's short of time or
+  // memory, or another app takes the sound), which leaves playback running in silence until Play is pressed
+  // again. Wake it straight back up; the piece carries on from where it was, as its clock stopped too. If the
+  // browser won't allow that, pause properly so the Play button shows what's going on.
+  // Seconds between a sound being made and it reaching the speakers (at most half a second, in case a
+  // browser reports something odd)
+  lag(){ const c=this.ctx; if(!c) return 0; const l=(c.outputLatency||0)||(c.baseLatency||0); return l>0&&l<0.5?l:0; },
+  _stateChanged(){
+    const c=this.ctx, playing=()=>typeof Player!=='undefined' && Player.playing;
+    if(!c || c.state==='running' || c.state==='closed' || !playing() || this._waking) return;
+    this._waking=true;
+    let done=false;
+    const giveUp=()=>{ if(done) return; done=true; this._waking=false;
+      if(c.state!=='running' && playing()){ Player.pause(); toast('The sound was interrupted. Press play to carry on.'); } };
+    // The state can turn back to "running" a moment after resume() settles, so judge it after a grace period
+    try{ c.resume().catch(()=>{}); }catch(e){}
+    setTimeout(giveUp,1500);
+  },
+  // The room's echo: a few distinct early reflections off nearby walls, then a smooth tail that fades to
+  // silence over R.sec and grows darker as it fades (walls and air soak up the highs first). Left and right
+  // differ so the echo sounds wide. Scaled to the same energy as the simpler echo this replaces, so the
+  // Room and Concert hall levels stay where they were.
+  _roomEcho(R){
+    const sr=this.ctx.sampleRate, len=Math.floor(R.sec*sr), ir=this.ctx.createBuffer(2,len,sr), pre=Math.floor(R.pre*sr);
+    let ref=0; for(let i=pre;i<len;i++){ const x=(i-pre)/(len-pre), a=Math.pow(1-x,3.2)*(i<pre+sr*0.06?0.6:0.35); ref+=a*a/3; }
+    for(let ch=0;ch<2;ch++){
+      const d=ir.getChannelData(ch);
+      // Tail: noise, its loudness falling 60 dB by the end, through a lowpass that closes as it fades
+      let lp=0;
+      for(let i=pre;i<len;i++){
+        const x=(i-pre)/(len-pre), env=Math.pow(10,-3*x)*Math.min(1,(i-pre)/(0.03*sr));
+        const a=0.25+0.7*x;   // filter: bright at first, dark at the end
+        lp+= (1-a)*((Math.random()*2-1)-lp);
+        d[i]=lp*env;
+      }
+      // Early reflections
+      for(let k=0;k<10;k++){
+        const at=pre+Math.floor((0.004+Math.random()*R.er)*sr);
+        if(at<len) d[at]+=(Math.random()<0.5?-1:1)*(0.9-0.6*k/10)*(0.6+0.4*Math.random());
+      }
+      let e=0; for(let i=0;i<len;i++) e+=d[i]*d[i];
+      const s=e>0?Math.sqrt(ref/e):0; for(let i=0;i<len;i++) d[i]*=s;
+    }
+    return ir;
   },
   click(when,accent){
     const c=this.ctx, t=Math.max(when,c.currentTime);
@@ -1932,32 +2150,48 @@ const Piano={
     await this.ensureCtx();
     if(this.bufs===null){ if(!this.loading) this.loading=this._load(); await this.loading; }
   },
-  async _fetchSamples(){
+  async _fetchSet(name){
     let last=null;
-    for(const url of SAMPLES_URLS){
+    for(const url of SAMPLE_SETS[name]){
       try{
         const r=await fetch(url); if(!r.ok) throw new Error('samples '+r.status+' at '+url);
         const j=await r.json(); if(!j || !j.samples) throw new Error('no samples in '+url);
-        return j.samples;
+        return j;
       }catch(e){ last=e; }
     }
     throw last||new Error('samples unavailable');
   },
+  // Fetch and decode one set: {bufs:{midi:AudioBuffer}, keys:[sorted midi numbers], gain, layered}
+  async _loadSet(name){
+    const j=await this._fetchSet(name), samples=j.samples, out={};
+    // Keep every note that decodes; a missing note is played from the nearest one that worked
+    const names=Object.keys(samples);
+    const results=await Promise.all(names.map(n=>new Promise(res=>{
+      try{
+        const p=this.ctx.decodeAudioData(b64ToBuf(samples[n]), b=>{ out[n]=b; res(true); }, e=>{ console.warn('Piano sample '+name+' '+n+' didn’t decode', e); res(false); });
+        if(p && p.catch) p.catch(()=>{});
+      }catch(e){ console.warn('Piano sample '+name+' '+n+' didn’t decode', e); res(false); }
+    })));
+    const keys=Object.keys(out).map(Number).sort((a,b)=>a-b);
+    if(!keys.length) throw new Error('none of the '+name+' piano samples decoded');
+    if(results.some(ok=>!ok)) console.warn('Piano '+name+': '+keys.length+' of '+names.length+' samples decoded; gaps use the nearest note');
+    // The older single set has no "layer" field: it was made from one hard touch, so it keeps the stronger tone filter
+    return {bufs:out, keys, gain:+j.gain||1, layered:!!j.layer};
+  },
+  // Soft and hard touches and the key-release noises, one after another so decoding doesn't all land at once.
+  // Until each arrives (or if it can't load) the medium touch plays those notes and keys lift silently.
+  async _loadExtras(){
+    for(const name of ['f','p','rel']){
+      if(this.sets[name]) continue;
+      try{ this.sets[name]=await this._loadSet(name); }
+      catch(e){ console.warn('Piano: '+name+' samples unavailable; the medium touch stands in', e); }
+    }
+  },
   async _load(){
     try{
-      const samples=await this._fetchSamples(), out={};
-      // Keep every note that decodes; a missing note is played from the nearest one that worked
-      const names=Object.keys(samples);
-      const results=await Promise.all(names.map(n=>new Promise(res=>{
-        try{
-          const p=this.ctx.decodeAudioData(b64ToBuf(samples[n]), b=>{ out[n]=b; res(true); }, e=>{ console.warn('Piano sample '+n+' didn’t decode', e); res(false); });
-          if(p && p.catch) p.catch(()=>{});
-        }catch(e){ console.warn('Piano sample '+n+' didn’t decode', e); res(false); }
-      })));
-      const keys=Object.keys(out).map(Number).sort((a,b)=>a-b);
-      if(!keys.length) throw new Error('none of the piano samples decoded');
-      if(results.some(ok=>!ok)) console.warn('Piano: '+keys.length+' of '+names.length+' samples decoded; gaps use the nearest note');
-      this.bufs=out; this.keys=keys;
+      const mf=await this._loadSet('mf');
+      this.sets.mf=mf; this.bufs=mf.bufs; this.keys=mf.keys;
+      if(mf.layered && !this.extras) this.extras=this._loadExtras();
     }catch(e){
       // Use a simple tone for now, but try the real piano again on the next play
       console.warn('Piano samples unavailable; using a simple tone', e); this.bufs=null;
@@ -1967,32 +2201,75 @@ const Piano={
     }
     this.loading=null;
   },
-  note(n,vel,when,dur){
+  // Sampled note nearest to n in a set
+  _nearest(set,n){ let k=set.keys[0]; for(const s of set.keys) if(Math.abs(s-n)<Math.abs(k-n)) k=s; return k; },
+  // Which recorded touch to play: soft, medium or hard (Salamander layers 4, 10 and 15 cover these ranges)
+  _layer(vv){ const S=this.sets, want=vv<0.45?'p':vv<0.78?'mf':'f'; return S[want]||S.mf; },
+  // keyUp: the note ends because the key comes up (not because the pedal lifts), so it makes the soft
+  // sound of the damper landing. Notes held on by the pedal stop together, silently, when it lifts.
+  note(n,vel,when,dur,keyUp){
     const c=this.ctx, t=Math.max(when,c.currentTime), end=t+dur;
     this._limitVoices(c);
     const g=c.createGain();
     // Low notes lean left, high notes lean right, like sitting at the piano
-    if(c.createStereoPanner){ const pan=c.createStereoPanner(); pan.pan.value=Math.max(-0.6,Math.min(0.6,(n-64)/40)); g.connect(pan); pan.connect(this.out); }
-    else g.connect(this.out);
+    const route=this._route.bind(this);
+    route(g,n);
     // Loudness follows the dynamics like a real piano: pppp is about 27 dB below fff, still audible
     const vv=Math.max(0.02,Math.min(1,vel));
     const amp=Math.pow(10,(-30*Math.pow(1-vv,1.5))/20);
-    // Soft notes also sound softer: less bright
-    const tone=c.createBiquadFilter(); tone.type='lowpass'; tone.Q.value=0.5;
-    tone.frequency.value=700+15000*Math.pow(vv,1.6);
-    tone.connect(g);
+    const set=this.bufs ? this._layer(vv) : null;
+    // Soft notes also sound softer: less bright. The recorded touches (soft, medium, hard) already do this,
+    // so a filter per note, costly when many notes ring, is only needed for the older single recording.
+    let head=g;
+    if(!(set && set.layered)){
+      const tone=c.createBiquadFilter(); tone.type='lowpass'; tone.Q.value=0.5;
+      tone.frequency.value=700+15000*Math.pow(vv,1.6);
+      tone.connect(g); head=tone;
+    }
+    // The top notes (above D#6) have no dampers, so they ring on after the key comes up, as on a real piano.
+    // Elsewhere the damper stops the string: more slowly on the heavy bass strings than in the treble.
+    const undamped=n>=89;
+    const damp=undamped ? 1.2 : 0.16-0.1*Math.max(0,Math.min(1,(n-21)/67));
     let src;
-    if(this.bufs){
-      let k=this.keys[0]; for(const s of this.keys) if(Math.abs(s-n)<Math.abs(k-n)) k=s;
-      src=c.createBufferSource(); src.buffer=this.bufs[k]; src.playbackRate.value=Math.pow(2,(n-k)/12);
+    if(set){
+      const k=this._nearest(set,n);
+      src=c.createBufferSource(); src.buffer=set.bufs[k]; src.playbackRate.value=Math.pow(2,(n-k)/12);
       g.gain.setValueAtTime(amp,t);
     } else {
       src=c.createOscillator(); src.type='triangle'; src.frequency.value=440*Math.pow(2,(n-69)/12);
       g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(amp*0.45,t+0.01); g.gain.setTargetAtTime(amp*0.1,t+0.01,0.4);
     }
-    g.gain.setTargetAtTime(0,end,0.08);
-    src.connect(tone); src.start(t); src.stop(end+0.6);
+    g.gain.setTargetAtTime(0,end,set?damp:0.08);
+    const stopAt=end+(set?damp*6:0.6);
+    src.connect(head); src.start(t); src.stop(stopAt);
     const v={src,g,t,end}; this.voices.add(v);
+    src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
+    const R=this.sets.rel;
+    // In fast passages the damper noise is lost under the next notes anyway, so skip it there to save work
+    if(keyUp && set && R && !undamped && dur>=0.15) this._release(R,n,amp,end,n,route);
+  },
+  // Notes go through one of a few shared left-to-right positions instead of each having its own panner,
+  // which keeps dense passages light for the browser's sound engine.
+  _route(node,n){
+    const c=this.ctx;
+    if(!c.createStereoPanner){ node.connect(this.out); return; }
+    if(!this.pans || this.pans.ctx!==c){
+      const list=[]; for(let i=0;i<9;i++){ const pn=c.createStereoPanner(); pn.pan.value=-0.6+1.2*i/8; pn.connect(this.out); list.push(pn); }
+      this.pans={ctx:c, list};
+    }
+    const p=Math.max(-0.6,Math.min(0.6,(n-64)/40));
+    node.connect(this.pans.list[Math.round((p+0.6)/1.2*8)]);
+  },
+  _release(R,n,amp,when,pn,route){
+    const c=this.ctx, k=this._nearest(R,n), t=Math.max(when,c.currentTime);
+    const src=c.createBufferSource(), g=c.createGain();
+    src.buffer=R.bufs[k]; src.playbackRate.value=Math.pow(2,(n-k)/12);
+    // Salamander's level for the noise (R.gain), a little quieter for gently played notes
+    g.gain.value=R.gain*Math.min(1.4,0.35+amp*1.5);
+    src.connect(g); route(g,pn);
+    src.start(t);
+    // Counted with the notes, ending as soon as it starts, so it's the first to go if too many pile up
+    const v={src,g,t,end:t}; this.voices.add(v);
     src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
   },
   // At most 64 piano notes at once (pedalled runs can stack up dozens): too many makes the iPhone's audio
@@ -2065,7 +2342,10 @@ const Player={
     $('pPlay').disabled=false; this.draw(); updateFollow();
   },
   unload(){ this.stop(); this.data=null; $('pPlay').disabled=true; },
-  time(){ return this.playing ? this.posStart+Math.max(0,Piano.ctx.currentTime-this.ctxStart)*this.rate : this.pos; },
+  // Where the music is as you hear it: the sound engine's clock, less the time sound takes to leave the
+  // speakers (Fermata asks for a roomy sound buffer so dense passages don't crackle), so the cursor,
+  // keys and pause point match what you hear.
+  time(){ return this.playing ? this.posStart+Math.max(0,Piano.ctx.currentTime-Piano.lag()-this.ctxStart)*this.rate : this.pos; },
   async play(countIn){
     if(!this.data || this.playing || this.starting) return;
     this.starting=true;
@@ -2095,12 +2375,13 @@ const Player={
   },
   tick(){
     if(!this.playing) return;
-    const now=this.time(), horizon=now+0.3*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
+    const now=this.time(), horizon=now+(0.3+Piano.lag())*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
     if(this.loop && now>=this.loop.b-0.005){ this.wrapLoop(); return; }
     while(this.idx<ns.length && ns[this.idx].t<horizon && ns[this.idx].t<lim){
       const x=ns[this.idx++];
       if(this.muted[x.h]) continue;
-      Piano.note(x.n, x.v, this.ctxStart+(x.t-this.posStart)/this.rate, x.d/this.rate);
+      // A note the pedal holds on past its written length ends with the pedal, not with its key
+      Piano.note(x.n, x.v, this.ctxStart+(x.t-this.posStart)/this.rate, x.d/this.rate, !(x.d>(x.d0||x.d)+0.01));
     }
     const bs=this.data.beats||[];
     while(this.bidx<bs.length && bs[this.bidx].t<horizon && bs[this.bidx].t<lim){
@@ -2140,7 +2421,7 @@ const Player={
     drawKeys(cv.getContext('2d'),W,H,this.data,this.time(),this.muted,dpr,0.75*this.rate);
   }
 };
-$('pPlay').onclick=()=>{ Player.playing ? Player.pause() : Player.play(Player.countIn); };
+$('pPlay').onclick=()=>{ if(Midi.wait) Midi.stop(); Player.playing ? Player.pause() : Player.play(Player.countIn); };
 $('pSeek').addEventListener('input',e=>{
   Player.dragging=true; const v=+e.target.value; $('pCur').textContent=fmt(v);
   if(!Player.playing && Player.data){ Player.pos=v; Player.draw(); updateFollow(); }
@@ -2177,6 +2458,7 @@ $('pBpmReset').onclick=()=>setBpm(Player.base||120,true);
 function toggleHand(h,id){
   Player.muted[h]=!Player.muted[h]; $(id).setAttribute('aria-pressed',String(!Player.muted[h])); applyDim();
   if(Player.playing) Player.seek(Player.time()); else Player.draw();
+  if(Midi.wait) Midi.start();   // now listening for a different set of notes: pick up from here
 }
 $('pRH').onclick=()=>toggleHand('R','pRH');
 $('pLH').onclick=()=>toggleHand('L','pLH');
@@ -2215,7 +2497,7 @@ async function renderPages(kind, blob, opts){
     await loadScript(LIB.osmd);
     const xml = await blob.text();
     const host=document.createElement('div');
-    host.style.cssText='position:absolute;left:-20000px;top:0;width:900px;visibility:hidden';
+    host.style.cssText='position:absolute;left:-20000px;top:0;width:'+(opts.hostWidth||900)+'px;visibility:hidden';
     document.body.appendChild(host);
     try{
       const single=!!opts.singleLine;
@@ -2224,6 +2506,9 @@ async function renderPages(kind, blob, opts){
       if(opts.barNumbers) Object.assign(oo,{drawMeasureNumbers:true, measureNumberInterval:1});
       if(single) Object.assign(oo,{renderSingleHorizontalStaffline:true, drawTitle:false, drawSubtitle:false, drawComposer:false, drawLyricist:false});
       else Object.assign(oo,{drawTitle:true, drawComposer:true, pageFormat:'A4_P', pageBackgroundColor:'#FFFFFF'});
+      // On a phone-width page the subtitle and composer lines run into each other; the viewer's header
+      // already names the piece and composer, so the page keeps just the title
+      if(!single && (opts.hostWidth||900)<600) Object.assign(oo,{drawSubtitle:false, drawComposer:false, drawLyricist:false});
       const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,oo);
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
@@ -2233,6 +2518,54 @@ async function renderPages(kind, blob, opts){
       try{
         const d=new DOMParser().parseFromString(xml,'application/xml'); let changed=false;
         d.querySelectorAll('direction-type > [print-object="no"]').forEach(e=>{ e.remove(); changed=true; });
+        // Dynamics typed as music-font symbols (SMuFL, e.g. MuseScore's "Leland Text"), which show as empty
+        // boxes without that font: write them as letters, styled like printed dynamics
+        const SMUFL_DYN={'':'p','':'m','':'f','':'r','':'s','':'z','':'n'};
+        d.querySelectorAll('words').forEach(wd=>{
+          const t=wd.textContent; if(!/[-]/.test(t)) return;
+          wd.textContent=t.replace(/[-]/g,c=>SMUFL_DYN[c]);
+          if(/^\s*[pmfrszn]+\s*$/.test(wd.textContent)){ wd.setAttribute('font-style','italic'); wd.setAttribute('font-weight','bold'); }
+          wd.removeAttribute('font-family'); changed=true;
+        });
+        // Tempo changes some programs write as a bare number ("63") beside a hidden tempo: they're for playback,
+        // not for reading
+        d.querySelectorAll('direction').forEach(di=>{
+          const snd=di.querySelector('sound[tempo]'); if(!snd) return;
+          di.querySelectorAll('direction-type > words').forEach(wd=>{ const t=wd.textContent.trim(); if(/^\d+(\.\d+)?$/.test(t) && Math.abs(+t-parseFloat(snd.getAttribute('tempo')))<0.5){ wd.remove(); changed=true; } });
+        });
+        // Notes marked not to be printed (often a hidden voice that only shapes playback): leave them out of the
+        // drawing, keeping their time as an invisible gap so everything else stays in place
+        const beamFix=new Set();
+        d.querySelectorAll('note[print-object="no"]').forEach(nt=>{
+          const ch=[...nt.children], isChord=ch.some(c=>c.localName==='chord'), dur=ch.find(c=>c.localName==='duration');
+          if(!isChord && dur && !ch.some(c=>c.localName==='grace')){
+            const fw=d.createElementNS(nt.namespaceURI,'forward');
+            fw.appendChild(dur.cloneNode(true));
+            for(const n of ['voice','staff']){ const c=ch.find(x=>x.localName===n); if(c) fw.appendChild(c.cloneNode(true)); }
+            nt.parentNode.insertBefore(fw,nt);
+          }
+          const ms=nt.closest('measure'); if(ms) beamFix.add(ms);
+          nt.remove(); changed=true;
+        });
+        // A hidden note can start or end a beam group; re-mark the visible notes so each group still starts
+        // and ends cleanly (a group left with one note loses its beam)
+        beamFix.forEach(ms=>{
+          const open={}, last={};
+          const done=(k)=>{ const l=last[k]; if(!l) return; if(l.count===1) l.first.remove(); else l.el.textContent='end'; delete last[k]; delete open[k]; };
+          for(const nt of ms.querySelectorAll(':scope > note')){
+            if([...nt.children].some(c=>c.localName==='chord')) continue;
+            const voice=(nt.querySelector(':scope > voice')||{}).textContent||'1';
+            for(const b of nt.querySelectorAll(':scope > beam')){
+              const k=voice+'/'+(b.getAttribute('number')||'1'), t=b.textContent.trim();
+              if(t==='begin'){ if(open[k]) done(k); open[k]=true; last[k]={el:b, first:b, count:1}; }
+              else if(t==='continue'||t==='end'){
+                if(!open[k]){ b.textContent='begin'; open[k]=true; last[k]={el:b, first:b, count:1}; if(t==='end') continue; }
+                else { last[k].el=b; last[k].count++; if(t==='end'){ delete open[k]; delete last[k]; } }
+              }
+            }
+          }
+          Object.keys(last).forEach(done);
+        });
         d.querySelectorAll('direction-type').forEach(dt=>{ if(!dt.children.length){ dt.remove(); changed=true; } });
         d.querySelectorAll('direction').forEach(di=>{ if(!di.querySelector('direction-type')){ di.remove(); changed=true; } });
         if(opts.title){
@@ -2250,7 +2583,10 @@ async function renderPages(kind, blob, opts){
         if(opts.decorate && decorateXml(d, opts.decorate)) changed=true;
         if(changed && !d.getElementsByTagName('parsererror').length) xmlShow=new XMLSerializer().serializeToString(d);
       }catch(e){}
-      await osmd.load(xmlShow); osmd.render();
+      await osmd.load(xmlShow);
+      // Size of the music on the page (fewer bars per line when larger); set after loading, which resets it
+      if(opts.zoom && opts.zoom!==1){ try{ osmd.Zoom=opts.zoom; }catch(e){} }
+      osmd.render();
       // Bar numbers use the same font as fingering numbers; make them teal italic so they can't be confused.
       // Set as attributes (not page CSS) so it also shows on pages drawn as images, and before any measuring.
       try{
@@ -2360,6 +2696,72 @@ async function makeThumb(prep){
   }catch(e){ console.warn('thumbnail',e); return null; }
 }
 
+/* ---------- sample piece ---------- */
+// Minuet in G (Christian Petzold, long credited to J. S. Bach; public domain), first section, written out here
+// so a new library can try playback straight away. "D5:q" = D5 quarter, "e" eighth, "h" half, "h." dotted half,
+// "G3+B3" a chord.
+function sampleMinuetXml(){
+  const DUR={q:2,e:1,h:4,'h.':6}, TYPE={q:'quarter',e:'eighth',h:'half','h.':'half'};
+  const note=(spec,staff,voice)=>{ const [ps,d]=spec.split(':'); return ps.split('+').map((p,i)=>{ const m=/^([A-G])(#)?(\d)$/.exec(p);
+    return '<note>'+(i?'<chord/>':'')+'<pitch><step>'+m[1]+'</step>'+(m[2]?'<alter>1</alter>':'')+'<octave>'+m[3]+'</octave></pitch><duration>'+DUR[d]+'</duration><voice>'+voice+'</voice><type>'+TYPE[d]+'</type>'+(d==='h.'?'<dot/>':'')+(m[2]?'<accidental>sharp</accidental>':'')+'<staff>'+staff+'</staff></note>'; }).join(''); };
+  const RH=['D5:q G4:e A4:e B4:e C5:e','D5:q G4:q G4:q','E5:q C5:e D5:e E5:e F#5:e','G5:q G4:q G4:q','C5:q D5:e C5:e B4:e A4:e','B4:q C5:e B4:e A4:e G4:e','F#4:q G4:e A4:e B4:e G4:e','A4:h.',
+    'D5:q G4:e A4:e B4:e C5:e','D5:q G4:q G4:q','E5:q C5:e D5:e E5:e F#5:e','G5:q G4:q G4:q','C5:q D5:e C5:e B4:e A4:e','B4:q C5:e B4:e A4:e G4:e','A4:q B4:e A4:e G4:e F#4:e','G4:h.'];
+  const LH=['G3+B3+D4:h A3:q','B3:h.','C4:h.','B3:h.','A3:h.','G3:h.','D4:q B3:q G3:q','D4:q D3:q C4:q',
+    'B3:h A3:q','G3:q B3:q G3:q','C4:h.','B3:q C4:e B3:e A3:e G3:e','A3:h F#3:q','G3:h B3:q','C4:q D4:q D3:q','G3:h G2:q'];
+  const dyn=(d,s)=>'<direction placement="below"><direction-type><dynamics><'+d+'/></dynamics></direction-type><staff>1</staff><sound dynamics="'+s+'"/></direction>';
+  const wedge=t=>'<direction placement="below"><direction-type><wedge type="'+t+'"/></direction-type><staff>1</staff></direction>';
+  const pre={0:'<attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes><direction placement="above"><direction-type><words font-weight="bold">Moderato</words></direction-type><staff>1</staff><sound tempo="112"/></direction>'+dyn('mf',89),
+    8:dyn('p',54), 10:wedge('crescendo'), 12:wedge('stop')+dyn('mf',89), 14:wedge('diminuendo')};
+  const bars=RH.map((r,i)=>'<measure number="'+(i+1)+'">'+(pre[i]||'')+r.split(' ').map(s=>note(s,1,1)).join('')+'<backup><duration>6</duration></backup>'+LH[i].split(' ').map(s=>note(s,2,5)).join('')+(i===15?'<barline location="right"><bar-style>light-heavy</bar-style></barline>':'')+'</measure>');
+  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><work><work-title>Minuet in G</work-title></work><identification><creator type="composer">Christian Petzold</creator></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'+bars.join('')+'</part></score-partwise>';
+}
+async function addSamplePiece(btn){
+  btn.disabled=true; const label=btn.textContent; btn.textContent='Adding…';
+  try{
+    const f=new File([sampleMinuetXml()],'minuet-in-g.musicxml',{type:'application/xml'});
+    const prep=Object.assign(await prepareFile(f),{name:f.name,size:f.size});
+    const thumb=await makeThumb(prep);
+    const meta={title:'Minuet in G', composer:'Christian Petzold', level:'Beginner', status:'want', kind:prep.kind, fileName:f.name,
+      notes:'A sample piece to try Fermata with. Press play, turn on Note names under Display, or loop a few bars. Delete it any time.'};
+    await Store.add(meta, prep, thumb, null);
+    renderLibrary();
+    const it=Store.items.find(x=>x.fileName===f.name && x.title===meta.title);
+    if(it) openViewer(it);
+  }catch(err){ console.error(err); toast(saveErrorMessage(err)||'The sample piece couldn’t be added.'); btn.disabled=false; btn.textContent=label; }
+}
+
+/* ---------- practice time ---------- */
+// Time counts while a score is open and you're at it: playing back, or you touched or typed in the viewer in
+// the last two minutes, with the page on screen. Saved with the score about once a minute and on closing.
+function fmtPractice(s){ const m=Math.floor(s/60); return m<60 ? m+' min' : Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''); }
+function fmtAgo(t){
+  const day=d=>{ const x=new Date(d); x.setHours(0,0,0,0); return x.getTime(); };
+  const n=Math.round((day(Date.now())-day(t))/86400000);
+  return n<=0?'Today':n===1?'Yesterday':n<7?n+' days ago':n<30?Math.round(n/7)+(Math.round(n/7)===1?' week ago':' weeks ago'):new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+const Practice={
+  it:null, add:0, lastInput:0, timer:0, TICK:15,
+  start(it){ this.stop(); this.it=it; this.add=0; this.lastInput=Date.now(); this.timer=setInterval(()=>this.tick(), this.TICK*1000); },
+  tick(){
+    if(!this.it || document.visibilityState!=='visible') return;
+    if(!(Player.playing || Date.now()-this.lastInput<120000)) return;
+    this.add+=this.TICK;
+    if(this.add>=60) this.save();
+  },
+  save(){
+    const it=this.it; if(!it || this.add<=0) return;
+    const patch={practiceSec:(it.practiceSec||0)+this.add, practisedAt:Date.now()};
+    this.add=0; Object.assign(it,patch);
+    Store.update(it,patch).catch(e=>console.warn('practice time not saved', e));
+  },
+  stop(){ clearInterval(this.timer); this.timer=0; this.save(); this.it=null; },
+  poke(){ this.lastInput=Date.now(); }
+};
+['pointerdown','keydown','wheel'].forEach(ev=>$('viewer').addEventListener(ev,()=>Practice.poke(),{passive:true}));
+// Closing the tab or switching away on a phone: keep the minutes so far
+window.addEventListener('pagehide',()=>Practice.save());
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') Practice.save(); });
+
 /* ---------- library view ---------- */
 let filter='all', query='', sortBy='new';
 function renderLibrary(){
@@ -2388,13 +2790,22 @@ function renderLibrary(){
     const e=document.createElement('div'); e.className='empty';
     e.innerHTML='<div class="emark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div><h2>Nothing on the stand yet</h2><p>Add a score you’ve downloaded. MusicXML looks best and plays along with you. PDFs, photos and MIDI files work too.</p>';
     const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.textContent='Add your first score';
-    b.onclick=()=>openForm(null); e.appendChild(b); lib.appendChild(e); return;
+    b.onclick=()=>openForm(null); e.appendChild(b);
+    // Or start with a short piece built in, to hear what Fermata does before finding a score
+    const s=document.createElement('button'); s.className='btn'; s.type='button'; s.id='sampleBtn'; s.textContent='Try a sample piece'; s.style.marginLeft='10px';
+    s.onclick=()=>addSamplePiece(s); e.appendChild(s);
+    lib.appendChild(e); return;
   }
   const q=query.trim().toLowerCase();
   let list=items.filter(it=>(filter==='all'||it.status===filter) &&
     (!q || (it.title||'').toLowerCase().includes(q) || (it.composer||'').toLowerCase().includes(q)));
   const by=k=>(a,b)=>(a[k]||'\uffff').localeCompare(b[k]||'\uffff',undefined,{sensitivity:'base'});
-  list.sort(sortBy==='title'?by('title'):sortBy==='composer'?by('composer'):(a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  // Needs practice: pieces being learned first, then those not started, then learned ones; within each, the
+  // longest since last practised (never practised counts as longest)
+  const rank={learning:0, want:1, learned:2};
+  list.sort(sortBy==='title'?by('title'):sortBy==='composer'?by('composer')
+    :sortBy==='practice'?(a,b)=>((rank[a.status]??1)-(rank[b.status]??1)) || ((a.practisedAt||0)-(b.practisedAt||0))
+    :(a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(!list.length){
     const p=document.createElement('p'); p.className='status';
     p.textContent = q ? 'No scores match “'+query.trim()+'”.' : 'No scores in this list yet.';
@@ -2417,6 +2828,7 @@ function renderLibrary(){
     const chip=document.createElement('span'); chip.className='chip '+(it.status||'want'); chip.textContent=STATUS[it.status]||STATUS.want;
     meta.appendChild(chip);
     if(it.level){ const l=document.createElement('span'); l.textContent=it.level; meta.appendChild(l); }
+    if(it.practiceSec>=60){ const pr=document.createElement('span'); pr.className='practised'; pr.textContent=fmtPractice(it.practiceSec)+(it.practisedAt?' · '+fmtAgo(it.practisedAt):''); pr.title='Time practised · last practised'; meta.appendChild(pr); }
     if(it.hasMidi || it.kind==='musicxml'){ const pl=document.createElement('span'); pl.className='plays'; pl.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Plays'; meta.appendChild(pl); }
     b.appendChild(meta);
     b.onclick=()=>openViewer(it);
@@ -2607,7 +3019,7 @@ const Wake={
 document.addEventListener('visibilitychange',()=>{ if(Wake.want && document.visibilityState==='visible'){ Wake.tries=0; Wake._try(); } });
 
 async function openViewer(it){
-  Wake.acquire();
+  Wake.acquire(); Practice.start(it);
   closeViewerPages();
   Player.unload();
   current={item:it, blob:null, pages:[]};
@@ -2621,7 +3033,7 @@ async function openViewer(it){
   const v=$('viewer');
   v.classList.toggle('midionly', !hasSheet);
   v.classList.add('hasplayer');
-  $('vPrint').hidden=!hasSheet; $('vSave').hidden=!hasSheet; $('vHint').hidden=!hasSheet; $('vPaperWrap').hidden=!hasSheet;
+  $('vPrint').hidden=!hasSheet; $('vInk').hidden=!hasSheet; $('vSave').hidden=!hasSheet; $('vHint').hidden=!hasSheet; $('vPaperWrap').hidden=!hasSheet;
   $('pbar').hidden=!hasPlay;
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
@@ -2642,6 +3054,7 @@ async function openViewer(it){
     midiReady=(async ()=>parseMidi(await Store.getMidi(it)))();
     midiReady.then(m=>{
       if(current!==token) return;
+      $('pExprWrap').hidden=true;
       setRollMsg(''); Player.load(buildNotes(m)); Player.bars=midiBars(m); if(it.playBpm) setBpm(it.playBpm,false); drawLoopBoxes(); fillSections();
     }).catch(err=>{
       console.error(err);
@@ -2665,6 +3078,7 @@ async function openViewer(it){
     }).catch(()=>{});
     xmlReady.then(({tl})=>{
       if(current!==token) return;
+      $('pExprWrap').hidden=!applyExpression(tl.data, exprMode()); $('pExpr').value=exprMode();
       setRollMsg(''); Player.load(tl.data); Player.bars=tl.bars; if(it.playBpm) setBpm(it.playBpm,false); drawLoopBoxes(); applyDim(); fillSections();
     }).catch(err=>{
       console.error(err);
@@ -2677,6 +3091,22 @@ async function openViewer(it){
   if(!hasSheet) return;
   await showSheet(token, !hasFile);
 }
+// Music size on the page, and the width the sheet is laid out at (the sheet area's width, at most 900)
+const SHEET_SIZES={s:0.85, m:1, l:1.2};
+function sheetSize(){ const v=readPref('md-size'); return SHEET_SIZES[v] ? v : 'm'; }
+function sheetWidth(){
+  const r=$('pages').getBoundingClientRect().width || $('vBody').getBoundingClientRect().width || window.innerWidth;
+  return Math.max(320, Math.min(900, Math.round(r)));
+}
+// Redraw when the space for the sheet changes noticeably (turning a phone, resizing the window)
+let relayoutTimer=0;
+window.addEventListener('resize',()=>{
+  clearTimeout(relayoutTimer);
+  relayoutTimer=setTimeout(()=>{
+    const tk=current; if(!tk || !tk.layoutW || tk.single || tk.kind!=='musicxml' || !$('viewer').classList.contains('open')) return;
+    const w=sheetWidth(); if(Math.abs(w-tk.layoutW)>=40) showSheet(tk, tk.generated);
+  },400);
+});
 async function showSheet(token, generated){
   const it=token.item, pg=$('pages'), req=++token.sheetReq;
   token.follow=null; lastFollowKey=null; cursorEl.style.display='none';
@@ -2700,6 +3130,7 @@ async function showSheet(token, generated){
     $('vPedal').hidden=!(generated && conv && !conv.midiPedal);
     $('vRepeat').hidden=!(generated && conv && (conv.repeatCount>0 || conv.noRepeats)); $('vRepeat').setAttribute('aria-pressed',String(!(conv&&conv.noRepeats)));
     $('vNamesWrap').hidden=kind!=='musicxml'; $('vNames').value=namesMode();
+    $('vSizeWrap').hidden=kind!=='musicxml'; $('vSize').value=sheetSize();
     $('vBarNums').hidden=kind!=='musicxml'; $('vBarNums').setAttribute('aria-pressed',String(barNums));
     $('vCounting').hidden=kind!=='musicxml'; $('vCounting').setAttribute('aria-pressed',String(readPref('md-counting')==='1'));
     $('vPedal').setAttribute('aria-pressed',String(!!it.pedalBars));
@@ -2707,7 +3138,10 @@ async function showSheet(token, generated){
     token.single=single;
     $('vSingle').hidden=kind!=='musicxml'; $('vSingle').setAttribute('aria-pressed',String(single));
     pg.classList.toggle('single',single);
-    const pages=await renderPages(kind, blob, {width:1600, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    // Lay the music out for the width it's shown at (a phone gets fewer bars per line at full size rather
+    // than a shrunken desktop page), at the chosen size
+    token.layoutW=sheetWidth();
+    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -2760,7 +3194,7 @@ async function showSheet(token, generated){
     }
     setToolsEnabled(true);
     pg.classList.toggle('tappable', !!token.follow);
-    updateFollow(); drawLoopBoxes();
+    updateFollow(); drawLoopBoxes(); Ink.render();
     if(generated && !token.hasFile && !it.sheetThumb && pages[0]){
       it.sheetThumb=true;
       (async ()=>{ try{ const c=await pageToCanvas(pages[0],420); const b=await canvasToBlob(c,'image/jpeg',0.85); if(b) await Store.setThumb(it,b); }catch(e){ console.warn(e); } })();
@@ -2836,6 +3270,15 @@ function applyPaper(){
   $('vPaper').value=paper;
   const v=$('viewer'); v.classList.toggle('paper-warm',paper==='warm'); v.classList.toggle('paper-night',paper==='night');
 }
+// Display (reading options) and Practice (play-bar tools) open or closed: as last chosen, else open on wide
+// screens and closed on phones so the music has the room
+function panelOpen(key){ const v=readPref(key); return v==='1' ? true : v==='0' ? false : window.innerWidth>=900; }
+function applyPanel(btn, panel, open){ $(btn).setAttribute('aria-expanded',String(open)); $(panel).classList.toggle('closed',!open); }
+[['vToolsBtn','vTools','md-display-open'],['pMoreBtn','pMore','md-practice-open']].forEach(([b,p,k])=>{
+  applyPanel(b,p,panelOpen(k));
+  $(b).addEventListener('click',()=>{ const open=$(b).getAttribute('aria-expanded')!=='true'; writePref(k,open?'1':'0'); applyPanel(b,p,open); requestAnimationFrame(()=>{ sizeSingle(); Player.draw(); }); });
+});
+$('vSize').addEventListener('change',()=>{ writePref('md-size',$('vSize').value); if(current) showSheet(current, current.generated); });
 $('vPaper').addEventListener('change',()=>{ paper=$('vPaper').value; writePref('md-paper',paper); applyPaper(); });
 applyPaper();
 // Colour each hand's notes (blue right, orange left). Styling only, so it switches instantly.
@@ -3002,6 +3445,109 @@ function midiBars(midi){
 }
 let loopOn=false;
 function barAt(t){ const B=Player.bars||[]; let lo=0,hi=Math.max(0,B.length-1); while(lo<hi){ const mid=(lo+hi+1)>>1; if(B[mid].t0<=t+1e-6) lo=mid; else hi=mid-1; } return lo; }
+/* ---------- pencil markings ---------- */
+// Strokes drawn over the music, saved with the score (item.marks). On a score Fermata lays out itself, each
+// stroke belongs to the bar it starts in and is stored relative to that bar's box, so it follows the bar when
+// the layout changes (phone or computer width, Size, note names). On PDFs and photos it's relative to the page.
+const INK_TOOLS={pen:{c:'#C0392B', w:2.2, a:1}, hi:{c:'#F5C518', w:11, a:0.38}};
+const Ink={
+  on:false, tool:'pen', penSeen:false, cur:null, saveT:0,
+  strokes(){ const it=current&&current.item; return (it && it.marks && Array.isArray(it.marks.strokes)) ? it.marks.strokes : []; },
+  wraps(){ return [...$('pages').querySelectorAll('.pg')]; },
+  layout(){ const f=current&&current.follow; return f&&f.layout||null; },
+  // Page fraction <-> stored point
+  toStored(page, x, y){
+    const lay=this.layout();
+    if(lay){
+      let best=null, bd=Infinity;
+      lay.forEach((L,i)=>{ if(!L||L.page!==page||L.x0==null||x<L.x0||x>L.x1) return;
+        const d = y<L.hy0 ? L.hy0-y : y>L.hy1 ? y-L.hy1 : 0; if(d<bd){ bd=d; best=i; } });
+      if(best!==null && bd<0.06) return {bar:best};
+    }
+    return {page};
+  },
+  anchorBox(s){
+    if(s.bar!=null){ const L=(this.layout()||[])[s.bar]; if(!L) return null; return {page:L.page, x0:L.x0, w:L.x1-L.x0, y0:L.y0, h:L.y1-L.y0}; }
+    return {page:s.page||0, x0:0, w:1, y0:0, h:1};
+  },
+  render(){
+    const wraps=this.wraps();
+    wraps.forEach((w,i)=>{
+      let svg=w.querySelector(':scope > svg.ink');
+      if(!svg){ svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('class','ink'); svg.setAttribute('viewBox','0 0 1000 1000'); svg.setAttribute('preserveAspectRatio','none'); svg.dataset.page=i; w.appendChild(svg); }
+      svg.textContent='';
+    });
+    this.strokes().forEach(s=>this.draw(s));
+    $('pages').classList.toggle('inking', this.on);
+  },
+  // An SVG path for a stroke, in page fractions scaled to the 1000x1000 overlay
+  draw(s, path){
+    const b=this.anchorBox(s); if(!b) return null;
+    const svg=this.wraps()[b.page] && this.wraps()[b.page].querySelector(':scope > svg.ink'); if(!svg) return null;
+    const p=path||document.createElementNS('http://www.w3.org/2000/svg','path');
+    const T=INK_TOOLS[s.t]||INK_TOOLS.pen;
+    p.setAttribute('d', s.pts.map((q,k)=>(k?'L':'M')+((b.x0+q[0]*b.w)*1000).toFixed(1)+' '+((b.y0+q[1]*b.h)*1000).toFixed(1)).join(' '));
+    p.setAttribute('fill','none'); p.setAttribute('stroke',T.c); p.setAttribute('stroke-opacity',T.a);
+    p.setAttribute('stroke-linecap','round'); p.setAttribute('stroke-linejoin','round'); p.setAttribute('vector-effect','non-scaling-stroke');
+    p.setAttribute('stroke-width', T.w);
+    if(!path) svg.appendChild(p);
+    return p;
+  },
+  save(){
+    const it=current&&current.item; if(!it) return;
+    clearTimeout(this.saveT);
+    this.saveT=setTimeout(()=>{ Store.update(it,{marks:it.marks}).catch(saveFailed); }, 600);
+  },
+  setStrokes(list){ const it=current&&current.item; if(!it) return; it.marks={v:1, strokes:list}; this.render(); this.save(); },
+  setMode(on){
+    this.on=on; $('vInk').setAttribute('aria-pressed',String(on)); $('inkBar').hidden=!on;
+    $('pages').classList.toggle('inking',on);
+  },
+  setTool(t){ this.tool=t; document.querySelectorAll('#inkBar [data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===t))); },
+  // Pointer handling on the page overlays
+  pt(e,svg){ const r=svg.getBoundingClientRect(); return [(e.clientX-r.left)/r.width, (e.clientY-r.top)/r.height]; },
+  down(e){
+    if(!this.on) return;
+    const svg=e.target.closest && e.target.closest('svg.ink'); if(!svg) return;
+    if(e.pointerType==='pen'){ this.penSeen=true; $('pages').classList.add('penseen'); }
+    if(this.penSeen && e.pointerType==='touch') return;   // with a stylus, fingers scroll
+    e.preventDefault(); svg.setPointerCapture && svg.setPointerCapture(e.pointerId);
+    const page=+svg.dataset.page, [x,y]=this.pt(e,svg);
+    if(this.tool==='erase'){ this.cur={erase:true, svg, page}; this.eraseAt(page,x,y); return; }
+    const anc=this.toStored(page,x,y), s=Object.assign({t:this.tool, pts:[]}, anc);
+    this.cur={s, svg, page, path:null}; this.addPt(x,y);
+  },
+  addPt(x,y){
+    const c=this.cur, b=this.anchorBox(c.s); if(!b) return;
+    const q=[+((x-b.x0)/b.w).toFixed(4), +((y-b.y0)/b.h).toFixed(4)], l=c.s.pts[c.s.pts.length-1];
+    if(l && Math.hypot((q[0]-l[0])*b.w,(q[1]-l[1])*b.h)<0.0025) return;
+    c.s.pts.push(q); c.path=this.draw(c.s, c.path);
+  },
+  move(e){
+    const c=this.cur; if(!c) return; e.preventDefault();
+    const [x,y]=this.pt(e,c.svg);
+    if(c.erase) this.eraseAt(c.page,x,y); else this.addPt(x,y);
+  },
+  up(){
+    const c=this.cur; this.cur=null; if(!c || c.erase) return;
+    if(c.s.pts.length===1) c.s.pts.push([c.s.pts[0][0]+0.002, c.s.pts[0][1]]);   // a tap leaves a dot
+    this.setStrokes(this.strokes().concat([c.s]));
+  },
+  eraseAt(page,x,y){
+    const keep=this.strokes().filter(s=>{ const b=this.anchorBox(s); if(!b||b.page!==page) return true;
+      return !s.pts.some(q=>Math.hypot(b.x0+q[0]*b.w-x, (b.y0+q[1]*b.h-y)*1.4)<0.015); });
+    if(keep.length!==this.strokes().length) this.setStrokes(keep);
+  }
+};
+$('pages').addEventListener('pointerdown',e=>Ink.down(e));
+$('pages').addEventListener('pointermove',e=>Ink.move(e));
+['pointerup','pointercancel'].forEach(ev=>$('pages').addEventListener(ev,()=>Ink.up()));
+$('vInk').onclick=()=>Ink.setMode(!Ink.on);
+$('inkDone').onclick=()=>Ink.setMode(false);
+document.querySelectorAll('#inkBar [data-tool]').forEach(b=>b.onclick=()=>Ink.setTool(b.dataset.tool));
+$('inkUndo').onclick=()=>{ const s=Ink.strokes(); if(s.length) Ink.setStrokes(s.slice(0,-1)); };
+$('inkClear').onclick=()=>{ if(Ink.strokes().length && confirm('Clear all the markings on this score?')) Ink.setStrokes([]); };
+
 function drawLoopBoxes(){
   const pg=$('pages'); pg.querySelectorAll('.loopbox').forEach(el=>el.remove());
   const f=current&&current.follow, L=Player.loop; if(!f||!L) return;
@@ -3046,8 +3592,14 @@ $('loopStep').value=readPref('md-loopstep')||'0';
 $('loopStep').addEventListener('change',()=>{ writePref('md-loopstep',$('loopStep').value); if(Player.loop) Player.loop.step=+$('loopStep').value||0; });
 // Tap a bar in the sheet music to start from there
 $('pages').addEventListener('click',e=>{
+  if(Ink.on) return;   // drawing, not jumping playback
   // In full screen, the first tap while the buttons are hidden just brings them back
   if($('viewer').classList.contains('idle')){ poke(); return; }
+  // Tap edges to turn: the outer fifth of the music on each side goes back / forward a screen
+  if(readPref('md-tapturn')==='1'){
+    const r=$('pages').getBoundingClientRect(), x=(e.clientX-r.left)/r.width;
+    if(x<0.2){ turnScreen(-1); return; } if(x>0.8){ turnScreen(1); return; }
+  }
   const f=current&&current.follow; if(!f || !Player.data || !Player.bars) return;
   const w=e.target.closest('.pg'); if(!w) return;
   const idx=[...$('pages').querySelectorAll('.pg')].indexOf(w);
@@ -3138,7 +3690,7 @@ async function stepGo(dir){
   for(const x of Player.data.notes){
     if(x.t<grp.t0-1e-6) continue; if(x.t>=end-1e-6) break;
     if(Player.muted[x.h]) continue;
-    Piano.note(x.n, x.v, base+(x.t-grp.t0)/Player.rate, Math.min(x.d0||x.d,1.6)/Player.rate);
+    Piano.note(x.n, x.v, base+(x.t-grp.t0)/Player.rate, Math.min(x.d0||x.d,1.6)/Player.rate, true);
   }
 }
 $('pStep').onclick=()=>{
@@ -3152,6 +3704,116 @@ document.addEventListener('keydown',e=>{
   if(/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'')) return;
   if(e.key==='ArrowRight'){ e.preventDefault(); stepGo(1); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); stepGo(-1); }
+});
+
+/* ---------- MIDI keyboard: play along ---------- */
+// With a MIDI keyboard connected (browsers with Web MIDI: Chrome, Edge, Firefox on a computer), "Wait for me"
+// moves through the score a chord at a time: the cursor waits on the next notes until you've played them all
+// (any order), for the hands switched on. Fermata doesn't play those notes itself.
+const Midi={
+  access:null, wait:false, idx:0, hit:new Set(), stats:null, wrongHere:false,
+  supported(){ return typeof navigator.requestMIDIAccess==='function'; },
+  async connect(){
+    if(this.access) return true;
+    try{ this.access=await navigator.requestMIDIAccess(); }
+    catch(e){ console.warn('MIDI', e); toast('Fermata couldn’t reach a MIDI keyboard. Check the browser allowed it, then try again.'); return false; }
+    const hook=()=>{ for(const inp of this.access.inputs.values()) inp.onmidimessage=ev=>this.message(ev.data); this.ui(); };
+    hook(); this.access.onstatechange=hook;
+    return true;
+  },
+  inputs(){ return this.access ? [...this.access.inputs.values()].filter(i=>i.state!=='disconnected') : []; },
+  message(d){
+    if(!d || d.length<3) return;
+    const cmd=d[0]&0xf0;
+    if(cmd===0x90 && d[2]>0) this.noteOn(d[1]);
+  },
+  groups(){ return stepGroups(); },
+  expected(){
+    const g=this.groups(), grp=g[this.idx]; if(!grp) return [];
+    const end=g[this.idx+1]?g[this.idx+1].t0:Infinity, out=new Set();
+    for(const x of Player.data.notes){ if(x.t<grp.t0-1e-6) continue; if(x.t>=end-1e-6) break; if(!Player.muted[x.h]) out.add(x.n); }
+    return [...out];
+  },
+  start(){
+    if(!Player.data) return;
+    if(Player.playing) Player.pause();
+    const g=this.groups(), now=Player.time(); let i=0;
+    while(i<g.length-1 && g[i].tl<now-0.01) i++;
+    this.wait=true; this.idx=i; this.hit=new Set(); this.wrongHere=false; this.stats={groups:0, clean:0, wrong:0};
+    this.place(); this.ui();
+  },
+  stop(){ this.wait=false; this.ui(); },
+  place(){ const grp=this.groups()[this.idx]; if(grp) Player.seek(grp.tl); },
+  noteOn(n){
+    if(!this.wait || !Player.data) return;
+    const exp=this.expected();
+    if(exp.indexOf(n)<0){ this.stats.wrong++; this.wrongHere=true; this.flash(); this.ui(); return; }
+    this.hit.add(n);
+    if(exp.every(p=>this.hit.has(p))){
+      this.stats.groups++; if(!this.wrongHere) this.stats.clean++;
+      this.hit=new Set(); this.wrongHere=false; this.idx++;
+      if(this.idx>=this.groups().length){ this.finish(); return; }
+      this.place();
+    }
+    this.ui();
+  },
+  finish(){
+    const s=this.stats; this.wait=false; this.ui();
+    toast('Finished: '+s.clean+' of '+s.groups+' right first time'+(s.wrong?', '+s.wrong+' wrong note'+(s.wrong===1?'':'s'):', no wrong notes')+'.');
+  },
+  flash(){ const r=$('waitRow'); r.classList.remove('wrong'); void r.offsetWidth; r.classList.add('wrong'); },
+  ui(){
+    $('pMidi').hidden=!this.supported();
+    const n=this.inputs().length;
+    $('pMidi').setAttribute('aria-pressed',String(!!this.access && n>0));
+    $('pMidi').textContent = !this.access ? 'MIDI keyboard' : n ? 'MIDI keyboard ✓' : 'MIDI keyboard (none found)';
+    $('pWait').hidden=!(this.access && n>0); $('pWait').setAttribute('aria-pressed',String(this.wait));
+    $('waitRow').hidden=!this.wait;
+    if(this.wait){
+      const left=this.expected().filter(p=>!this.hit.has(p)).length, s=this.stats;
+      $('waitMsg').textContent=(left?'Play the next '+(left===1?'note':left+' notes'):'')+' · '+s.clean+' of '+s.groups+' right first time'+(s.wrong?' · '+s.wrong+' wrong':'');
+    }
+  }
+};
+$('pMidi').onclick=async()=>{ if(await Midi.connect() && !Midi.inputs().length) toast('No MIDI keyboard found. Plug it in and turn it on; Fermata will notice.'); Midi.ui(); };
+$('pWait').onclick=()=>{ Midi.wait ? Midi.stop() : Midi.start(); };
+$('waitStop').onclick=()=>Midi.stop();
+Midi.ui();
+
+/* ---------- page turns and keyboard shortcuts ---------- */
+// Move the music by one screen, keeping a strip of the last lines so the eye doesn't lose its place.
+// Page-turn pedals send Page Down / Page Up or the arrow keys, so they work through the shortcuts below.
+function turnScreen(dir){
+  const b=$('vBody'), single=$('pages').classList.contains('single');
+  if(single) b.scrollBy({left:dir*b.clientWidth*0.85, behavior:'smooth'});
+  else b.scrollBy({top:dir*Math.max(80,b.clientHeight-Math.min(120,b.clientHeight*0.15)), behavior:'smooth'});
+}
+function showKeys(on){ $('keysScrim').classList.toggle('open',on); if(on) $('kClose').focus(); }
+$('kClose').onclick=()=>showKeys(false);
+$('keysScrim').addEventListener('click',e=>{ if(e.target===$('keysScrim')) showKeys(false); });
+$('vKeysHelp').onclick=()=>showKeys(true);
+$('vTapTurn').setAttribute('aria-pressed',String(readPref('md-tapturn')==='1'));
+$('vTapTurn').onclick=()=>{ const on=readPref('md-tapturn')!=='1'; writePref('md-tapturn',on?'1':'0'); $('vTapTurn').setAttribute('aria-pressed',String(on)); };
+document.addEventListener('keydown',e=>{
+  if(!$('viewer').classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  // (stop here so Escape doesn't also reach the handler that closes the viewer)
+  if($('keysScrim').classList.contains('open')){ if(e.key==='Escape'||e.key==='?'){ e.preventDefault(); e.stopImmediatePropagation(); showKeys(false); } return; }
+  if(document.querySelector('.scrim.open')) return;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'')) return;
+  const k=e.key, player=!$('pbar').hidden, b=$('vBody');
+  const act = k==='?' ? ()=>showKeys(true)
+    : (k==='PageDown'||k==='ArrowDown'||(k==='ArrowRight'&&!stepOn)) ? ()=>turnScreen(1)
+    : (k==='PageUp'||k==='ArrowUp'||(k==='ArrowLeft'&&!stepOn)) ? ()=>turnScreen(-1)
+    : k==='Home' ? ()=>b.scrollTo({top:0,left:0,behavior:'smooth'})
+    : k==='End' ? ()=>b.scrollTo({top:b.scrollHeight,left:b.scrollWidth,behavior:'smooth'})
+    : (k==='+'||k==='=') && player ? ()=>$('pFaster').click()
+    : (k==='-'||k==='_') && player ? ()=>$('pSlower').click()
+    : (k==='l'||k==='L') && player ? ()=>$('pLoop').click()
+    : (k==='m'||k==='M') && player ? ()=>$('pMetro').click()
+    : (k==='f'||k==='F') ? ()=>setFocus(!$('viewer').classList.contains('focus'))
+    : (k==='d'||k==='D') ? ()=>$('vToolsBtn').click()
+    : null;
+  if(act){ e.preventDefault(); act(); }
 });
 
 /* ---------- saved practice sections ---------- */
@@ -3241,6 +3903,11 @@ $('recSave').onclick=()=>{ if(!Rec.take) return; const ext=/mp4/.test(Rec.take.t
 $('recDel').onclick=()=>recDiscard();
 
 /* ---------- room sound ---------- */
+$('pExpr').addEventListener('change',()=>{
+  writePref('md-expr',$('pExpr').value);
+  // Notes already scheduled keep their old loudness, so pick up again from here with the new one
+  if(applyExpression(Player.data, exprMode()) && Player.playing) Player.seek(Player.time());
+});
 $('pRoom').value=readPref('md-room')||'room';
 $('pRoom').addEventListener('change',()=>{ writePref('md-room',$('pRoom').value); Piano.setRoom($('pRoom').value); });
 
@@ -3423,7 +4090,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ Wake.release(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');

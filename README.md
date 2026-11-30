@@ -35,8 +35,9 @@ Check those on the published site, or through an `https` tunnel.
 - **Library:** the local copy has no cloud library, so it uses this browser's own storage. It's
   a separate test library: your published library isn't shown or changed. Use Export/Import to
   move scores between them.
-- **Piano sound:** loaded from `samples/salamander-piano.json` (the published site uses its own
-  copy of the same file).
+- **Piano sound:** loaded from `samples/piano-*.json`: the medium touch (`piano-mf.json`) first,
+  then the soft and hard touches and the key-release noises in the background. Until the published
+  site has these files, it keeps playing its older single set.
 - **Internet:** still needed for the music libraries Fermata loads from CDNs (PDF, MusicXML
   rendering, zip and so on).
 
@@ -59,4 +60,16 @@ On WSL or Linux, Firefox may say the host is missing dependencies. Either run
 ## Credits
 
 Piano samples: Salamander Grand Piano by Alexander Holm, licensed under
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The files in `samples/` are made from the
+original recordings (soft, medium and hard touch, mixed to mono, shortened and encoded as MP3).
+
+### Rebuilding the piano samples
+
+Download the original FLAC files from
+[sfzinstruments/SalamanderGrandPiano](https://github.com/sfzinstruments/SalamanderGrandPiano)
+(`Samples/<note>v4.flac`, `v10` and `v15` for the 30 notes A0, C1, D#1 … C8, plus `rel1`, `rel10`,
+`rel19` … `rel82`, `rel88`), install [ffmpeg](https://ffmpeg.org), then:
+
+```sh
+node tools/build-piano-samples.js <folder with the FLAC files> [path to ffmpeg]
+```
