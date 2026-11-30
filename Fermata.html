@@ -2665,6 +2665,40 @@ async function makeThumb(prep){
   }catch(e){ console.warn('thumbnail',e); return null; }
 }
 
+/* ---------- sample piece ---------- */
+// Minuet in G (Christian Petzold, long credited to J. S. Bach; public domain), first section, written out here
+// so a new library can try playback straight away. "D5:q" = D5 quarter, "e" eighth, "h" half, "h." dotted half,
+// "G3+B3" a chord.
+function sampleMinuetXml(){
+  const DUR={q:2,e:1,h:4,'h.':6}, TYPE={q:'quarter',e:'eighth',h:'half','h.':'half'};
+  const note=(spec,staff,voice)=>{ const [ps,d]=spec.split(':'); return ps.split('+').map((p,i)=>{ const m=/^([A-G])(#)?(\d)$/.exec(p);
+    return '<note>'+(i?'<chord/>':'')+'<pitch><step>'+m[1]+'</step>'+(m[2]?'<alter>1</alter>':'')+'<octave>'+m[3]+'</octave></pitch><duration>'+DUR[d]+'</duration><voice>'+voice+'</voice><type>'+TYPE[d]+'</type>'+(d==='h.'?'<dot/>':'')+(m[2]?'<accidental>sharp</accidental>':'')+'<staff>'+staff+'</staff></note>'; }).join(''); };
+  const RH=['D5:q G4:e A4:e B4:e C5:e','D5:q G4:q G4:q','E5:q C5:e D5:e E5:e F#5:e','G5:q G4:q G4:q','C5:q D5:e C5:e B4:e A4:e','B4:q C5:e B4:e A4:e G4:e','F#4:q G4:e A4:e B4:e G4:e','A4:h.',
+    'D5:q G4:e A4:e B4:e C5:e','D5:q G4:q G4:q','E5:q C5:e D5:e E5:e F#5:e','G5:q G4:q G4:q','C5:q D5:e C5:e B4:e A4:e','B4:q C5:e B4:e A4:e G4:e','A4:q B4:e A4:e G4:e F#4:e','G4:h.'];
+  const LH=['G3+B3+D4:h A3:q','B3:h.','C4:h.','B3:h.','A3:h.','G3:h.','D4:q B3:q G3:q','D4:q D3:q C4:q',
+    'B3:h A3:q','G3:q B3:q G3:q','C4:h.','B3:q C4:e B3:e A3:e G3:e','A3:h F#3:q','G3:h B3:q','C4:q D4:q D3:q','G3:h G2:q'];
+  const dyn=(d,s)=>'<direction placement="below"><direction-type><dynamics><'+d+'/></dynamics></direction-type><staff>1</staff><sound dynamics="'+s+'"/></direction>';
+  const wedge=t=>'<direction placement="below"><direction-type><wedge type="'+t+'"/></direction-type><staff>1</staff></direction>';
+  const pre={0:'<attributes><divisions>2</divisions><key><fifths>1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes><direction placement="above"><direction-type><words font-weight="bold">Moderato</words></direction-type><staff>1</staff><sound tempo="112"/></direction>'+dyn('mf',89),
+    8:dyn('p',54), 10:wedge('crescendo'), 12:wedge('stop')+dyn('mf',89), 14:wedge('diminuendo')};
+  const bars=RH.map((r,i)=>'<measure number="'+(i+1)+'">'+(pre[i]||'')+r.split(' ').map(s=>note(s,1,1)).join('')+'<backup><duration>6</duration></backup>'+LH[i].split(' ').map(s=>note(s,2,5)).join('')+(i===15?'<barline location="right"><bar-style>light-heavy</bar-style></barline>':'')+'</measure>');
+  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><work><work-title>Minuet in G</work-title></work><identification><creator type="composer">Christian Petzold</creator></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'+bars.join('')+'</part></score-partwise>';
+}
+async function addSamplePiece(btn){
+  btn.disabled=true; const label=btn.textContent; btn.textContent='Adding…';
+  try{
+    const f=new File([sampleMinuetXml()],'minuet-in-g.musicxml',{type:'application/xml'});
+    const prep=Object.assign(await prepareFile(f),{name:f.name,size:f.size});
+    const thumb=await makeThumb(prep);
+    const meta={title:'Minuet in G', composer:'Christian Petzold', level:'Beginner', status:'want', kind:prep.kind, fileName:f.name,
+      notes:'A sample piece to try Fermata with. Press play, turn on Note names under Display, or loop a few bars. Delete it any time.'};
+    await Store.add(meta, prep, thumb, null);
+    renderLibrary();
+    const it=Store.items.find(x=>x.fileName===f.name && x.title===meta.title);
+    if(it) openViewer(it);
+  }catch(err){ console.error(err); toast(saveErrorMessage(err)||'The sample piece couldn’t be added.'); btn.disabled=false; btn.textContent=label; }
+}
+
 /* ---------- practice time ---------- */
 // Time counts while a score is open and you're at it: playing back, or you touched or typed in the viewer in
 // the last two minutes, with the page on screen. Saved with the score about once a minute and on closing.
@@ -2725,7 +2759,11 @@ function renderLibrary(){
     const e=document.createElement('div'); e.className='empty';
     e.innerHTML='<div class="emark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div><h2>Nothing on the stand yet</h2><p>Add a score you’ve downloaded. MusicXML looks best and plays along with you. PDFs, photos and MIDI files work too.</p>';
     const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.textContent='Add your first score';
-    b.onclick=()=>openForm(null); e.appendChild(b); lib.appendChild(e); return;
+    b.onclick=()=>openForm(null); e.appendChild(b);
+    // Or start with a short piece built in, to hear what Fermata does before finding a score
+    const s=document.createElement('button'); s.className='btn'; s.type='button'; s.id='sampleBtn'; s.textContent='Try a sample piece'; s.style.marginLeft='10px';
+    s.onclick=()=>addSamplePiece(s); e.appendChild(s);
+    lib.appendChild(e); return;
   }
   const q=query.trim().toLowerCase();
   let list=items.filter(it=>(filter==='all'||it.status===filter) &&
