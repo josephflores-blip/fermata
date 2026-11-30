@@ -1339,7 +1339,11 @@ function xmlTimeline(xmlText){
   const ksKeys=new Map();
   for(let mi=0;mi<M;mi++){
     const barPitches=[];   // every pitched note in this bar (all parts), for key reminders
-    const w={notes:[], tempos:[], pedals:[], wedges:[], dyns:[], sfs:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
+    // Grace notes waiting for the note they lead into, per voice; groups end up in w.graces with the beat they
+    // lead into (q), or q:null for a run left at the end of the bar (it leads into the next bar)
+    const graceWait=new Map();
+    const flushGraces=(k,q)=>{ const g=graceWait.get(k); if(!g) return; graceWait.delete(k); w.graces.push({pi:g.pi, q, notes:g.notes, slash:g.slash}); };
+    const w={graces:[], notes:[], tempos:[], pedals:[], wedges:[], dyns:[], sfs:[], words:[], fermatas:[], fwd:false, back:0, endings:null, len:0, ts:null};
     let extent=0;
     parts.forEach((p,pi)=>{
       const meas=partMeasures[pi][mi]; if(!meas) return;
@@ -1365,22 +1369,34 @@ function xmlTimeline(xmlText){
           const pitch=kid(el,'pitch');
           if(pitch && !kid(el,'rest')) barPitches.push({pi, staff:num(el,'staff',1), step:(kid(pitch,'step')||{}).textContent, oct:num(pitch,'octave',4),
             alt:num(pitch,'alter',0), start, grace:isGrace||isCue, doc:docIdx++});
-          if(isGrace || isCue || !pitch || kid(el,'rest')) continue;
+          const voiceK=pi+':'+num(el,'voice',1);
+          // A real note in this voice: any grace notes waiting in it lead into this one
+          if(!isGrace && !isChord && !isCue) flushGraces(voiceK,start);
+          if(isCue || !pitch || kid(el,'rest')) continue;
           const midi=(num(pitch,'octave',4)+1)*12+(STEP[(kid(pitch,'step')||{}).textContent]||0)+num(pitch,'alter',0);
           const staff=num(el,'staff',1);
           let hand;
           if(staves[pi]>=2) hand=staff>=2?'L':'R';
           else if(parts.length>1) hand=pi===0?'R':'L';
           else hand=midi>=60?'R':'L';
+          if(isGrace){
+            // Grace notes: collected until the note they lead into (or the end of the bar)
+            const gr=kid(el,'grace'); let g=graceWait.get(voiceK); if(!g) graceWait.set(voiceK,g={pi,notes:[],slash:false});
+            if(gr.getAttribute('slash')==='yes') g.slash=true;
+            g.notes.push({n:Math.round(midi), h:hand, chord:isChord, v:vel[pi]*0.92});
+            continue;
+          }
           let tStart=false, tStop=false;
           for(const t of kids(el,'tie')){ if(t.getAttribute('type')==='start') tStart=true; if(t.getAttribute('type')==='stop') tStop=true; }
           let arp=null; const arts={};
           for(const nn of nots){
-            const a=kid(nn,'arpeggiate'); if(a) arp={down:a.getAttribute('direction')==='down', g:a.getAttribute('number')?('n'+a.getAttribute('number')):('s'+staff)};
+            // Rolled chords struck together in both hands roll as one sweep (bottom of the left hand to the
+            // top of the right), as a pianist plays them, unless the score numbers them as separate rolls
+            const a=kid(nn,'arpeggiate'); if(a) arp={down:a.getAttribute('direction')==='down', g:a.getAttribute('number')?('n'+a.getAttribute('number')):'all'};
             const ar=kid(nn,'articulations'); if(ar) for(const c of ar.children) arts[c.localName]=true;
           }
           const vAttr=parseFloat(el.getAttribute('dynamics'));
-          w.notes.push({arp, arts, pi, q:start, d:Math.max(dur,0.02), n:Math.round(midi), h:hand, v:isFinite(vAttr)?Math.min(1,vAttr/100*90/127):vel[pi], tStart, tStop, key:pi+':'+hand});
+          w.notes.push({arp, arts, pi, q:start, d:Math.max(dur,0.02), n:Math.round(midi), h:hand, v:isFinite(vAttr)?Math.min(1,vAttr/100*90/127):vel[pi], tStart, tStop, key:pi+':'+hand, hidden:el.getAttribute('print-object')==='no'});
         } else if(tag==='backup'){ cur-=num(el,'duration',0)/divs[pi]; if(cur<0) cur=0; }
         else if(tag==='forward'){ cur+=num(el,'duration',0)/divs[pi]; extent=Math.max(extent,cur); }
         else if(tag==='direction' || tag==='sound'){
@@ -1431,6 +1447,12 @@ function xmlTimeline(xmlText){
         }
       }
     });
+    // Grace notes left at the end of the bar (a cadenza run after a long note) lead into the next bar
+    [...graceWait.keys()].forEach(k=>flushGraces(k,null));
+    // Hidden notes (not printed) that only double a printed note at the same moment: some programs add them
+    // to shape their own playback; playing both would strike the note twice
+    const seen=new Set(w.notes.filter(x=>!x.hidden).map(x=>x.pi+'|'+x.q.toFixed(3)+'|'+x.n));
+    w.notes=w.notes.filter(x=>!x.hidden || !seen.has(x.pi+'|'+x.q.toFixed(3)+'|'+x.n));
     // Rolled chords: spread the notes from the bottom up (or top down)
     const arpG=new Map();
     for(const nt of w.notes){ if(!nt.arp) continue; const k=nt.q.toFixed(4)+'|'+nt.pi+'|'+nt.arp.g; if(!arpG.has(k)) arpG.set(k,[]); arpG.get(k).push(nt); }
@@ -1518,6 +1540,15 @@ function xmlTimeline(xmlText){
       const ev={t:st, d:Math.max(0.05,en-st), d0:Math.max(0.05,en-st), n:nt.n, v:nt.v, h:nt.h, pi:nt.pi, arts:nt.arts, beat, parts:[{key:mk,t:st}]};
       notes.push(ev);
       if(nt.tStart) pend.set(k,ev); else pend.delete(k);
+    }
+    // Grace notes: quick notes just before the beat they lead into. A few are squeezed in; a longer run
+    // (a cadenza) is given its own time, so it doesn't eat into the note before it.
+    for(const g of w.graces){
+      const anchor=t0+qs(g.q===null?w.len:g.q);
+      const strikes=[]; for(const gn of g.notes){ if(gn.chord && strikes.length) strikes[strikes.length-1].push(gn); else strikes.push([gn]); }
+      const count=strikes.length, step=count>3?0.075:g.slash?0.055:0.085;
+      if(count>3) ferEv.push({t:anchor, extra:count*step});
+      strikes.forEach((s,k)=>s.forEach(gn=>notes.push({t:Math.max(0,anchor-(count-k)*step), d:step*1.6, d0:step*1.6, n:gn.n, v:gn.v, h:gn.h, pi:g.pi, arts:{}, beat:0, parts:[], grace:{anchor, k, count, step}})));
     }
     for(const pe of w.pedals) pedEv.push({t:t0+qs(pe.q), type:pe.type});
     for(const we of w.wedges) wedgeEv.push({t:t0+qs(we.q), type:we.type, pi:we.pi, open:!!we.open});
@@ -1611,6 +1642,9 @@ function xmlTimeline(xmlText){
     pedEv.forEach(e=>{ e.t=warp(e.t); });
     t=warp(t);
   }
+  // Grace notes sit just before the (now possibly later) beat they lead into: inside the time given to a run
+  for(const x of notes){ if(!x.grace) continue; const g=x.grace; x.t=Math.max(0,warp(g.anchor)-(g.count-g.k)*g.step); x.d=x.d0=g.step*1.6; }
+  notes.sort((a,b)=>a.t-b.t||a.n-b.n);
   // Sustain pedal from the score lengthens how long notes ring (keys still light up for the written length)
   const iv=[]; let ps=null;
   pedEv.sort((a,b)=>a.t-b.t);
