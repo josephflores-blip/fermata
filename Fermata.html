@@ -219,6 +219,14 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .popts{max-width:900px;margin:8px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .popts label{font-size:.88rem;display:flex;align-items:center;gap:6px}
 .popts label[hidden]{display:none}
+/* Collapsible groups: the reading options (Display) and the practice tools. Open, they sit in line as before. */
+.pmore{display:contents}
+.pmore.closed,.vtools.closed{display:none}
+#vToolsBtn svg{width:18px;height:18px}
+#vToolsBtn[aria-expanded="true"],#pMoreBtn[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+#pMoreBtn[aria-expanded="true"] span{display:inline-block;transform:rotate(180deg)}
+/* Phones: icon-only Display and Print buttons so the title keeps its room */
+@media (max-width:600px){ #vToolsBtn .lbl,#vPrint .lbl{display:none} #vToolsBtn,#vPrint{padding:9px 11px} }
 .popts select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px;min-height:36px}
 .tog{appearance:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-size:.86rem;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .tog[hidden]{display:none}
@@ -359,12 +367,16 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="vtitle"><h2 id="vTitle"></h2><p id="vBy"></p></div>
+      <button class="btn" id="vToolsBtn" type="button" aria-expanded="true" aria-controls="vTools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span class="lbl">Display</span>
+      </button>
       <button class="btn primary" id="vPrint" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></svg>
-        Print
+        <span class="lbl">Print</span>
       </button>
     </div>
-    <div class="vtools">
+    <div class="vtools" id="vTools">
       <button class="btn" id="vFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
       <button class="btn" id="vSingle" type="button" aria-pressed="false" hidden>Single line</button>
       <button class="btn" id="vPedal" type="button" aria-pressed="false" hidden>Pedal marks</button>
@@ -377,6 +389,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
       <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
+      <label class="vsel" id="vSizeWrap" hidden>Size <select id="vSize" aria-label="Size of the music"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
       <label class="vsel" id="vPaperWrap">Paper <select id="vPaper" aria-label="Page colour"><option value="white">White</option><option value="warm">Warm</option><option value="night">Night</option></select></label>
       <button class="btn" id="vSave" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
@@ -408,6 +421,8 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       </div>
       <button class="tog" id="pRH" type="button" aria-pressed="true" hidden><span class="dot" style="background:#5AAEDC"></span>Right hand</button>
       <button class="tog" id="pLH" type="button" aria-pressed="true" hidden><span class="dot" style="background:#E9A645"></span>Left hand</button>
+      <button class="tog" id="pMoreBtn" type="button" aria-expanded="true" aria-controls="pMore">Practice <span aria-hidden="true">▾</span></button>
+      <div class="pmore" id="pMore">
       <button class="tog" id="pKeys" type="button" aria-pressed="true" hidden>Keyboard</button>
       <button class="tog" id="pMetro" type="button" aria-pressed="false">Metronome</button>
       <button class="tog" id="pCount" type="button" aria-pressed="false">Count-in</button>
@@ -418,6 +433,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
       <label>Sound <select id="pRoom" aria-label="Room sound"><option value="dry">Dry</option><option value="room">Room</option><option value="hall">Concert hall</option></select></label>
       <button class="tog" id="pGen" type="button" aria-pressed="false" hidden>Follow-along sheet</button>
+      </div>
     </div>
     <div class="looprow" id="loopRow" hidden>
       <label>Bars <input type="number" id="loopA" min="1" inputmode="numeric" aria-label="First bar of the loop"> to <input type="number" id="loopB" min="1" inputmode="numeric" aria-label="Last bar of the loop"></label>
@@ -2425,7 +2441,7 @@ async function renderPages(kind, blob, opts){
     await loadScript(LIB.osmd);
     const xml = await blob.text();
     const host=document.createElement('div');
-    host.style.cssText='position:absolute;left:-20000px;top:0;width:900px;visibility:hidden';
+    host.style.cssText='position:absolute;left:-20000px;top:0;width:'+(opts.hostWidth||900)+'px;visibility:hidden';
     document.body.appendChild(host);
     try{
       const single=!!opts.singleLine;
@@ -2434,6 +2450,9 @@ async function renderPages(kind, blob, opts){
       if(opts.barNumbers) Object.assign(oo,{drawMeasureNumbers:true, measureNumberInterval:1});
       if(single) Object.assign(oo,{renderSingleHorizontalStaffline:true, drawTitle:false, drawSubtitle:false, drawComposer:false, drawLyricist:false});
       else Object.assign(oo,{drawTitle:true, drawComposer:true, pageFormat:'A4_P', pageBackgroundColor:'#FFFFFF'});
+      // On a phone-width page the subtitle and composer lines run into each other; the viewer's header
+      // already names the piece and composer, so the page keeps just the title
+      if(!single && (opts.hostWidth||900)<600) Object.assign(oo,{drawSubtitle:false, drawComposer:false, drawLyricist:false});
       const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,oo);
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
@@ -2443,6 +2462,15 @@ async function renderPages(kind, blob, opts){
       try{
         const d=new DOMParser().parseFromString(xml,'application/xml'); let changed=false;
         d.querySelectorAll('direction-type > [print-object="no"]').forEach(e=>{ e.remove(); changed=true; });
+        // Dynamics typed as music-font symbols (SMuFL, e.g. MuseScore's "Leland Text"), which show as empty
+        // boxes without that font: write them as letters, styled like printed dynamics
+        const SMUFL_DYN={'':'p','':'m','':'f','':'r','':'s','':'z','':'n'};
+        d.querySelectorAll('words').forEach(wd=>{
+          const t=wd.textContent; if(!/[-]/.test(t)) return;
+          wd.textContent=t.replace(/[-]/g,c=>SMUFL_DYN[c]);
+          if(/^\s*[pmfrszn]+\s*$/.test(wd.textContent)){ wd.setAttribute('font-style','italic'); wd.setAttribute('font-weight','bold'); }
+          wd.removeAttribute('font-family'); changed=true;
+        });
         // Tempo changes some programs write as a bare number ("63") beside a hidden tempo: they're for playback,
         // not for reading
         d.querySelectorAll('direction').forEach(di=>{
@@ -2499,7 +2527,10 @@ async function renderPages(kind, blob, opts){
         if(opts.decorate && decorateXml(d, opts.decorate)) changed=true;
         if(changed && !d.getElementsByTagName('parsererror').length) xmlShow=new XMLSerializer().serializeToString(d);
       }catch(e){}
-      await osmd.load(xmlShow); osmd.render();
+      await osmd.load(xmlShow);
+      // Size of the music on the page (fewer bars per line when larger); set after loading, which resets it
+      if(opts.zoom && opts.zoom!==1){ try{ osmd.Zoom=opts.zoom; }catch(e){} }
+      osmd.render();
       // Bar numbers use the same font as fingering numbers; make them teal italic so they can't be confused.
       // Set as attributes (not page CSS) so it also shows on pages drawn as images, and before any measuring.
       try{
@@ -2928,6 +2959,22 @@ async function openViewer(it){
   if(!hasSheet) return;
   await showSheet(token, !hasFile);
 }
+// Music size on the page, and the width the sheet is laid out at (the sheet area's width, at most 900)
+const SHEET_SIZES={s:0.85, m:1, l:1.2};
+function sheetSize(){ const v=readPref('md-size'); return SHEET_SIZES[v] ? v : 'm'; }
+function sheetWidth(){
+  const r=$('pages').getBoundingClientRect().width || $('vBody').getBoundingClientRect().width || window.innerWidth;
+  return Math.max(320, Math.min(900, Math.round(r)));
+}
+// Redraw when the space for the sheet changes noticeably (turning a phone, resizing the window)
+let relayoutTimer=0;
+window.addEventListener('resize',()=>{
+  clearTimeout(relayoutTimer);
+  relayoutTimer=setTimeout(()=>{
+    const tk=current; if(!tk || !tk.layoutW || tk.single || tk.kind!=='musicxml' || !$('viewer').classList.contains('open')) return;
+    const w=sheetWidth(); if(Math.abs(w-tk.layoutW)>=40) showSheet(tk, tk.generated);
+  },400);
+});
 async function showSheet(token, generated){
   const it=token.item, pg=$('pages'), req=++token.sheetReq;
   token.follow=null; lastFollowKey=null; cursorEl.style.display='none';
@@ -2951,6 +2998,7 @@ async function showSheet(token, generated){
     $('vPedal').hidden=!(generated && conv && !conv.midiPedal);
     $('vRepeat').hidden=!(generated && conv && (conv.repeatCount>0 || conv.noRepeats)); $('vRepeat').setAttribute('aria-pressed',String(!(conv&&conv.noRepeats)));
     $('vNamesWrap').hidden=kind!=='musicxml'; $('vNames').value=namesMode();
+    $('vSizeWrap').hidden=kind!=='musicxml'; $('vSize').value=sheetSize();
     $('vBarNums').hidden=kind!=='musicxml'; $('vBarNums').setAttribute('aria-pressed',String(barNums));
     $('vCounting').hidden=kind!=='musicxml'; $('vCounting').setAttribute('aria-pressed',String(readPref('md-counting')==='1'));
     $('vPedal').setAttribute('aria-pressed',String(!!it.pedalBars));
@@ -2958,7 +3006,10 @@ async function showSheet(token, generated){
     token.single=single;
     $('vSingle').hidden=kind!=='musicxml'; $('vSingle').setAttribute('aria-pressed',String(single));
     pg.classList.toggle('single',single);
-    const pages=await renderPages(kind, blob, {width:1600, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    // Lay the music out for the width it's shown at (a phone gets fewer bars per line at full size rather
+    // than a shrunken desktop page), at the chosen size
+    token.layoutW=sheetWidth();
+    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -3087,6 +3138,15 @@ function applyPaper(){
   $('vPaper').value=paper;
   const v=$('viewer'); v.classList.toggle('paper-warm',paper==='warm'); v.classList.toggle('paper-night',paper==='night');
 }
+// Display (reading options) and Practice (play-bar tools) open or closed: as last chosen, else open on wide
+// screens and closed on phones so the music has the room
+function panelOpen(key){ const v=readPref(key); return v==='1' ? true : v==='0' ? false : window.innerWidth>=900; }
+function applyPanel(btn, panel, open){ $(btn).setAttribute('aria-expanded',String(open)); $(panel).classList.toggle('closed',!open); }
+[['vToolsBtn','vTools','md-display-open'],['pMoreBtn','pMore','md-practice-open']].forEach(([b,p,k])=>{
+  applyPanel(b,p,panelOpen(k));
+  $(b).addEventListener('click',()=>{ const open=$(b).getAttribute('aria-expanded')!=='true'; writePref(k,open?'1':'0'); applyPanel(b,p,open); requestAnimationFrame(()=>{ sizeSingle(); Player.draw(); }); });
+});
+$('vSize').addEventListener('change',()=>{ writePref('md-size',$('vSize').value); if(current) showSheet(current, current.generated); });
 $('vPaper').addEventListener('change',()=>{ paper=$('vPaper').value; writePref('md-paper',paper); applyPaper(); });
 applyPaper();
 // Colour each hand's notes (blue right, orange left). Styling only, so it switches instantly.
