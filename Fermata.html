@@ -2409,6 +2409,45 @@ async function renderPages(kind, blob, opts){
       try{
         const d=new DOMParser().parseFromString(xml,'application/xml'); let changed=false;
         d.querySelectorAll('direction-type > [print-object="no"]').forEach(e=>{ e.remove(); changed=true; });
+        // Tempo changes some programs write as a bare number ("63") beside a hidden tempo: they're for playback,
+        // not for reading
+        d.querySelectorAll('direction').forEach(di=>{
+          const snd=di.querySelector('sound[tempo]'); if(!snd) return;
+          di.querySelectorAll('direction-type > words').forEach(wd=>{ const t=wd.textContent.trim(); if(/^\d+(\.\d+)?$/.test(t) && Math.abs(+t-parseFloat(snd.getAttribute('tempo')))<0.5){ wd.remove(); changed=true; } });
+        });
+        // Notes marked not to be printed (often a hidden voice that only shapes playback): leave them out of the
+        // drawing, keeping their time as an invisible gap so everything else stays in place
+        const beamFix=new Set();
+        d.querySelectorAll('note[print-object="no"]').forEach(nt=>{
+          const ch=[...nt.children], isChord=ch.some(c=>c.localName==='chord'), dur=ch.find(c=>c.localName==='duration');
+          if(!isChord && dur && !ch.some(c=>c.localName==='grace')){
+            const fw=d.createElementNS(nt.namespaceURI,'forward');
+            fw.appendChild(dur.cloneNode(true));
+            for(const n of ['voice','staff']){ const c=ch.find(x=>x.localName===n); if(c) fw.appendChild(c.cloneNode(true)); }
+            nt.parentNode.insertBefore(fw,nt);
+          }
+          const ms=nt.closest('measure'); if(ms) beamFix.add(ms);
+          nt.remove(); changed=true;
+        });
+        // A hidden note can start or end a beam group; re-mark the visible notes so each group still starts
+        // and ends cleanly (a group left with one note loses its beam)
+        beamFix.forEach(ms=>{
+          const open={}, last={};
+          const done=(k)=>{ const l=last[k]; if(!l) return; if(l.count===1) l.first.remove(); else l.el.textContent='end'; delete last[k]; delete open[k]; };
+          for(const nt of ms.querySelectorAll(':scope > note')){
+            if([...nt.children].some(c=>c.localName==='chord')) continue;
+            const voice=(nt.querySelector(':scope > voice')||{}).textContent||'1';
+            for(const b of nt.querySelectorAll(':scope > beam')){
+              const k=voice+'/'+(b.getAttribute('number')||'1'), t=b.textContent.trim();
+              if(t==='begin'){ if(open[k]) done(k); open[k]=true; last[k]={el:b, first:b, count:1}; }
+              else if(t==='continue'||t==='end'){
+                if(!open[k]){ b.textContent='begin'; open[k]=true; last[k]={el:b, first:b, count:1}; if(t==='end') continue; }
+                else { last[k].el=b; last[k].count++; if(t==='end'){ delete open[k]; delete last[k]; } }
+              }
+            }
+          }
+          Object.keys(last).forEach(done);
+        });
         d.querySelectorAll('direction-type').forEach(dt=>{ if(!dt.children.length){ dt.remove(); changed=true; } });
         d.querySelectorAll('direction').forEach(di=>{ if(!di.querySelector('direction-type')){ di.remove(); changed=true; } });
         if(opts.title){

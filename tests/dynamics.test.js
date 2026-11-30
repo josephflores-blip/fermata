@@ -103,3 +103,20 @@ test('Changing Expression is remembered', async () => {
   assert.deepEqual(page.errors, []);
   await context.close();
 });
+
+test('Playback-only marks stay off the sheet: bare-number tempos and hidden notes (beams still drawn)', async () => {
+  const { context, page } = await h.openApp(browser, server.url, { init: withAudio(null) });
+  await h.addAndOpen(page, 'hidden-notes.musicxml', 'Hidden');
+  const r = await page.evaluate(() => {
+    const svg = document.querySelector('#vBody .pg svg');
+    return { texts: [...svg.querySelectorAll('text')].map(t => t.textContent.trim()), heads: svg.querySelectorAll('.vf-notehead').length, beams: svg.querySelectorAll('.vf-beam').length };
+  });
+  assert.ok(!r.texts.includes('63'), 'tempo number hidden: ' + JSON.stringify(r.texts));
+  assert.equal(r.heads, 3, 'only the three printed notes are drawn');
+  assert.ok(r.beams >= 1, 'the printed notes are still beamed together');
+  // the hidden note still plays
+  await page.click('#pPlay');
+  await page.waitForFunction(() => window.__vels().length >= 4, null, { timeout: 15000 });
+  assert.deepEqual(page.errors, []);
+  await context.close();
+});
