@@ -220,6 +220,9 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .popts label{font-size:.88rem;display:flex;align-items:center;gap:6px}
 .popts label[hidden]{display:none}
 /* Collapsible groups: the reading options (Display) and the practice tools. Open, they sit in line as before. */
+.keys-list{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 14px;align-items:baseline}
+.keys-list dt{white-space:nowrap}.keys-list dd{margin:0;color:var(--muted)}
+kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--bg)}
 .pmore{display:contents}
 .pmore.closed,.vtools.closed{display:none}
 #vToolsBtn svg{width:18px;height:18px}
@@ -389,6 +392,8 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
       <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
       <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
       <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
+      <button class="btn" id="vTapTurn" type="button" aria-pressed="false" title="Tap the left or right edge of the music to go back or forward a screen">Tap edges to turn</button>
+      <button class="btn" id="vKeysHelp" type="button" title="Keyboard shortcuts (?)">Shortcuts</button>
       <label class="vsel" id="vSizeWrap" hidden>Size <select id="vSize" aria-label="Size of the music"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
       <label class="vsel" id="vPaperWrap">Paper <select id="vPaper" aria-label="Page colour"><option value="white">White</option><option value="warm">Warm</option><option value="night">Night</option></select></label>
       <button class="btn" id="vSave" type="button">
@@ -588,6 +593,25 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 </div>
 
 <!-- Confirm delete -->
+<div class="scrim" id="keysScrim">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="kTitle">
+    <h2 id="kTitle">Keyboard shortcuts</h2>
+    <dl class="keys-list">
+      <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+      <dt><kbd>Page Down</kbd> <kbd>↓</kbd> <kbd>→</kbd></dt><dd>Next screen of music (page-turn pedals too)</dd>
+      <dt><kbd>Page Up</kbd> <kbd>↑</kbd> <kbd>←</kbd></dt><dd>Previous screen</dd>
+      <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Start / end of the score</dd>
+      <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Faster / slower</dd>
+      <dt><kbd>L</kbd></dt><dd>Loop on / off</dd>
+      <dt><kbd>M</kbd></dt><dd>Metronome on / off</dd>
+      <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>D</kbd></dt><dd>Show / hide Display options</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+    <p style="margin:0 0 14px;color:var(--muted);font-size:.9rem">In Step mode, ← and → move between notes instead.</p>
+    <div class="actions"><button class="btn primary" id="kClose" type="button">Done</button></div>
+  </div>
+</div>
 <div class="scrim" id="confirmScrim">
   <div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="cTitle">
     <h2 id="cTitle">Delete this score?</h2>
@@ -3359,6 +3383,11 @@ $('loopStep').addEventListener('change',()=>{ writePref('md-loopstep',$('loopSte
 $('pages').addEventListener('click',e=>{
   // In full screen, the first tap while the buttons are hidden just brings them back
   if($('viewer').classList.contains('idle')){ poke(); return; }
+  // Tap edges to turn: the outer fifth of the music on each side goes back / forward a screen
+  if(readPref('md-tapturn')==='1'){
+    const r=$('pages').getBoundingClientRect(), x=(e.clientX-r.left)/r.width;
+    if(x<0.2){ turnScreen(-1); return; } if(x>0.8){ turnScreen(1); return; }
+  }
   const f=current&&current.follow; if(!f || !Player.data || !Player.bars) return;
   const w=e.target.closest('.pg'); if(!w) return;
   const idx=[...$('pages').querySelectorAll('.pg')].indexOf(w);
@@ -3463,6 +3492,42 @@ document.addEventListener('keydown',e=>{
   if(/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'')) return;
   if(e.key==='ArrowRight'){ e.preventDefault(); stepGo(1); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); stepGo(-1); }
+});
+
+/* ---------- page turns and keyboard shortcuts ---------- */
+// Move the music by one screen, keeping a strip of the last lines so the eye doesn't lose its place.
+// Page-turn pedals send Page Down / Page Up or the arrow keys, so they work through the shortcuts below.
+function turnScreen(dir){
+  const b=$('vBody'), single=$('pages').classList.contains('single');
+  if(single) b.scrollBy({left:dir*b.clientWidth*0.85, behavior:'smooth'});
+  else b.scrollBy({top:dir*Math.max(80,b.clientHeight-Math.min(120,b.clientHeight*0.15)), behavior:'smooth'});
+}
+function showKeys(on){ $('keysScrim').classList.toggle('open',on); if(on) $('kClose').focus(); }
+$('kClose').onclick=()=>showKeys(false);
+$('keysScrim').addEventListener('click',e=>{ if(e.target===$('keysScrim')) showKeys(false); });
+$('vKeysHelp').onclick=()=>showKeys(true);
+$('vTapTurn').setAttribute('aria-pressed',String(readPref('md-tapturn')==='1'));
+$('vTapTurn').onclick=()=>{ const on=readPref('md-tapturn')!=='1'; writePref('md-tapturn',on?'1':'0'); $('vTapTurn').setAttribute('aria-pressed',String(on)); };
+document.addEventListener('keydown',e=>{
+  if(!$('viewer').classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  // (stop here so Escape doesn't also reach the handler that closes the viewer)
+  if($('keysScrim').classList.contains('open')){ if(e.key==='Escape'||e.key==='?'){ e.preventDefault(); e.stopImmediatePropagation(); showKeys(false); } return; }
+  if(document.querySelector('.scrim.open')) return;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'')) return;
+  const k=e.key, player=!$('pbar').hidden, b=$('vBody');
+  const act = k==='?' ? ()=>showKeys(true)
+    : (k==='PageDown'||k==='ArrowDown'||(k==='ArrowRight'&&!stepOn)) ? ()=>turnScreen(1)
+    : (k==='PageUp'||k==='ArrowUp'||(k==='ArrowLeft'&&!stepOn)) ? ()=>turnScreen(-1)
+    : k==='Home' ? ()=>b.scrollTo({top:0,left:0,behavior:'smooth'})
+    : k==='End' ? ()=>b.scrollTo({top:b.scrollHeight,left:b.scrollWidth,behavior:'smooth'})
+    : (k==='+'||k==='=') && player ? ()=>$('pFaster').click()
+    : (k==='-'||k==='_') && player ? ()=>$('pSlower').click()
+    : (k==='l'||k==='L') && player ? ()=>$('pLoop').click()
+    : (k==='m'||k==='M') && player ? ()=>$('pMetro').click()
+    : (k==='f'||k==='F') ? ()=>setFocus(!$('viewer').classList.contains('focus'))
+    : (k==='d'||k==='D') ? ()=>$('vToolsBtn').click()
+    : null;
+  if(act){ e.preventDefault(); act(); }
 });
 
 /* ---------- saved practice sections ---------- */
