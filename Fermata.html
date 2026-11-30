@@ -223,6 +223,16 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .keys-list{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 14px;align-items:baseline}
 .keys-list dt{white-space:nowrap}.keys-list dd{margin:0;color:var(--muted)}
 kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--bg)}
+/* Pencil markings: an overlay on each page; it only takes touches while the pencil is out */
+.pg > svg.ink{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none;background:transparent!important;box-shadow:none!important;overflow:visible;z-index:2}
+.pages.inking .pg > svg.ink{pointer-events:auto;touch-action:none;cursor:crosshair}
+.pages.inking.penseen .pg > svg.ink{touch-action:pan-x pan-y}
+.inkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.inkbar[hidden]{display:none}
+#vInk svg{width:18px;height:18px}
+#vInk[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+@media (max-width:600px){ #vInk .lbl{display:none} #vInk{padding:9px 11px} }
+@media print{ .pg > svg.ink{display:none} }
 .pmore{display:contents}
 .pmore.closed,.vtools.closed{display:none}
 #vToolsBtn svg{width:18px;height:18px}
@@ -375,6 +385,10 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         <span class="lbl">Display</span>
       </button>
+      <button class="btn" id="vInk" type="button" aria-pressed="false" title="Pencil: draw on the music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg>
+        <span class="lbl">Pencil</span>
+      </button>
       <button class="btn primary" id="vPrint" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></svg>
         <span class="lbl">Print</span>
@@ -405,6 +419,14 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       <button class="btn danger" id="vDel" type="button">Delete</button>
       <span class="hint" id="vHint">If Print doesn’t open, use Save as PDF and print it from your device.</span>
     </div>
+  </div>
+  <div class="inkbar" id="inkBar" hidden role="toolbar" aria-label="Pencil">
+    <button class="tog" type="button" data-tool="pen" aria-pressed="true"><span class="dot" style="background:#C0392B"></span>Pen</button>
+    <button class="tog" type="button" data-tool="hi" aria-pressed="false"><span class="dot" style="background:#F5C518"></span>Highlighter</button>
+    <button class="tog" type="button" data-tool="erase" aria-pressed="false">Eraser</button>
+    <button class="tog" type="button" id="inkUndo">Undo</button>
+    <button class="tog" type="button" id="inkClear">Clear all</button>
+    <button class="btn small primary" type="button" id="inkDone">Done</button>
   </div>
   <div class="vbody" id="vBody">
     <div class="vnote" id="vNote" hidden></div>
@@ -3002,7 +3024,7 @@ async function openViewer(it){
   const v=$('viewer');
   v.classList.toggle('midionly', !hasSheet);
   v.classList.add('hasplayer');
-  $('vPrint').hidden=!hasSheet; $('vSave').hidden=!hasSheet; $('vHint').hidden=!hasSheet; $('vPaperWrap').hidden=!hasSheet;
+  $('vPrint').hidden=!hasSheet; $('vInk').hidden=!hasSheet; $('vSave').hidden=!hasSheet; $('vHint').hidden=!hasSheet; $('vPaperWrap').hidden=!hasSheet;
   $('pbar').hidden=!hasPlay;
   loopOn=false; Player.loop=null; Player.bars=null; $('pLoop').setAttribute('aria-pressed','false'); $('loopRow').hidden=true;
   stepOn=false; $('pStep').setAttribute('aria-pressed','false'); $('stepRow').hidden=true; if(Rec.mr) recStop(); recDiscard(); $('secWrap').hidden=true;
@@ -3163,7 +3185,7 @@ async function showSheet(token, generated){
     }
     setToolsEnabled(true);
     pg.classList.toggle('tappable', !!token.follow);
-    updateFollow(); drawLoopBoxes();
+    updateFollow(); drawLoopBoxes(); Ink.render();
     if(generated && !token.hasFile && !it.sheetThumb && pages[0]){
       it.sheetThumb=true;
       (async ()=>{ try{ const c=await pageToCanvas(pages[0],420); const b=await canvasToBlob(c,'image/jpeg',0.85); if(b) await Store.setThumb(it,b); }catch(e){ console.warn(e); } })();
@@ -3414,6 +3436,109 @@ function midiBars(midi){
 }
 let loopOn=false;
 function barAt(t){ const B=Player.bars||[]; let lo=0,hi=Math.max(0,B.length-1); while(lo<hi){ const mid=(lo+hi+1)>>1; if(B[mid].t0<=t+1e-6) lo=mid; else hi=mid-1; } return lo; }
+/* ---------- pencil markings ---------- */
+// Strokes drawn over the music, saved with the score (item.marks). On a score Fermata lays out itself, each
+// stroke belongs to the bar it starts in and is stored relative to that bar's box, so it follows the bar when
+// the layout changes (phone or computer width, Size, note names). On PDFs and photos it's relative to the page.
+const INK_TOOLS={pen:{c:'#C0392B', w:2.2, a:1}, hi:{c:'#F5C518', w:11, a:0.38}};
+const Ink={
+  on:false, tool:'pen', penSeen:false, cur:null, saveT:0,
+  strokes(){ const it=current&&current.item; return (it && it.marks && Array.isArray(it.marks.strokes)) ? it.marks.strokes : []; },
+  wraps(){ return [...$('pages').querySelectorAll('.pg')]; },
+  layout(){ const f=current&&current.follow; return f&&f.layout||null; },
+  // Page fraction <-> stored point
+  toStored(page, x, y){
+    const lay=this.layout();
+    if(lay){
+      let best=null, bd=Infinity;
+      lay.forEach((L,i)=>{ if(!L||L.page!==page||L.x0==null||x<L.x0||x>L.x1) return;
+        const d = y<L.hy0 ? L.hy0-y : y>L.hy1 ? y-L.hy1 : 0; if(d<bd){ bd=d; best=i; } });
+      if(best!==null && bd<0.06) return {bar:best};
+    }
+    return {page};
+  },
+  anchorBox(s){
+    if(s.bar!=null){ const L=(this.layout()||[])[s.bar]; if(!L) return null; return {page:L.page, x0:L.x0, w:L.x1-L.x0, y0:L.y0, h:L.y1-L.y0}; }
+    return {page:s.page||0, x0:0, w:1, y0:0, h:1};
+  },
+  render(){
+    const wraps=this.wraps();
+    wraps.forEach((w,i)=>{
+      let svg=w.querySelector(':scope > svg.ink');
+      if(!svg){ svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('class','ink'); svg.setAttribute('viewBox','0 0 1000 1000'); svg.setAttribute('preserveAspectRatio','none'); svg.dataset.page=i; w.appendChild(svg); }
+      svg.textContent='';
+    });
+    this.strokes().forEach(s=>this.draw(s));
+    $('pages').classList.toggle('inking', this.on);
+  },
+  // An SVG path for a stroke, in page fractions scaled to the 1000x1000 overlay
+  draw(s, path){
+    const b=this.anchorBox(s); if(!b) return null;
+    const svg=this.wraps()[b.page] && this.wraps()[b.page].querySelector(':scope > svg.ink'); if(!svg) return null;
+    const p=path||document.createElementNS('http://www.w3.org/2000/svg','path');
+    const T=INK_TOOLS[s.t]||INK_TOOLS.pen;
+    p.setAttribute('d', s.pts.map((q,k)=>(k?'L':'M')+((b.x0+q[0]*b.w)*1000).toFixed(1)+' '+((b.y0+q[1]*b.h)*1000).toFixed(1)).join(' '));
+    p.setAttribute('fill','none'); p.setAttribute('stroke',T.c); p.setAttribute('stroke-opacity',T.a);
+    p.setAttribute('stroke-linecap','round'); p.setAttribute('stroke-linejoin','round'); p.setAttribute('vector-effect','non-scaling-stroke');
+    p.setAttribute('stroke-width', T.w);
+    if(!path) svg.appendChild(p);
+    return p;
+  },
+  save(){
+    const it=current&&current.item; if(!it) return;
+    clearTimeout(this.saveT);
+    this.saveT=setTimeout(()=>{ Store.update(it,{marks:it.marks}).catch(saveFailed); }, 600);
+  },
+  setStrokes(list){ const it=current&&current.item; if(!it) return; it.marks={v:1, strokes:list}; this.render(); this.save(); },
+  setMode(on){
+    this.on=on; $('vInk').setAttribute('aria-pressed',String(on)); $('inkBar').hidden=!on;
+    $('pages').classList.toggle('inking',on);
+  },
+  setTool(t){ this.tool=t; document.querySelectorAll('#inkBar [data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===t))); },
+  // Pointer handling on the page overlays
+  pt(e,svg){ const r=svg.getBoundingClientRect(); return [(e.clientX-r.left)/r.width, (e.clientY-r.top)/r.height]; },
+  down(e){
+    if(!this.on) return;
+    const svg=e.target.closest && e.target.closest('svg.ink'); if(!svg) return;
+    if(e.pointerType==='pen'){ this.penSeen=true; $('pages').classList.add('penseen'); }
+    if(this.penSeen && e.pointerType==='touch') return;   // with a stylus, fingers scroll
+    e.preventDefault(); svg.setPointerCapture && svg.setPointerCapture(e.pointerId);
+    const page=+svg.dataset.page, [x,y]=this.pt(e,svg);
+    if(this.tool==='erase'){ this.cur={erase:true, svg, page}; this.eraseAt(page,x,y); return; }
+    const anc=this.toStored(page,x,y), s=Object.assign({t:this.tool, pts:[]}, anc);
+    this.cur={s, svg, page, path:null}; this.addPt(x,y);
+  },
+  addPt(x,y){
+    const c=this.cur, b=this.anchorBox(c.s); if(!b) return;
+    const q=[+((x-b.x0)/b.w).toFixed(4), +((y-b.y0)/b.h).toFixed(4)], l=c.s.pts[c.s.pts.length-1];
+    if(l && Math.hypot((q[0]-l[0])*b.w,(q[1]-l[1])*b.h)<0.0025) return;
+    c.s.pts.push(q); c.path=this.draw(c.s, c.path);
+  },
+  move(e){
+    const c=this.cur; if(!c) return; e.preventDefault();
+    const [x,y]=this.pt(e,c.svg);
+    if(c.erase) this.eraseAt(c.page,x,y); else this.addPt(x,y);
+  },
+  up(){
+    const c=this.cur; this.cur=null; if(!c || c.erase) return;
+    if(c.s.pts.length===1) c.s.pts.push([c.s.pts[0][0]+0.002, c.s.pts[0][1]]);   // a tap leaves a dot
+    this.setStrokes(this.strokes().concat([c.s]));
+  },
+  eraseAt(page,x,y){
+    const keep=this.strokes().filter(s=>{ const b=this.anchorBox(s); if(!b||b.page!==page) return true;
+      return !s.pts.some(q=>Math.hypot(b.x0+q[0]*b.w-x, (b.y0+q[1]*b.h-y)*1.4)<0.015); });
+    if(keep.length!==this.strokes().length) this.setStrokes(keep);
+  }
+};
+$('pages').addEventListener('pointerdown',e=>Ink.down(e));
+$('pages').addEventListener('pointermove',e=>Ink.move(e));
+['pointerup','pointercancel'].forEach(ev=>$('pages').addEventListener(ev,()=>Ink.up()));
+$('vInk').onclick=()=>Ink.setMode(!Ink.on);
+$('inkDone').onclick=()=>Ink.setMode(false);
+document.querySelectorAll('#inkBar [data-tool]').forEach(b=>b.onclick=()=>Ink.setTool(b.dataset.tool));
+$('inkUndo').onclick=()=>{ const s=Ink.strokes(); if(s.length) Ink.setStrokes(s.slice(0,-1)); };
+$('inkClear').onclick=()=>{ if(Ink.strokes().length && confirm('Clear all the markings on this score?')) Ink.setStrokes([]); };
+
 function drawLoopBoxes(){
   const pg=$('pages'); pg.querySelectorAll('.loopbox').forEach(el=>el.remove());
   const f=current&&current.follow, L=Player.loop; if(!f||!L) return;
@@ -3458,6 +3583,7 @@ $('loopStep').value=readPref('md-loopstep')||'0';
 $('loopStep').addEventListener('change',()=>{ writePref('md-loopstep',$('loopStep').value); if(Player.loop) Player.loop.step=+$('loopStep').value||0; });
 // Tap a bar in the sheet music to start from there
 $('pages').addEventListener('click',e=>{
+  if(Ink.on) return;   // drawing, not jumping playback
   // In full screen, the first tap while the buttons are hidden just brings them back
   if($('viewer').classList.contains('idle')){ poke(); return; }
   // Tap edges to turn: the outer fifth of the music on each side goes back / forward a screen
@@ -3881,7 +4007,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ Wake.release(); Practice.stop(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ Wake.release(); Practice.stop(); Ink.setMode(false); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
