@@ -233,6 +233,8 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
 #vInk[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
 @media (max-width:600px){ #vInk .lbl{display:none} #vInk{padding:9px 11px} }
 @media print{ .pg > svg.ink{display:none} }
+.waitrow.wrong{animation:wrongNote .45s}
+@keyframes wrongNote{0%,100%{background:transparent}30%{background:rgba(179,54,43,.18)}}
 .pmore{display:contents}
 .pmore.closed,.vtools.closed{display:none}
 #vToolsBtn svg{width:18px;height:18px}
@@ -456,6 +458,8 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       <button class="tog" id="pCount" type="button" aria-pressed="false">Count-in</button>
       <button class="tog" id="pLoop" type="button" aria-pressed="false">Loop</button>
       <button class="tog" id="pStep" type="button" aria-pressed="false">Step</button>
+      <button class="tog" id="pMidi" type="button" aria-pressed="false" hidden title="Connect a MIDI keyboard to play along">MIDI keyboard</button>
+      <button class="tog" id="pWait" type="button" aria-pressed="false" hidden title="Wait for you to play each chord before moving on">Wait for me</button>
       <button class="tog" id="pRec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span id="pRecLabel">Record</span></button>
       <label id="secWrap" hidden>Section <select id="secSel" aria-label="Saved practice sections"></select></label>
       <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
@@ -470,6 +474,10 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       </label>
       <button class="btn small" id="secSave" type="button">Save as section</button>
       <button class="btn small danger" id="secDel" type="button" hidden>Delete section</button>
+    </div>
+    <div class="looprow waitrow" id="waitRow" hidden aria-live="polite">
+      <span id="waitMsg"></span>
+      <button class="btn small" id="waitStop" type="button">Stop waiting</button>
     </div>
     <div class="looprow" id="stepRow" hidden>
       <button class="btn" id="stepPrev" type="button">◀ Back</button>
@@ -2413,7 +2421,7 @@ const Player={
     drawKeys(cv.getContext('2d'),W,H,this.data,this.time(),this.muted,dpr,0.75*this.rate);
   }
 };
-$('pPlay').onclick=()=>{ Player.playing ? Player.pause() : Player.play(Player.countIn); };
+$('pPlay').onclick=()=>{ if(Midi.wait) Midi.stop(); Player.playing ? Player.pause() : Player.play(Player.countIn); };
 $('pSeek').addEventListener('input',e=>{
   Player.dragging=true; const v=+e.target.value; $('pCur').textContent=fmt(v);
   if(!Player.playing && Player.data){ Player.pos=v; Player.draw(); updateFollow(); }
@@ -2450,6 +2458,7 @@ $('pBpmReset').onclick=()=>setBpm(Player.base||120,true);
 function toggleHand(h,id){
   Player.muted[h]=!Player.muted[h]; $(id).setAttribute('aria-pressed',String(!Player.muted[h])); applyDim();
   if(Player.playing) Player.seek(Player.time()); else Player.draw();
+  if(Midi.wait) Midi.start();   // now listening for a different set of notes: pick up from here
 }
 $('pRH').onclick=()=>toggleHand('R','pRH');
 $('pLH').onclick=()=>toggleHand('L','pLH');
@@ -3697,6 +3706,80 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowLeft'){ e.preventDefault(); stepGo(-1); }
 });
 
+/* ---------- MIDI keyboard: play along ---------- */
+// With a MIDI keyboard connected (browsers with Web MIDI: Chrome, Edge, Firefox on a computer), "Wait for me"
+// moves through the score a chord at a time: the cursor waits on the next notes until you've played them all
+// (any order), for the hands switched on. Fermata doesn't play those notes itself.
+const Midi={
+  access:null, wait:false, idx:0, hit:new Set(), stats:null, wrongHere:false,
+  supported(){ return typeof navigator.requestMIDIAccess==='function'; },
+  async connect(){
+    if(this.access) return true;
+    try{ this.access=await navigator.requestMIDIAccess(); }
+    catch(e){ console.warn('MIDI', e); toast('Fermata couldn’t reach a MIDI keyboard. Check the browser allowed it, then try again.'); return false; }
+    const hook=()=>{ for(const inp of this.access.inputs.values()) inp.onmidimessage=ev=>this.message(ev.data); this.ui(); };
+    hook(); this.access.onstatechange=hook;
+    return true;
+  },
+  inputs(){ return this.access ? [...this.access.inputs.values()].filter(i=>i.state!=='disconnected') : []; },
+  message(d){
+    if(!d || d.length<3) return;
+    const cmd=d[0]&0xf0;
+    if(cmd===0x90 && d[2]>0) this.noteOn(d[1]);
+  },
+  groups(){ return stepGroups(); },
+  expected(){
+    const g=this.groups(), grp=g[this.idx]; if(!grp) return [];
+    const end=g[this.idx+1]?g[this.idx+1].t0:Infinity, out=new Set();
+    for(const x of Player.data.notes){ if(x.t<grp.t0-1e-6) continue; if(x.t>=end-1e-6) break; if(!Player.muted[x.h]) out.add(x.n); }
+    return [...out];
+  },
+  start(){
+    if(!Player.data) return;
+    if(Player.playing) Player.pause();
+    const g=this.groups(), now=Player.time(); let i=0;
+    while(i<g.length-1 && g[i].tl<now-0.01) i++;
+    this.wait=true; this.idx=i; this.hit=new Set(); this.wrongHere=false; this.stats={groups:0, clean:0, wrong:0};
+    this.place(); this.ui();
+  },
+  stop(){ this.wait=false; this.ui(); },
+  place(){ const grp=this.groups()[this.idx]; if(grp) Player.seek(grp.tl); },
+  noteOn(n){
+    if(!this.wait || !Player.data) return;
+    const exp=this.expected();
+    if(exp.indexOf(n)<0){ this.stats.wrong++; this.wrongHere=true; this.flash(); this.ui(); return; }
+    this.hit.add(n);
+    if(exp.every(p=>this.hit.has(p))){
+      this.stats.groups++; if(!this.wrongHere) this.stats.clean++;
+      this.hit=new Set(); this.wrongHere=false; this.idx++;
+      if(this.idx>=this.groups().length){ this.finish(); return; }
+      this.place();
+    }
+    this.ui();
+  },
+  finish(){
+    const s=this.stats; this.wait=false; this.ui();
+    toast('Finished: '+s.clean+' of '+s.groups+' right first time'+(s.wrong?', '+s.wrong+' wrong note'+(s.wrong===1?'':'s'):', no wrong notes')+'.');
+  },
+  flash(){ const r=$('waitRow'); r.classList.remove('wrong'); void r.offsetWidth; r.classList.add('wrong'); },
+  ui(){
+    $('pMidi').hidden=!this.supported();
+    const n=this.inputs().length;
+    $('pMidi').setAttribute('aria-pressed',String(!!this.access && n>0));
+    $('pMidi').textContent = !this.access ? 'MIDI keyboard' : n ? 'MIDI keyboard ✓' : 'MIDI keyboard (none found)';
+    $('pWait').hidden=!(this.access && n>0); $('pWait').setAttribute('aria-pressed',String(this.wait));
+    $('waitRow').hidden=!this.wait;
+    if(this.wait){
+      const left=this.expected().filter(p=>!this.hit.has(p)).length, s=this.stats;
+      $('waitMsg').textContent=(left?'Play the next '+(left===1?'note':left+' notes'):'')+' · '+s.clean+' of '+s.groups+' right first time'+(s.wrong?' · '+s.wrong+' wrong':'');
+    }
+  }
+};
+$('pMidi').onclick=async()=>{ if(await Midi.connect() && !Midi.inputs().length) toast('No MIDI keyboard found. Plug it in and turn it on; Fermata will notice.'); Midi.ui(); };
+$('pWait').onclick=()=>{ Midi.wait ? Midi.stop() : Midi.start(); };
+$('waitStop').onclick=()=>Midi.stop();
+Midi.ui();
+
 /* ---------- page turns and keyboard shortcuts ---------- */
 // Move the music by one screen, keeping a strip of the last lines so the eye doesn't lose its place.
 // Page-turn pedals send Page Down / Page Up or the arrow keys, so they work through the shortcuts below.
@@ -4007,7 +4090,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ Wake.release(); Practice.stop(); Ink.setMode(false); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
