@@ -347,6 +347,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       <option value="new">Newest first</option>
       <option value="title">Title A–Z</option>
       <option value="composer">Composer A–Z</option>
+      <option value="practice">Needs practice</option>
     </select>
   </div>
   <div id="lib"><p class="status">Opening your library…</p></div>
@@ -2664,6 +2665,38 @@ async function makeThumb(prep){
   }catch(e){ console.warn('thumbnail',e); return null; }
 }
 
+/* ---------- practice time ---------- */
+// Time counts while a score is open and you're at it: playing back, or you touched or typed in the viewer in
+// the last two minutes, with the page on screen. Saved with the score about once a minute and on closing.
+function fmtPractice(s){ const m=Math.floor(s/60); return m<60 ? m+' min' : Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''); }
+function fmtAgo(t){
+  const day=d=>{ const x=new Date(d); x.setHours(0,0,0,0); return x.getTime(); };
+  const n=Math.round((day(Date.now())-day(t))/86400000);
+  return n<=0?'Today':n===1?'Yesterday':n<7?n+' days ago':n<30?Math.round(n/7)+(Math.round(n/7)===1?' week ago':' weeks ago'):new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+const Practice={
+  it:null, add:0, lastInput:0, timer:0, TICK:15,
+  start(it){ this.stop(); this.it=it; this.add=0; this.lastInput=Date.now(); this.timer=setInterval(()=>this.tick(), this.TICK*1000); },
+  tick(){
+    if(!this.it || document.visibilityState!=='visible') return;
+    if(!(Player.playing || Date.now()-this.lastInput<120000)) return;
+    this.add+=this.TICK;
+    if(this.add>=60) this.save();
+  },
+  save(){
+    const it=this.it; if(!it || this.add<=0) return;
+    const patch={practiceSec:(it.practiceSec||0)+this.add, practisedAt:Date.now()};
+    this.add=0; Object.assign(it,patch);
+    Store.update(it,patch).catch(e=>console.warn('practice time not saved', e));
+  },
+  stop(){ clearInterval(this.timer); this.timer=0; this.save(); this.it=null; },
+  poke(){ this.lastInput=Date.now(); }
+};
+['pointerdown','keydown','wheel'].forEach(ev=>$('viewer').addEventListener(ev,()=>Practice.poke(),{passive:true}));
+// Closing the tab or switching away on a phone: keep the minutes so far
+window.addEventListener('pagehide',()=>Practice.save());
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') Practice.save(); });
+
 /* ---------- library view ---------- */
 let filter='all', query='', sortBy='new';
 function renderLibrary(){
@@ -2698,7 +2731,12 @@ function renderLibrary(){
   let list=items.filter(it=>(filter==='all'||it.status===filter) &&
     (!q || (it.title||'').toLowerCase().includes(q) || (it.composer||'').toLowerCase().includes(q)));
   const by=k=>(a,b)=>(a[k]||'\uffff').localeCompare(b[k]||'\uffff',undefined,{sensitivity:'base'});
-  list.sort(sortBy==='title'?by('title'):sortBy==='composer'?by('composer'):(a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  // Needs practice: pieces being learned first, then those not started, then learned ones; within each, the
+  // longest since last practised (never practised counts as longest)
+  const rank={learning:0, want:1, learned:2};
+  list.sort(sortBy==='title'?by('title'):sortBy==='composer'?by('composer')
+    :sortBy==='practice'?(a,b)=>((rank[a.status]??1)-(rank[b.status]??1)) || ((a.practisedAt||0)-(b.practisedAt||0))
+    :(a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(!list.length){
     const p=document.createElement('p'); p.className='status';
     p.textContent = q ? 'No scores match “'+query.trim()+'”.' : 'No scores in this list yet.';
@@ -2721,6 +2759,7 @@ function renderLibrary(){
     const chip=document.createElement('span'); chip.className='chip '+(it.status||'want'); chip.textContent=STATUS[it.status]||STATUS.want;
     meta.appendChild(chip);
     if(it.level){ const l=document.createElement('span'); l.textContent=it.level; meta.appendChild(l); }
+    if(it.practiceSec>=60){ const pr=document.createElement('span'); pr.className='practised'; pr.textContent=fmtPractice(it.practiceSec)+(it.practisedAt?' · '+fmtAgo(it.practisedAt):''); pr.title='Time practised · last practised'; meta.appendChild(pr); }
     if(it.hasMidi || it.kind==='musicxml'){ const pl=document.createElement('span'); pl.className='plays'; pl.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Plays'; meta.appendChild(pl); }
     b.appendChild(meta);
     b.onclick=()=>openViewer(it);
@@ -2911,7 +2950,7 @@ const Wake={
 document.addEventListener('visibilitychange',()=>{ if(Wake.want && document.visibilityState==='visible'){ Wake.tries=0; Wake._try(); } });
 
 async function openViewer(it){
-  Wake.acquire();
+  Wake.acquire(); Practice.start(it);
   closeViewerPages();
   Player.unload();
   current={item:it, blob:null, pages:[]};
@@ -3804,7 +3843,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ Wake.release(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ Wake.release(); Practice.stop(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
