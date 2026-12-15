@@ -147,3 +147,21 @@ test('Paper modes recolour every mark (ties, slurs, hairpins, text), leave the a
     await context.close();
   }
 });
+
+test('Warm and Night: nothing paints over the music (the pencil layer stays see-through)', async () => {
+  const { context, page } = await h.openApp(browser, server.url);
+  await h.addAndOpen(page);
+  for (const mode of ['warm', 'night']) {
+    await setPaper(page, mode);
+    const r = await page.evaluate(() => {
+      const head = document.querySelector('#vBody .pg svg:not(.ink) .vf-notehead');
+      const b = head.getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      const ink = document.querySelector('#vBody .pg > svg.ink');
+      return { ink: ink && getComputedStyle(ink).backgroundColor, onTop: !!(at && at.closest('svg.ink')) };
+    });
+    assert.ok(r.ink === null || /rgba\(0, 0, 0, 0\)|transparent/.test(r.ink), mode + ': pencil layer has no paper colour (' + r.ink + ')');
+    assert.ok(!r.onTop || /rgba\(0, 0, 0, 0\)/.test(r.ink), mode + ': notes visible');
+  }
+  assert.deepEqual(page.errors, []);
+  await context.close();
+});
