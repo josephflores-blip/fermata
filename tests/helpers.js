@@ -16,14 +16,25 @@ function freePort() {
   });
 }
 
-async function startServer() {
+async function startServer(root = ROOT) {
   const port = await freePort();
-  const py = process.platform === 'win32' ? 'python' : 'python3';
-  const proc = spawn(py, ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
+  // On Windows "python" can be the Microsoft Store placeholder (it exits with code 9009), so fall back to the
+  // py launcher there
+  const candidates = process.platform === 'win32' ? ['python', 'py'] : ['python3'];
+  let lastErr = null;
+  for (const py of candidates) {
+    try { return await serveWith(py, port, root); }
+    catch (e) { lastErr = e; if (!e.notFound) throw e; }
+  }
+  throw lastErr;
+}
+
+async function serveWith(py, port, root) {
+  const proc = spawn(py, ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '', failed = null;
   proc.stderr.on('data', d => { stderr = (stderr + d).slice(-2000); });
-  proc.on('error', e => { failed = new Error(`Couldn't start ${py} for the local server (${e.code || e.message}). Install Python 3 and make sure "${py}" is on PATH.`); });
-  proc.on('exit', code => { if (code) failed = failed || new Error(`Local server exited with code ${code}:\n${stderr.trim().split('\n').slice(-3).join('\n')}`); });
+  proc.on('error', e => { failed = Object.assign(new Error(`Couldn't start ${py} for the local server (${e.code || e.message}). Install Python 3 and make sure "${py}" is on PATH.`), { notFound: e.code === 'ENOENT' }); });
+  proc.on('exit', code => { if (code) failed = failed || Object.assign(new Error(`Local server exited with code ${code}:\n${stderr.trim().split('\n').slice(-3).join('\n')}`), { notFound: code === 9009 }); });
   const url = `http://127.0.0.1:${port}/Fermata.html`;
   for (let i = 0; i < 100; i++) {
     if (failed) throw failed;

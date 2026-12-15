@@ -304,6 +304,80 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
 .plays{display:inline-flex;align-items:center;gap:4px}
 .plays svg{width:13px;height:13px}
 
+/* ---------- Panels in groups; on phones, sheets and more room for the music ---------- */
+/* Display and Practice options come in named groups (Page, Reading aids, Score; Playback, Practice tools). On
+   a computer the groups run on together in group order, with no headings, so the panels take no more room
+   than before; on a phone each group gets a heading that opens or closes it (see the sheet styles below). */
+.shead{display:none}
+.grp,.gbody{display:contents}
+.grp[hidden]{display:none}
+.ghead{display:none;appearance:none;border:0;background:none;padding:0;min-height:36px;width:100%;align-items:center;justify-content:space-between;gap:7px;font:600 .8rem var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);cursor:pointer;white-space:nowrap}
+.ghead::after{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.ghead[aria-expanded="false"]::after{transform:rotate(-45deg)}
+.hand .abbr{display:none}
+.sheetscrim{position:fixed;inset:0;z-index:25;background:rgba(10,12,18,.3)}
+.sheetscrim[hidden],.viewer.focus .sheetscrim{display:none}
+/* Keep controls and music clear of the notch and rounded corners when a phone is turned sideways */
+.bar,main{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.vbar,.pbar,.inkbar{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+.fctl{right:max(12px,env(safe-area-inset-right,0px))}
+.panel{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+
+/* Phones and touch screens: every control at least 44px each way (a comfortable fingertip) */
+@media (max-width:899.98px), (max-height:500px), (pointer:coarse){
+  .btn,.btn.small,.tog,.seg button,.search input,select.sort,.vsel select,.popts select,.looprow input,.looprow select,.mbeats select,.blist input,.bpmval,.ghead{min-height:44px}
+  .tog{padding:6px 12px}
+  .stepbtn,.stepbtn.sm,.xbtn{width:44px;height:44px}
+  .bpmval{min-width:44px}
+  .ptrack input{height:44px}
+  .linkbtn{padding:12px 0}
+  #vToolsBtn,#vInk,#vPrint{min-width:44px;justify-content:center}
+}
+
+/* Phones (narrow, or turned sideways): Display and Practice slide up as sheets over the music, just above the
+   play controls, one at a time. The music behind dims; tapping it or Done closes the sheet. */
+@media (max-width:899.98px), (max-height:500px){
+  .vhead,.pbar{position:relative;z-index:26}
+  .vtools,.pmore{position:fixed;left:0;right:0;bottom:var(--sheet-bottom,0px);z-index:1;display:block;margin:0;max-width:none;max-height:var(--sheet-max,60vh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--surface);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(10,12,18,.22);padding:0 max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+  .vtools.closed,.pmore.closed{display:none}
+  .shead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 8px;position:sticky;top:0;z-index:1;background:var(--surface)}
+  .shead::before{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+  .shead strong{font-family:var(--serif);font-weight:500;font-size:1.25rem}
+  .grp{display:block;border-top:1px solid var(--line)}
+  .ghead{display:flex}
+  .gbody{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 14px}
+  .grp.shut .gbody{display:none}
+  .vtools .hint{flex-basis:100%}
+  .hand .full{display:none}
+  .hand .abbr{display:inline}
+  /* The music runs edge to edge; the play controls get compact: times beside the position slider */
+  .vbar{padding-top:6px;padding-bottom:6px}
+  .vbody{padding:8px max(4px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
+  .viewer.hasplayer .vbody{padding-bottom:12px}
+  .pbar{padding-top:8px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .pin{gap:10px}
+  .ptrack{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px}
+  .ptimes{display:contents}
+  #pCur{grid-column:1;grid-row:1} #pSeek{grid-column:2;grid-row:1} #pDur{grid-column:3;grid-row:1}
+  .popts{gap:6px;margin-top:6px}
+  .pbpm{gap:2px}
+  .kbd{height:clamp(64px,11vh,120px)}
+}
+
+/* Turned sideways (short screens): one row of play controls, a slimmer title bar and keyboard */
+@media (max-height:500px){
+  .vbar{padding-top:4px;padding-bottom:4px}
+  .vtitle p{display:none}
+  .vtitle h2{font-size:1.05rem}
+  .pbar{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:6px;padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  .pin{flex:1 1 240px;min-width:0;max-width:none;margin:0}
+  .popts{flex:0 1 auto;margin:0;max-width:none;flex-wrap:nowrap}
+  .looprow{flex:1 1 100%;margin-top:0}
+  #mbar .mrow{flex:1 1 220px;margin:0}
+  .kbd{height:clamp(48px,15vh,140px)}
+  .vbody{padding-top:4px}
+}
+
 @media print{
   @page{margin:10mm}
   body{background:#fff}
@@ -383,45 +457,65 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="vtitle"><h2 id="vTitle"></h2><p id="vBy"></p></div>
-      <button class="btn" id="vToolsBtn" type="button" aria-expanded="true" aria-controls="vTools">
+      <button class="btn" id="vToolsBtn" type="button" aria-expanded="true" aria-controls="vTools" aria-label="Display">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         <span class="lbl">Display</span>
       </button>
-      <button class="btn" id="vInk" type="button" aria-pressed="false" title="Pencil: draw on the music">
+      <button class="btn" id="vInk" type="button" aria-pressed="false" aria-label="Pencil" title="Pencil: draw on the music">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg>
         <span class="lbl">Pencil</span>
       </button>
-      <button class="btn primary" id="vPrint" type="button">
+      <button class="btn primary" id="vPrint" type="button" aria-label="Print">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></svg>
         <span class="lbl">Print</span>
       </button>
     </div>
-    <div class="vtools" id="vTools">
-      <button class="btn" id="vFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
-      <button class="btn" id="vSingle" type="button" aria-pressed="false" hidden>Single line</button>
-      <button class="btn" id="vPedal" type="button" aria-pressed="false" hidden>Pedal marks</button>
-      <label class="vsel" id="vNamesWrap" hidden>Note names <select id="vNames" aria-label="Show note names"><option value="off">Off</option><option value="ledger">Ledger-line notes</option><option value="all">All notes</option></select></label>
-      <button class="btn" id="vBarNums" type="button" aria-pressed="false" hidden>Bar numbers</button>
-      <button class="btn" id="vCounting" type="button" aria-pressed="false" hidden title="Write 1 &amp; 2 &amp; under the right-hand notes">Counting</button>
-      <button class="btn" id="vRepeat" type="button" aria-pressed="true" hidden>Repeat signs</button>
-      <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
-      <button class="btn" id="vHands" type="button" aria-pressed="false" hidden>Hand colours</button>
-      <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
-      <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
-      <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
-      <button class="btn" id="vTapTurn" type="button" aria-pressed="false" title="Tap the left or right edge of the music to go back or forward a screen">Tap edges to turn</button>
-      <button class="btn" id="vKeysHelp" type="button" title="Keyboard shortcuts (?)">Shortcuts</button>
-      <label class="vsel" id="vSizeWrap" hidden>Size <select id="vSize" aria-label="Size of the music"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
-      <label class="vsel" id="vPaperWrap">Paper <select id="vPaper" aria-label="Page colour"><option value="white">White</option><option value="warm">Warm</option><option value="night">Night</option></select></label>
-      <button class="btn" id="vSave" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-        Save as PDF
-      </button>
-      <button class="btn" id="vEdit" type="button">Edit details</button>
-      <button class="btn danger" id="vDel" type="button">Delete</button>
-      <span class="hint" id="vHint">If Print doesn’t open, use Save as PDF and print it from your device.</span>
+    <!-- Display options in groups. On a phone this panel is a sheet that slides up over the music. -->
+    <div class="vtools" id="vTools" role="region" aria-label="Display options">
+      <div class="shead"><strong>Display</strong><button class="btn small" type="button" data-close="vToolsBtn">Done</button></div>
+      <div class="grp" data-grp="page" data-open="1">
+        <button class="ghead" type="button" aria-expanded="true" aria-controls="gPage">Page</button>
+        <div class="gbody" id="gPage">
+          <label class="vsel" id="vSizeWrap" hidden>Size <select id="vSize" aria-label="Size of the music"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
+          <label class="vsel" id="vPaperWrap">Paper <select id="vPaper" aria-label="Page colour"><option value="white">White</option><option value="warm">Warm</option><option value="night">Night</option></select></label>
+          <button class="btn" id="vSingle" type="button" aria-pressed="false" hidden>Single line</button>
+          <button class="btn" id="pKeys" type="button" aria-pressed="true" hidden>Keyboard</button>
+          <button class="btn" id="pGen" type="button" aria-pressed="false" hidden>Follow-along sheet</button>
+          <button class="btn" id="vFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Full screen</button>
+          <button class="btn" id="vTapTurn" type="button" aria-pressed="false" title="Tap the left or right edge of the music to go back or forward a screen">Tap edges to turn</button>
+        </div>
+      </div>
+      <div class="grp" data-grp="aids">
+        <button class="ghead" type="button" aria-expanded="true" aria-controls="gAids">Reading aids</button>
+        <div class="gbody" id="gAids">
+          <label class="vsel" id="vNamesWrap" hidden>Note names <select id="vNames" aria-label="Show note names"><option value="off">Off</option><option value="ledger">Ledger-line notes</option><option value="all">All notes</option></select></label>
+          <button class="btn" id="vCounting" type="button" aria-pressed="false" hidden title="Write 1 &amp; 2 &amp; under the right-hand notes">Counting</button>
+          <button class="btn" id="vFinger" type="button" aria-pressed="true" hidden>Fingering</button>
+          <button class="btn" id="vHands" type="button" aria-pressed="false" hidden>Hand colours</button>
+          <button class="btn" id="vBar" type="button" aria-pressed="false" hidden>Bar highlight</button>
+          <button class="btn" id="vKeySig" type="button" aria-pressed="false" hidden title="Mark notes that are sharp or flat because of the key signature">Key reminders</button>
+          <button class="btn" id="vBarNums" type="button" aria-pressed="false" hidden>Bar numbers</button>
+          <button class="btn" id="vPedal" type="button" aria-pressed="false" hidden>Pedal marks</button>
+          <button class="btn" id="vRepeat" type="button" aria-pressed="true" hidden>Repeat signs</button>
+        </div>
+      </div>
+      <div class="grp" data-grp="score">
+        <button class="ghead" type="button" aria-expanded="true" aria-controls="gScore">Score</button>
+        <div class="gbody" id="gScore">
+          <label class="vsel" id="vTransWrap" hidden>Key <select id="vTrans" aria-label="Transpose to another key"></select></label>
+          <button class="btn" id="vSave" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            Save as PDF
+          </button>
+          <button class="btn" id="vEdit" type="button">Edit details</button>
+          <button class="btn danger" id="vDel" type="button">Delete</button>
+          <button class="btn" id="vKeysHelp" type="button" title="Keyboard shortcuts (?)">Shortcuts</button>
+          <span class="hint" id="vHint">If Print doesn’t open, use Save as PDF and print it from your device.</span>
+        </div>
+      </div>
     </div>
   </div>
+  <div class="sheetscrim" id="sheetScrim" hidden></div>
   <div class="inkbar" id="inkBar" hidden role="toolbar" aria-label="Pencil">
     <button class="tog" type="button" data-tool="pen" aria-pressed="true"><span class="dot" style="background:#C0392B"></span>Pen</button>
     <button class="tog" type="button" data-tool="hi" aria-pressed="false"><span class="dot" style="background:#F5C518"></span>Highlighter</button>
@@ -449,22 +543,32 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
         <button class="bpmval" id="pBpmReset" type="button" aria-label="Tempo, tap to reset to the original"><output id="pBpm">120</output><span>BPM</span></button>
         <button class="stepbtn sm" id="pFaster" type="button" aria-label="Faster">+</button>
       </div>
-      <button class="tog" id="pRH" type="button" aria-pressed="true" hidden><span class="dot" style="background:#5AAEDC"></span>Right hand</button>
-      <button class="tog" id="pLH" type="button" aria-pressed="true" hidden><span class="dot" style="background:#E9A645"></span>Left hand</button>
+      <button class="tog hand" id="pRH" type="button" aria-pressed="true" aria-label="Right hand" hidden><span class="dot" style="background:#5AAEDC"></span><span class="full">Right hand</span><span class="abbr" aria-hidden="true">RH</span></button>
+      <button class="tog hand" id="pLH" type="button" aria-pressed="true" aria-label="Left hand" hidden><span class="dot" style="background:#E9A645"></span><span class="full">Left hand</span><span class="abbr" aria-hidden="true">LH</span></button>
       <button class="tog" id="pMoreBtn" type="button" aria-expanded="true" aria-controls="pMore">Practice <span aria-hidden="true">▾</span></button>
-      <div class="pmore" id="pMore">
-      <button class="tog" id="pKeys" type="button" aria-pressed="true" hidden>Keyboard</button>
-      <button class="tog" id="pMetro" type="button" aria-pressed="false">Metronome</button>
-      <button class="tog" id="pCount" type="button" aria-pressed="false">Count-in</button>
-      <button class="tog" id="pLoop" type="button" aria-pressed="false">Loop</button>
-      <button class="tog" id="pStep" type="button" aria-pressed="false">Step</button>
-      <button class="tog" id="pMidi" type="button" aria-pressed="false" hidden title="Connect a MIDI keyboard to play along">MIDI keyboard</button>
-      <button class="tog" id="pWait" type="button" aria-pressed="false" hidden title="Wait for you to play each chord before moving on">Wait for me</button>
-      <button class="tog" id="pRec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span id="pRecLabel">Record</span></button>
-      <label id="secWrap" hidden>Section <select id="secSel" aria-label="Saved practice sections"></select></label>
-      <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
-      <label>Sound <select id="pRoom" aria-label="Room sound"><option value="dry">Dry</option><option value="room">Room</option><option value="hall">Concert hall</option></select></label>
-      <button class="tog" id="pGen" type="button" aria-pressed="false" hidden>Follow-along sheet</button>
+      <!-- Practice options in groups. On a phone this panel is a sheet that slides up above the play controls. -->
+      <div class="pmore" id="pMore" role="region" aria-label="Practice options">
+        <div class="shead"><strong>Practice</strong><button class="btn small" type="button" data-close="pMoreBtn">Done</button></div>
+        <div class="grp" data-grp="playback" data-open="1">
+          <button class="ghead" type="button" aria-expanded="true" aria-controls="gPlayback">Playback</button>
+          <div class="gbody" id="gPlayback">
+            <button class="tog" id="pMetro" type="button" aria-pressed="false">Metronome</button>
+            <button class="tog" id="pCount" type="button" aria-pressed="false">Count-in</button>
+            <label>Sound <select id="pRoom" aria-label="Room sound"><option value="dry">Dry</option><option value="room">Room</option><option value="hall">Concert hall</option></select></label>
+            <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
+          </div>
+        </div>
+        <div class="grp" data-grp="tools">
+          <button class="ghead" type="button" aria-expanded="true" aria-controls="gTools">Practice tools</button>
+          <div class="gbody" id="gTools">
+            <button class="tog" id="pLoop" type="button" aria-pressed="false">Loop</button>
+            <button class="tog" id="pStep" type="button" aria-pressed="false">Step</button>
+            <button class="tog" id="pRec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span id="pRecLabel">Record</span></button>
+            <button class="tog" id="pMidi" type="button" aria-pressed="false" hidden title="Connect a MIDI keyboard to play along">MIDI keyboard</button>
+            <button class="tog" id="pWait" type="button" aria-pressed="false" hidden title="Wait for you to play each chord before moving on">Wait for me</button>
+            <label id="secWrap" hidden>Section <select id="secSel" aria-label="Saved practice sections"></select></label>
+          </div>
+        </div>
       </div>
     </div>
     <div class="looprow" id="loopRow" hidden>
@@ -3270,14 +3374,69 @@ function applyPaper(){
   $('vPaper').value=paper;
   const v=$('viewer'); v.classList.toggle('paper-warm',paper==='warm'); v.classList.toggle('paper-night',paper==='night');
 }
+/* ---------- Display and Practice panels: grouped options, sheets on phones ---------- */
 // Display (reading options) and Practice (play-bar tools) open or closed: as last chosen, else open on wide
-// screens and closed on phones so the music has the room
-function panelOpen(key){ const v=readPref(key); return v==='1' ? true : v==='0' ? false : window.innerWidth>=900; }
-function applyPanel(btn, panel, open){ $(btn).setAttribute('aria-expanded',String(open)); $(panel).classList.toggle('closed',!open); }
-[['vToolsBtn','vTools','md-display-open'],['pMoreBtn','pMore','md-practice-open']].forEach(([b,p,k])=>{
+// screens and closed on phones so the music has the room. On a phone (narrow, or turned sideways) each panel is
+// a sheet over the music, just above the play controls: it starts closed every time and only one is open at once.
+const PANELS=[['vToolsBtn','vTools','md-display-open'],['pMoreBtn','pMore','md-practice-open']];
+const sheetMq=window.matchMedia('(max-width: 899.98px), (max-height: 500px)');
+function sheetMode(){ return sheetMq.matches; }
+function panelOpen(key){ return sheetMode() ? false : readPref(key)!=='0'; }
+function panelIsOpen(btn){ return $(btn).getAttribute('aria-expanded')==='true'; }
+function applyPanel(btn, panel, open){
+  $(btn).setAttribute('aria-expanded',String(open)); $(panel).classList.toggle('closed',!open);
+  if(open && sheetMode()) PANELS.forEach(([b,p])=>{ if(b!==btn && panelIsOpen(b)){ $(b).setAttribute('aria-expanded','false'); $(p).classList.add('closed'); } });
+  const sheet=sheetMode() && PANELS.some(([b])=>panelIsOpen(b));
+  $('sheetScrim').hidden=!sheet;
+  if(sheet) measureSheets();
+}
+function closeSheets(){ if(sheetMode()) PANELS.forEach(([b,p])=>{ if(panelIsOpen(b)) applyPanel(b,p,false); }); }
+// Where a sheet may sit: on top of whichever play bar is showing, at most up to the title bar
+function measureSheets(){
+  const v=$('viewer'), vr=v.getBoundingClientRect(); if(!vr.height) return;
+  const bar=[$('pbar'),$('mbar')].find(b=>!b.hidden), head=v.querySelector('.vhead');
+  const bottom=bar ? Math.max(0, vr.bottom-bar.getBoundingClientRect().top) : 0;
+  const top=head ? Math.max(0, head.getBoundingClientRect().bottom-vr.top) : 0;
+  v.style.setProperty('--sheet-bottom', Math.round(bottom)+'px');
+  v.style.setProperty('--sheet-max', Math.round(Math.max(140, vr.height-bottom-top-8))+'px');
+}
+PANELS.forEach(([b,p,k])=>{
   applyPanel(b,p,panelOpen(k));
-  $(b).addEventListener('click',()=>{ const open=$(b).getAttribute('aria-expanded')!=='true'; writePref(k,open?'1':'0'); applyPanel(b,p,open); requestAnimationFrame(()=>{ sizeSingle(); Player.draw(); }); });
+  $(b).addEventListener('click',()=>{ const open=!panelIsOpen(b); if(!sheetMode()) writePref(k,open?'1':'0'); applyPanel(b,p,open); requestAnimationFrame(()=>{ sizeSingle(); Player.draw(); }); });
 });
+document.querySelectorAll('.shead [data-close]').forEach(btn=>{ btn.onclick=()=>{ const [b,p]=PANELS.find(([x])=>x===btn.dataset.close); applyPanel(b,p,false); $(b).focus(); }; });
+$('sheetScrim').onclick=closeSheets;
+// The play bar grows when Loop, Step and so on add a row: keep an open sheet sitting on top of it
+if(window.ResizeObserver){
+  const ro=new ResizeObserver(()=>{ if(!$('sheetScrim').hidden) measureSheets(); });
+  [$('viewer'), $('viewer').querySelector('.vhead'), $('pbar'), $('mbar')].forEach(el=>ro.observe(el));
+}
+// Groups inside the sheets: each heading opens or closes its group, and the choice is remembered. Until then
+// only the first group of each sheet is open (Page, Playback), so a sheet stays short. A computer has no
+// headings and always shows every group.
+function applyGroups(){
+  document.querySelectorAll('.grp').forEach(g=>{
+    const v=readPref('md-grp-'+g.dataset.grp), open=v==='1' ? true : v==='0' ? false : g.dataset.open==='1';
+    g.querySelector('.ghead').setAttribute('aria-expanded',String(open)); g.classList.toggle('shut',!open);
+  });
+}
+document.querySelectorAll('.grp').forEach(g=>g.querySelector('.ghead').addEventListener('click',()=>{
+  writePref('md-grp-'+g.dataset.grp, g.classList.contains('shut')?'1':'0'); applyGroups();
+}));
+applyGroups();
+// A group with nothing to offer for this score (reading aids for a PDF, say) is left out altogether
+function syncGroups(){
+  document.querySelectorAll('.grp').forEach(g=>{
+    const none=![...g.querySelector('.gbody').children].some(el=>!el.hidden && !el.classList.contains('hint'));
+    if(g.hidden!==none) g.hidden=none;
+  });
+}
+const grpWatch=new MutationObserver(syncGroups);
+PANELS.forEach(([,p])=>grpWatch.observe($(p),{subtree:true, attributes:true, attributeFilter:['hidden']}));
+syncGroups();
+// Turning a computer window narrow (or back): the panels take the other layout's defaults
+const onSheetMode=()=>{ PANELS.forEach(([b,p,k])=>applyPanel(b,p,panelOpen(k))); };
+if(sheetMq.addEventListener) sheetMq.addEventListener('change',onSheetMode); else if(sheetMq.addListener) sheetMq.addListener(onSheetMode);
 $('vSize').addEventListener('change',()=>{ writePref('md-size',$('vSize').value); if(current) showSheet(current, current.generated); });
 $('vPaper').addEventListener('change',()=>{ paper=$('vPaper').value; writePref('md-paper',paper); applyPaper(); });
 applyPaper();
@@ -3647,6 +3806,7 @@ $('viewer').addEventListener('pointermove',e=>{ if(e.pointerType==='mouse') poke
 $('kbd').addEventListener('pointerdown',()=>poke());
 function setFocus(on){
   const v=$('viewer'); if(v.classList.contains('focus')===on) return;
+  if(on) closeSheets();
   v.classList.toggle('focus',on);
   if(on) poke(); else { v.classList.remove('idle'); clearTimeout(idleT); }
   $('fPlay').hidden=$('pbar').hidden;
@@ -4090,7 +4250,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
@@ -4098,6 +4258,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault(); if(!$('pPlay').disabled) $('pPlay').click(); return;
   }
   if(e.key!=='Escape') return;
+  if(!$('sheetScrim').hidden && !document.querySelector('.scrim.open')){ closeSheets(); return; }
   if($('viewer').classList.contains('focus') && !document.querySelector('.scrim.open')){ setFocus(false); return; }
   if($('confirmScrim').classList.contains('open')) $('confirmScrim').classList.remove('open');
   else if($('bulkScrim').classList.contains('open')){ if(!bulkBusy) $('bulkScrim').classList.remove('open'); }
