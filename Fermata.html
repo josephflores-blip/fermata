@@ -158,7 +158,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
      Ink rules are not !important, so lit notes and hand colours (which are) still win. */
   .viewer.paper-warm{--score-paper:#F6EEDA;--score-ink:#2A2016}
   .viewer.paper-night{--score-paper:#17140F;--score-ink:#ECE5D3;--hand-r:#8DBBEA;--hand-l:#E8A766}
-  .viewer:is(.paper-warm,.paper-night) .pg > svg{background-color:var(--score-paper)!important}
+  .viewer:is(.paper-warm,.paper-night) .pg > svg:not(.ink){background-color:var(--score-paper)!important}
   .viewer:is(.paper-warm,.paper-night) .pages.single,.viewer:is(.paper-warm,.paper-night) .pages.single .pg{background:var(--score-paper)}
   /* Black ink in any spelling, including shapes with no fill (SVG's default is black) */
   .viewer:is(.paper-warm,.paper-night) :where(.pg svg) :is([fill="#000000"],[fill="#000"],[fill="black"],[fill="#000000ff"]),
@@ -2726,10 +2726,15 @@ async function renderPages(kind, blob, opts){
       const svgs=[...host.querySelectorAll('svg')].slice(0,max);
       for(const svg of svgs){
         const r=svg.getBoundingClientRect();
-        const w=parseFloat(svg.getAttribute('width'))||r.width||900;
-        let h=parseFloat(svg.getAttribute('height'))||r.height||1273, vy=0;
+        let w=parseFloat(svg.getAttribute('width'))||r.width||900;
+        let h=parseFloat(svg.getAttribute('height'))||r.height||1273, vy=0, k=1;
         if(!svg.getAttribute('xmlns')) svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
         if(single){
+          // The new viewBox below is in the drawing's own units, which differ from the width/height in pixels
+          // when the music is drawn smaller or larger (Size): work in those units, and keep the ratio (k) so
+          // the play line's positions line up with the notes
+          const vb=(svg.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+          if(vb.length===4 && vb[2]>0 && vb[3]>0){ k=vb[2]/w; w=vb[2]; h=vb[3]; }
           // Trim empty space above and below the line of music
           try{
             let t0=Infinity, t1=-Infinity;
@@ -2739,7 +2744,7 @@ async function renderPages(kind, blob, opts){
             if(isFinite(t0) && t1>t0){ vy=Math.max(0,Math.floor(t0-12)); h=Math.min(h-vy, Math.ceil(t1-vy+12)); }
           }catch(e){}
           svg.setAttribute('viewBox','0 '+vy+' '+w+' '+h); svg.removeAttribute('width'); svg.removeAttribute('height');
-          out.push({svg:new XMLSerializer().serializeToString(svg), w, h, vy, revoke:false, single:true});
+          out.push({svg:new XMLSerializer().serializeToString(svg), w, h, vy, k, revoke:false, single:true});
         } else {
           const str=new XMLSerializer().serializeToString(svg);
           out.push({src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(str), svg:opts.noteMap?str:null, w, h, vy:0, revoke:false});
@@ -2751,6 +2756,7 @@ async function renderPages(kind, blob, opts){
           out.layout=gs.MeasureList.map(ms=>{
             const a=ms&&ms[0], b=ms&&ms[ms.length-1]; if(!a||!b) return null;
             const page=mpages.indexOf(a.ParentMusicSystem.Parent); const pw=out[page]; if(!pw) return null;
+            const u=unit*(pw.k||1);   // the page's own drawing units (see the single line above)
             const ax=a.PositionAndShape.AbsolutePosition.x, w=a.PositionAndShape.Size.width;
             const ents=[];
             ms.forEach(mm=>{ if(mm) mm.staffEntries.forEach(e=>ents.push([e.relInMeasureTimestamp.RealValue, mm.PositionAndShape.AbsolutePosition.x+e.PositionAndShape.RelativePosition.x])); });
@@ -2767,9 +2773,9 @@ async function renderPages(kind, blob, opts){
               if(isFinite(ps.BorderMarginTop)) ty=Math.min(ty, y+ps.BorderMarginTop-0.5);
               if(isFinite(ps.BorderMarginBottom)) by=Math.max(by, y+ps.BorderMarginBottom+0.5); });
             ty=Math.max(ty, st-LEDGER); by=Math.min(by, sb+LEDGER);
-            const fy=v=>(v*unit-pw.vy)/pw.h;
-            return {page, x0:ax*unit/pw.w, x1:(ax+w)*unit/pw.w, y0:fy(st), y1:fy(sb), hy0:fy(ty), hy1:fy(by),
-              pts:pts.map(e=>[e[0], e[1]*unit/pw.w])};
+            const fy=v=>(v*u-pw.vy)/pw.h;
+            return {page, x0:ax*u/pw.w, x1:(ax+w)*u/pw.w, y0:fy(st), y1:fy(sb), hy0:fy(ty), hy1:fy(by),
+              pts:pts.map(e=>[e[0], e[1]*u/pw.w])};
           });
           // Glide into the next bar's first note instead of jumping from the bar line
           for(let i=0;i<out.layout.length-1;i++){
