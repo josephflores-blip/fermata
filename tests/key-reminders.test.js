@@ -7,7 +7,9 @@ let server, browser;
 before(async () => { server = await h.startServer(); browser = await h.launch(); });
 after(async () => { await browser?.close(); server?.stop(); });
 
-// Visible reminder marks, and for each the index of the notehead it sits next to.
+// Visible reminder marks, and for each the index of the notehead it belongs to: like a printed accidental, a
+// mark sits just left of its note, so its note is the nearest head starting to the right of the mark's middle.
+// (With the handwritten music font the notes sit closer together, so the previous note can be as near.)
 // OSMD draws each line of music right hand first (all its notes), then the left hand.
 // First line = bars 1-5: right-hand notes are heads 0-19, left-hand notes 20-24.
 const marks = page => page.evaluate(() => {
@@ -17,7 +19,10 @@ const marks = page => page.evaluate(() => {
     .map(m => {
       const r = m.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
       let best = -1, bd = 1e9;
-      heads.forEach((hd, i) => { const d = Math.hypot(hd.x + hd.width / 2 - cx, hd.y + hd.height / 2 - cy); if (d < bd) { bd = d; best = i; } });
+      heads.forEach((hd, i) => {
+        if (hd.x + hd.width / 2 < cx) return;
+        const d = Math.hypot(hd.x + hd.width / 2 - cx, hd.y + hd.height / 2 - cy); if (d < bd) { bd = d; best = i; }
+      });
       return { head: best, dist: Math.round(bd), text: m.textContent };
     });
 });

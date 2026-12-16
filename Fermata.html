@@ -7,15 +7,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="https://cdn.jsdelivr.net/gh/steinbergmedia/petaluma@petaluma-1.065/redist/woff/PetalumaScript.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* The hand-copied jazz look: Petaluma Script for all the words (Steinberg, SIL Open Font License), with the
+   music itself drawn in Petaluma (see THE HANDWRITTEN MUSIC FONT). Figtree and Source Serif stay as fallbacks. */
+@font-face{font-family:"Petaluma Script";src:url("https://cdn.jsdelivr.net/gh/steinbergmedia/petaluma@petaluma-1.065/redist/woff/PetalumaScript.woff2") format("woff2");font-display:swap}
 :root{
   --bg:#F2F3F7; --surface:#FFFFFF; --ink:#131A27; --muted:#5A6375; --line:#DCE0E8;
   --accent:#B4610A; --accent-ink:#FFFFFF; --accent-soft:#FBEBD6;
   --hand-r:#1C4670; --hand-l:#874708;
   --brass:#2C78AE; --brass-soft:#E2EEF8; --danger:#B3362B; --paper:#FFFFFF;
   --head:#0F1522; --head-ink:#EEF1F6; --head-muted:#9BA6BA; --mark:#F0A84A;
-  --serif:"Source Serif 4", Charter, Georgia, "Times New Roman", serif;
-  --sans:"Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif:"Petaluma Script", "Source Serif 4", Charter, Georgia, "Times New Roman", serif;
+  --sans:"Petaluma Script", "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
@@ -2494,7 +2498,7 @@ function drawKeys(ctx,W,H,data,now,muted,dpr,ahead){
   for(let n=lo;n<=hi;n++){ const k=keys[n]; if(!k.black) paint({x:k.x+gap/2,w:k.w-gap},0,H-gap,'#F6F6F2',n); }
   const fs=Math.min(ww*0.42, 11*dpr);
   if(fs>=6){
-    ctx.font=Math.round(fs)+'px "Figtree", system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.fillStyle='#7A7F8C';
+    ctx.font=Math.round(fs)+'px "Petaluma Script", "Figtree", system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.fillStyle='#7A7F8C';
     for(let n=lo;n<=hi;n++) if(n%12===0 && !active[n]) ctx.fillText('C'+(n/12-1), keys[n].x+keys[n].w/2, H-4*dpr);
   }
   for(let n=lo;n<=hi;n++){ const k=keys[n]; if(k.black) paint(k,0,H*0.62,'#1C1F26',n); }
@@ -2947,6 +2951,62 @@ window.addEventListener('resize',()=>{ sizeSingle(); Player.draw(); });
 
 /* ---------- rendering pages ---------- */
 // Returns [{src, w, h, revoke}]
+/* ===================== THE HANDWRITTEN MUSIC FONT ===================== */
+// The music is drawn in Petaluma, Steinberg's hand-copied jazz font (SIL Open Font License), to match the
+// Petaluma Script words. The renderer has a setting for Petaluma but its build doesn't include the glyphs, so the
+// first time music is drawn, Petaluma's outlines are swapped into the renderer's own font: they come from
+// VexFlow 3's copy of Petaluma (the same outline format and units), read as data (never run), keyed by the legacy
+// glyph names the renderer uses. Time-signature digits are drawn at about half size and centred like the old
+// ones. If anything fails, the music keeps its standard engraved look.
+const JAZZ_GLYPHS='https://cdn.jsdelivr.net/npm/vexflow@3.0.9/src/fonts/petaluma_glyphs.js';
+const JAZZ_CODES={"v0":"timeSig0","v1":"timeSig1","v2":"timeSig2","v3":"timeSig3","v4":"timeSig4","v5":"timeSig5","v6":"timeSig6","v7":"timeSig7","v8":"timeSig8","v9":"timeSig9","va":"articMarcatoAbove","vb":"noteheadBlack","vc":"restHalf","v10":"bracketBottom","v18":"accidentalSharp","v1b":"bracketTop","v1d":"noteheadWhole","v1e":"ornamentShortTrill","v1f":"ornamentTrill","v20":"ornamentPrecompAppoggTrill","v22":"noteheadDiamondBlack","v23":"augmentationDot","v25":"articTenutoAbove","v26":"accidentalDoubleFlat","v28":"articStaccatissimoAbove","v29":"ornamentPrecompSlideTrillBach","v2a":"flag32ndDown","v2c":"ornamentPrecompTrillLowerSuffix","v2d":"noteheadDiamondHalf","v30":"flag128thDown","v31":"restDoubleWhole","v33":"ornamentTurnSlash","v34":"caesura","v36":"keyboardPedalPed","v38":"rest64th","v3b":"noteheadCircleX","v3c":"rest16th","v3e":"noteheadXBlack","v3f":"flag16thUp","v40":"noteheadTriangleUpBlack","v41":"timeSigCommon","v42":"articAccentAbove","v43":"fermataAbove","v44":"accidentalFlat","v45":"ornamentMordent","v46":"noteheadDiamondWhole","v47":"flag32ndUp","v49":"noteheadTriangleUpWhole","v4a":"dynamicSforzando","v4b":"caesuraCurved","v4d":"coda","v4e":"accidentalNatural","v52":"arrowheadBlackDown","v53":"noteheadDoubleWhole","v54":"flag8thUp","v55":"rest32nd","v58":"flag64thDown","v5b":"fermataBelow","v5c":"restWhole","v5d":"keyboardPedalUp","v60":"ornamentPrecompSlideTrillDAnglebert","v62":"dynamicMezzo","v68":"ornamentPrecompDoubleCadenceUpperPrefixTurn","v6c":"breathMarkComma","v6d":"ornamentPrecompTrillSuffixDandrieu","v72":"ornamentTurn","v74":"tremolo1","v79":"fClef","v7c":"restQuarter","v7f":"accidentalDoubleSharp","v80":"dynamicZ","v81":"noteheadHalf","v83":"gClef","v84":"accidentalParensRight","v86":"ornamentTremblement","v8c":"segno","v8f":"flag16thDown","v92":"noteheadXWhole","v93":"noteheadTriangleUpHalf","v95":"noteheadXHalf","v9a":"flag8thDown","v9b":"flag128thUp","v9c":"accidentalParensLeft","va3":"wiggleArpeggiatoUp","va5":"rest8th","va9":"flag64thUp","vaa":"rest128th","vad":"cClef","vb1":"dynamicRinforzando","vb4":"ornamentPrecompDoubleCadenceUpperPrefix","vb6":"timeSigCutCommon","vba":"dynamicForte","vbf":"dynamicPiano","vd2":"noteheadSquareBlack","vd3":"noteheadSquareWhite"};
+let jazzReady=null;
+function jazzOutline(o, k, dy){
+  const t=o.split(' '), out=[];
+  for(let i=0;i<t.length;){
+    const c=t[i++]; out.push(c);
+    const n=c==='m'||c==='l'?2:c==='q'?4:c==='b'?6:0;
+    for(let j=0;j<n;j++){ const v=parseFloat(t[i++]); out.push(String(Math.round((j%2 ? v*k+dy : v*k)*100)/100)); }
+  }
+  return out.join(' ');
+}
+// The renderer's music font: draw one bar off screen; an eighth note's flag glyph carries the font it draws from
+async function jazzFindFont(){
+  const host=document.createElement('div'); host.style.cssText='position:absolute;left:-20000px;top:0;width:300px;visibility:hidden';
+  document.body.appendChild(host);
+  try{
+    const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,{autoResize:false, backend:'svg', drawTitle:false, drawPartNames:false});
+    await osmd.load('<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>2</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type></note><note><rest/><duration>1</duration><type>eighth</type></note></measure></part></score-partwise>');
+    osmd.render();
+    const seen=new Set();
+    const scan=(x,d)=>{
+      if(!x || typeof x!=='object' || d>6 || seen.has(x)) return null; seen.add(x);
+      if(x.options && x.options.font && x.options.font.glyphs && x.options.font.glyphs.vb) return x.options.font;
+      for(const k of Object.keys(x)){ if(k==='context'||/^parent/i.test(k)) continue; let f=null; try{ f=scan(x[k],d+1); }catch(e){} if(f) return f; }
+      return null;
+    };
+    for(const ms of osmd.GraphicSheet.MeasureList) for(const m of ms) for(const se of (m&&m.staffEntries)||[]) for(const g of se.graphicalVoiceEntries){ const f=scan(g.mVexFlowStaveNote,0); if(f) return f; }
+    return null;
+  } finally { host.remove(); }
+}
+function jazzGlyphs(){
+  if(!jazzReady) jazzReady=(async()=>{
+    const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),8000);
+    let src; try{ src=await (await fetch(JAZZ_GLYPHS,{signal:ctl.signal})).text(); } finally { clearTimeout(timer); }
+    const P=JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}')+1).replace(/'/g,'"')).glyphs;
+    const font=await jazzFindFont(); if(!font) throw new Error('the renderer\'s font wasn\'t found');
+    let n=0;
+    for(const code in JAZZ_CODES){
+      const g=P[JAZZ_CODES[code]]; if(!g || !g.o || !font.glyphs[code]) continue;
+      const digit=/^timeSig/.test(JAZZ_CODES[code]), k=digit?0.475:1, dy=digit?336:0;
+      font.glyphs[code]={x_min:g.x_min*k, x_max:g.x_max*k, ha:g.ha*k, o:jazzOutline(g.o,k,dy)};
+      n++;
+    }
+    return n;
+  })().catch(e=>{ console.warn('Handwritten music font not used:', e); return 0; });
+  return jazzReady;
+}
+
 async function renderPages(kind, blob, opts){
   opts=opts||{}; const width=opts.width||1600; const max=opts.maxPages||Infinity;
   const out=[];
@@ -2986,11 +3046,16 @@ async function renderPages(kind, blob, opts){
       // already names the piece and composer, so the page keeps just the title
       if(!single && (opts.hostWidth||900)<600) Object.assign(oo,{drawSubtitle:false, drawComposer:false, drawLyricist:false});
       if(opts.noTitle) Object.assign(oo,{drawTitle:false, drawSubtitle:false, drawComposer:false, drawLyricist:false});   // the Rhythm page: the header says it
-      // Words and numbers on the music (fingering, counting, note names, chord names, titles) in the app's clear
-      // sans-serif instead of the renderer's Times; it's measured as it's laid out, so wait (briefly) for it to load
-      try{ await Promise.race([document.fonts.load('16px Figtree'), new Promise(r=>setTimeout(r,1500))]); }catch(e){}
+      // Words and numbers on the music (fingering, counting, note names, chord names, titles) in the app's
+      // hand-lettered font instead of the renderer's Times; it's measured as it's laid out, so wait (briefly) for
+      // it to load. The notes, clefs and rests are drawn in Petaluma (see THE HANDWRITTEN MUSIC FONT).
+      try{ await Promise.race([document.fonts.load('16px "Petaluma Script"'), new Promise(r=>setTimeout(r,2500))]); }catch(e){}
+      await jazzGlyphs();
       const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,oo);
-      try{ if(document.fonts.check('16px Figtree')) osmd.EngravingRules.DefaultFontFamily='Figtree'; osmd.EngravingRules.FingeringLabelFontHeight=2.0; }catch(e){}
+      try{
+        osmd.EngravingRules.DefaultFontFamily=document.fonts.check('16px "Petaluma Script"') ? 'Petaluma Script' : 'Figtree';
+        osmd.EngravingRules.FingeringLabelFontHeight=2.0;
+      }catch(e){}
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
       // A sight-reading piece: two bars a line on a phone (the piece marks where its lines break), so all four
@@ -3870,8 +3935,11 @@ function drawKeyMarks(ks){
   todo.forEach(({key,parent,b,sign})=>{
     const t=document.createElementNS(NS,'text');
     t.setAttribute('class','ksmark'); t.setAttribute('text-anchor','end');
-    t.setAttribute('x', String(b.x - b.height*0.25)); t.setAttribute('y', String(b.y + b.height*1.15));
-    t.setAttribute('font-size', String(b.height*2.3));
+    // Sized from the notehead's height and width together: about a staff space in either music font (the
+    // handwritten noteheads are taller and narrower than the engraved ones, so height alone ran large)
+    const u=(b.height+b.width)/2*0.93;
+    t.setAttribute('x', String(b.x - u*0.25)); t.setAttribute('y', String(b.y + b.height/2 + u*0.65));
+    t.setAttribute('font-size', String(u*2.3));
     t.textContent = sign==='#' ? '♯' : '♭';
     parent.appendChild(t);
     ks.drawn.add(key);
