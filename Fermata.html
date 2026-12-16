@@ -219,6 +219,28 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .rgstrip .near,.rglegend .near{fill:#D99A1E;color:#D99A1E}
 .rgstrip .wrong{fill:none;stroke:var(--danger);stroke-width:2}
 .rgstrip .miss{stroke:var(--danger);stroke-width:2;fill:none}
+/* ---------- Rhythm page ---------- */
+.rhpanel{display:flex;flex-direction:column;gap:8px;padding:8px 10px;margin:0 -10px 8px;border-radius:12px;border-bottom:1px solid var(--line)}
+.rhpanel[hidden],.rhpanel [hidden]{display:none!important}
+.rhrow,.rhlevel{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rhlevel input[type=range]{flex:1;min-width:120px;accent-color:var(--accent);height:32px}
+.rhlvname{flex-basis:100%;font-size:.92rem;color:var(--muted)}
+.rhseed{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;color:var(--muted)}
+.rhseed input{width:4.6em;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:inherit}
+.rhstatus{min-height:24px;font-size:.92rem}
+.rhsuggest{background:var(--accent-soft);padding:8px 10px;border-radius:10px}
+.rhpanel.flash{animation:rhflash .2s ease-out}
+.rhpanel.flash.down{animation:rhflashdown .25s ease-out}
+@keyframes rhflash{from{background:var(--accent-soft)}to{background:transparent}}
+@keyframes rhflashdown{from{background:var(--accent)}to{background:transparent}}
+/* On the Rhythm page the piano keys and the seek bar only take room from the music */
+.rhythm-on #pRhythm,.rhythm-on #loopRow,.rhythm-on #pbar .pin,.rhythm-on #kbd,.rhythm-on #pKeys{display:none!important}
+.hbtn{display:inline-flex;align-items:center;gap:6px}
+.top .btn.hbtn{background:transparent;border-color:rgba(255,255,255,.35);color:#fff}
+.top .btn.hbtn:hover{background:rgba(255,255,255,.1)}
+.addshort{display:none}
+/* A phone: room in the header for both buttons */
+@media (max-width:479.98px){ .top .mark{display:none} .top .bar{gap:8px} .addlong{display:none} .addshort{display:inline} }
 .rglegend{font-size:.8rem;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:4px}
 .rglegend .wrong,.rglegend .miss{color:var(--danger)}
 .rgbox{position:absolute;pointer-events:none;border-radius:3px}
@@ -443,9 +465,13 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div>
     <h1 class="brand">Fermata<small>Your piano library</small></h1>
     <div class="spacer"></div>
+    <button class="btn hbtn" id="rhBtn" type="button" title="Practise reading and playing rhythms">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 4v11.2A3 3 0 1 0 11 18V8h6v5.2A3 3 0 1 0 19 16V4z"/></svg>
+      Rhythm
+    </button>
     <button class="btn primary" id="addBtn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      Add score
+      <span class="addlong">Add score</span><span class="addshort">Add</span>
     </button>
   </div>
 </header>
@@ -570,6 +596,29 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   </div>
   <div class="kbd" id="kbd" hidden><canvas id="kbdCanvas" aria-hidden="true"></canvas><p class="rollmsg" id="rollMsg"></p></div>
   <div class="pbar" id="pbar" hidden>
+    <!-- Rhythm page controls (only on the Rhythm page) -->
+    <div class="rhpanel" id="rhPanel" hidden>
+      <div class="rhlevel">
+        <button class="stepbtn sm" id="rhEasier" type="button" aria-label="Easier level">−</button>
+        <input type="range" id="rhLevel" min="1" max="12" step="1" value="1" aria-label="Level">
+        <button class="stepbtn sm" id="rhHarder" type="button" aria-label="Harder level">+</button>
+        <span class="rhlvname" id="rhLevelName"></span>
+      </div>
+      <div class="rhrow">
+        <button class="btn primary" id="rhAlong" type="button" aria-pressed="false" title="Count in, then clicks and the play line for you to play along to. Nothing is recorded.">Metronome</button>
+        <button class="btn" id="rhHear" type="button" aria-pressed="false" title="Hear how the rhythm goes">Hear it</button>
+        <button class="tog" id="rhLoop" type="button" aria-pressed="true">Loop</button>
+        <button class="tog" id="rhFlash" type="button" aria-pressed="false">Flash beat</button>
+      </div>
+      <div class="rhrow">
+        <button class="btn" id="rhNew" type="button">New rhythm</button>
+        <label class="rhseed">No. <input type="number" id="rhSeed" min="1" max="9999" inputmode="numeric" aria-label="Rhythm number: the same number gives the same rhythm"></label>
+        <button class="btn" id="rhCheck" type="button" title="Play it while the microphone listens, then see how your timing went">Check me</button>
+      </div>
+      <div class="rhrow rhstatus"><span class="rgbeats" id="rhBeats" aria-hidden="true"></span><span id="rhMsg" aria-live="polite"></span></div>
+      <div class="rhrow" id="rhRate" hidden><span>How was it?</span><button class="btn primary" id="rhNailed" type="button">Nailed it</button><button class="btn" id="rhAgain" type="button">Again</button></div>
+      <div class="rhrow rhsuggest" id="rhSuggest" hidden aria-live="polite"><span id="rhSuggestMsg"></span><button class="btn primary small" id="rhUp" type="button">Go up a level</button><button class="btn small" id="rhStay" type="button">Not yet</button></div>
+    </div>
     <div class="pin">
       <button class="playbtn" id="pPlay" type="button" aria-label="Play" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path id="pIcon" d="M8 5v14l11-7z"/></svg></button>
       <div class="ptrack">
@@ -604,7 +653,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
             <button class="tog" id="pLoop" type="button" aria-pressed="false">Loop</button>
             <button class="tog" id="pStep" type="button" aria-pressed="false">Step</button>
             <button class="tog" id="pRec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span><span id="pRecLabel">Record</span></button>
-            <button class="tog" id="pRhythm" type="button" aria-pressed="false" title="Play along with the microphone listening, then see how your timing and notes went">Rhythm game</button>
+            <button class="tog" id="pRhythm" type="button" aria-pressed="false" title="Play along with the microphone listening, then see how your timing and notes went">Check me</button>
             <button class="tog" id="pMidi" type="button" aria-pressed="false" hidden title="Connect a MIDI keyboard to play along">MIDI keyboard</button>
             <button class="tog" id="pWait" type="button" aria-pressed="false" hidden title="Wait for you to play each chord before moving on">Wait for me</button>
             <label id="secWrap" hidden>Section <select id="secSel" aria-label="Saved practice sections"></select></label>
@@ -2593,7 +2642,7 @@ const Player={
       this.countInfo={t0, n, len};
     } else this.countInfo=null;
     this.posStart=this.pos; this.ctxStart=Piano.ctx.currentTime+lead;
-    this.idx=lowerBound(data.notes,this.pos); this.bidx=lowerBound(data.beats||[],this.pos);
+    this.idx=lowerBound(data.notes,this.pos); this.bidx=lowerBound(data.beats||[],this.pos); this.pre=null;
     this.playing=true; setPlayIcon(true);
     this.tick(); this.timer=setInterval(()=>this.tick(),25);
     const f=()=>{ if(!this.playing) return; this.updateUi(); this.draw(); this.raf=requestAnimationFrame(f); };
@@ -2603,22 +2652,39 @@ const Player={
     if(!this.playing) return;
     const now=this.time(), horizon=now+(0.3+Piano.lag())*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
     if(this.loop && now>=this.loop.b-0.005){ this.wrapLoop(); return; }
-    while(this.idx<ns.length && ns[this.idx].t<horizon && ns[this.idx].t<lim){
-      const x=ns[this.idx++];
-      if(this.muted[x.h] || this.silent) continue;   // silent: a rhythm game take (the cursor and keys still move)
-      // A note the pedal holds on past its written length ends with the pedal, not with its key
-      Piano.note(x.n, x.v, this.ctxStart+(x.t-this.posStart)/this.rate, x.d/this.rate, !(x.d>(x.d0||x.d)+0.01));
-    }
+    while(this.idx<ns.length && ns[this.idx].t<horizon && ns[this.idx].t<lim){ const x=ns[this.idx++]; this.sound(x, this.ctxStart+(x.t-this.posStart)/this.rate); }
     const bs=this.data.beats||[];
-    while(this.bidx<bs.length && bs[this.bidx].t<horizon && bs[this.bidx].t<lim){
-      const b=bs[this.bidx++];
-      // In a rhythm game take its level decides: every beat, first beats only, or none
-      const tc=this.takeClicks;
-      if(tc ? (tc==='all' || (tc==='down' && b.down)) : this.metro) Piano.click(this.ctxStart+(b.t-this.posStart)/this.rate, b.down);
-    }
+    while(this.bidx<bs.length && bs[this.bidx].t<horizon && bs[this.bidx].t<lim){ const b=bs[this.bidx++]; this.beat(b, this.ctxStart+(b.t-this.posStart)/this.rate); }
+    // A loop's start is lined up right after its end, so the beat runs on without a gap
+    if(this.loop && !this.loop.step && horizon>this.loop.b) this.preWrap(horizon);
     if(now>=this.data.duration+0.4){ this.pause(); this.pos=this.data.duration; this.updateUi(); }
   },
+  // One note or click, at a time on the sound engine's clock
+  sound(x, at){
+    if(this.muted[x.h] || this.silent) return;   // silent: a rhythm game take or the Rhythm page's metronome (the cursor and keys still move)
+    // A note the pedal holds on past its written length ends with the pedal, not with its key
+    Piano.note(x.n, x.v, at, x.d/this.rate, !(x.d>(x.d0||x.d)+0.01));
+  },
+  beat(b, at){
+    // In a rhythm game take its level decides: every beat, first beats only, or none
+    const tc=this.takeClicks;
+    if(tc ? (tc==='all' || (tc==='down' && b.down)) : this.metro) Piano.click(at, b.down);
+  },
+  // Near a loop's end: schedule the start of the next time through, from the moment the loop ends
+  preWrap(horizon){
+    const L=this.loop, end=this.ctxStart+(L.b-this.posStart)/this.rate;
+    if(!this.pre || this.pre.end!==end) this.pre={end, idx:lowerBound(this.data.notes,L.a), bidx:lowerBound(this.data.beats||[],L.a)};
+    const p=this.pre, h=L.a+(horizon-L.b), ns=this.data.notes, bs=this.data.beats||[];
+    while(p.idx<ns.length && ns[p.idx].t<h && ns[p.idx].t<L.b){ const x=ns[p.idx++]; this.sound(x, end+(x.t-L.a)/this.rate); }
+    while(p.bidx<bs.length && bs[p.bidx].t<h && bs[p.bidx].t<L.b){ const b=bs[p.bidx++]; this.beat(b, end+(b.t-L.a)/this.rate); }
+  },
   wrapLoop(){
+    const p=this.pre; this.pre=null;
+    if(p && !this.loop.step){
+      // Already under way: carry on from the loop's start, on the beat
+      this.posStart=this.loop.a; this.ctxStart=p.end; this.idx=p.idx; this.bidx=p.bidx; this.countInfo=null;
+      return;
+    }
     this.halt();
     const L=this.loop;
     if(L.step && this.base){
@@ -2627,7 +2693,7 @@ const Player={
     }
     this.pos=L.a; this.play(false);
   },
-  halt(){ this.playing=false; clearInterval(this.timer); cancelAnimationFrame(this.raf); Piano.stopAll(); },
+  halt(){ this.playing=false; this.pre=null; clearInterval(this.timer); cancelAnimationFrame(this.raf); Piano.stopAll(); },
   pause(){
     if(!this.playing) return;
     this.pos=Math.min(this.time(), this.data.duration);
@@ -2737,6 +2803,7 @@ async function renderPages(kind, blob, opts){
       // On a phone-width page the subtitle and composer lines run into each other; the viewer's header
       // already names the piece and composer, so the page keeps just the title
       if(!single && (opts.hostWidth||900)<600) Object.assign(oo,{drawSubtitle:false, drawComposer:false, drawLyricist:false});
+      if(opts.noTitle) Object.assign(oo,{drawTitle:false, drawSubtitle:false, drawComposer:false, drawLyricist:false});   // the Rhythm page: the header says it
       const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,oo);
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
@@ -3280,7 +3347,8 @@ async function openViewer(it){
   const pg=$('pages'); pg.textContent='';
   setToolsEnabled(false);
   $('vEdit').disabled=false; $('vDel').disabled=false;
-  $('vEdit').hidden=!!it.temp; $('vDel').hidden=!!it.temp;   // a rhythm game exercise isn't in the library
+  $('vEdit').hidden=!!it.temp; $('vDel').hidden=!!it.temp;
+  RH.on=!!it.rhythm; document.body.classList.toggle('rhythm-on',RH.on); $('rhPanel').hidden=!RH.on;   // the Rhythm page   // a rhythm game exercise isn't in the library
   RG.barScores=null; RG.last=null;
   v.classList.add('open'); $('vBody').scrollTop=0; $('vBack').focus();
 
@@ -3377,7 +3445,7 @@ async function showSheet(token, generated){
     // Lay the music out for the width it's shown at (a phone gets fewer bars per line at full size rather
     // than a shrunken desktop page), at the chosen size
     token.layoutW=sheetWidth();
-    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noTitle:!!it.rhythm, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:!!it.rhythm||readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -4629,11 +4697,18 @@ function rhythmExerciseXml(o){
     }
     bars.push(out);
   }
+  return rgScoreXml(bars, {midi:o.midi, beats:4, beatType:4, bpm:o.bpm, title:o.kind==='repeat'?'Same-note exercise':'Rhythm exercise', composer:RG_LEVELS[lv].name+' level'});
+}
+// Bars of cells ({notes:[{d, type, dot, rest, tie, tri}]}) on one note, as MusicXML. Divisions: 12 per crotchet.
+// o: midi, beats, beatType, bpm (crotchets a minute), title, composer (the level goes there: a longer title runs off a
+// phone's page).
+function rgScoreXml(bars, o){
+  const D=12;
   const NAMES=['C','C','D','D','E','F','F','G','G','A','A','B'], ALT=[0,1,0,1,0,0,1,0,1,0,1,0];
   const pc=((o.midi%12)+12)%12, oct=Math.floor(o.midi/12)-1;
   const pitch='<pitch><step>'+NAMES[pc]+'</step>'+(ALT[pc]?'<alter>1</alter>':'')+'<octave>'+oct+'</octave></pitch>';
   const treble=o.midi>=57;
-  // Beams inside each cell: level 1 joins its quavers and shorter; level 2 joins semiquavers (a lone one gets a hook)
+  // Beams inside each cell: quavers and shorter are joined; semiquavers get a second beam (a lone one gets a hook)
   const beams=notes=>{
     const bl=notes.map(()=>[]), beamable=n=>!n.rest && (n.type==='eighth'||n.type==='16th');
     const runs=[]; let cur=[];
@@ -4668,11 +4743,15 @@ function rhythmExerciseXml(o){
     if(nt.length) x+='<notations>'+nt.join('')+'</notations>';
     return x+'</note>';
   };
+  // Compound time (6/8) shows its tempo in dotted crotchets
+  const compound=o.beatType===8 && o.beats%3===0;
+  const metro=compound ? '<beat-unit>quarter</beat-unit><beat-unit-dot/><per-minute>'+Math.round(o.bpm/1.5)+'</per-minute>'
+    : '<beat-unit>quarter</beat-unit><per-minute>'+o.bpm+'</per-minute>';
   const measures=bars.map((cellsOut,i)=>{
     let x='<measure number="'+(i+1)+'">';
     if(i===0){
-      x+='<attributes><divisions>'+D+'</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef>'+(treble?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>')+'</clef></attributes>';
-      x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+o.bpm+'</per-minute></metronome></direction-type><sound tempo="'+o.bpm+'"/></direction>';
+      x+='<attributes><divisions>'+D+'</divisions><key><fifths>0</fifths></key><time><beats>'+o.beats+'</beats><beat-type>'+o.beatType+'</beat-type></time><clef>'+(treble?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>')+'</clef></attributes>';
+      x+='<direction placement="above"><direction-type><metronome>'+metro+'</metronome></direction-type><sound tempo="'+o.bpm+'"/></direction>';
     }
     for(const c of cellsOut){
       const bl=beams(c.notes);
@@ -4681,10 +4760,99 @@ function rhythmExerciseXml(o){
     if(i===bars.length-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';
     return x+'</measure>';
   });
-  // The level goes where a composer's name would: a longer title runs off a phone's page
-  const title=o.kind==='repeat'?'Same-note exercise':'Rhythm exercise';
-  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><work><work-title>'+title+'</work-title></work>'+
-    '<identification><creator type="composer">'+RG_LEVELS[lv].name+' level</creator></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'+measures.join('')+'</part></score-partwise>';
+  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1">'+(o.title?'<work><work-title>'+xmlEsc(o.title)+'</work-title></work>':'')+
+    '<identification><creator type="composer">'+xmlEsc(o.composer)+'</creator></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'+measures.join('')+'</part></score-partwise>';
+}
+
+/* ===================== RHYTHM PAGE: the 12 levels ===================== */
+// Each level adds one thing, and the tempo creeps up a few BPM at a time.
+const RH_LEVELS=[
+  {name:'Whole and half notes', bpm:60},
+  {name:'Quarter notes', bpm:63},
+  {name:'Quarters and half notes', bpm:66},
+  {name:'Quarter rests', bpm:69},
+  {name:'Eighth-note pairs', bpm:72},
+  {name:'Quarters and eighths mixed', bpm:76},
+  {name:'Eighths with rests', bpm:80},
+  {name:'Ties across the beat and bar', bpm:84},
+  {name:'Dotted quarter and eighth', bpm:88},
+  {name:'Simple syncopation', bpm:92},
+  {name:'Sixteenths', bpm:96},
+  {name:'Triplets, 3/4 and 6/8', bpm:100}
+];
+// Notes: w h dh q dq e de s, t (triplet eighth); r after a value is a rest; ~ ties it into the next note.
+// Cells are [notes, weight]: the level's new idea comes often, what came before less.
+const RH_CELLS=[
+  [['w',1],['h',3]],
+  [['q',1]],
+  [['q',3],['h',2]],
+  [['q',4],['qr',2],['h',1]],
+  [['e e',3],['q',3],['h',1]],
+  [['e e',3],['q',3],['qr',1],['h',1],['e e e e',1]],
+  [['er e',3],['e er',2],['e e',3],['q',2],['qr',1]],
+  [['e e~',2],['q~',2],['h~',1],['e e',2],['q',2],['er e',1]],
+  [['dq e',4],['e e',2],['q',2],['h',1],['er e',1]],
+  [['e q e',4],['q h q',1],['dq e',2],['e e',2],['q',2]],
+  [['s s s s',4],['e s s',3],['s s e',3],['de s',2],['e e',2],['q',1]]
+];
+const RH_L12={
+  '4/4':[['t t t',4],['e e',2],['q',2],['s s s s',1],['dq e',1]],
+  '3/4':[['t t t',3],['q',3],['e e',3],['h',1],['dh',1]],
+  '6/8':[['dq',3],['q e',3],['e e e',3],['e q',1],['er e e',1],['dh',1]]
+};
+// Each level's idea has to show up at least once in its 4 bars
+const rhHas=(sp,x)=>sp.some(s=>s.split(' ').includes(x));
+const RH_NEED=[sp=>rhHas(sp,'h'), sp=>rhHas(sp,'q'), sp=>rhHas(sp,'h')&&rhHas(sp,'q'), sp=>rhHas(sp,'qr'), sp=>rhHas(sp,'e'),
+  sp=>rhHas(sp,'e')&&rhHas(sp,'q'), sp=>rhHas(sp,'er'), sp=>sp.some(s=>s.includes('~')), sp=>rhHas(sp,'dq'),
+  sp=>sp.includes('e q e')||sp.includes('q h q'), sp=>rhHas(sp,'s'), sp=>rhHas(sp,'t')||rhHas(sp,'dq')];
+const RH_NOTE={w:[48,'whole'], h:[24,'half'], dh:[36,'half',1], q:[12,'quarter'], dq:[18,'quarter',1], e:[6,'eighth'], de:[9,'eighth',1], s:[3,'16th'], t:[4,'eighth',0,1]};
+function rhCell(spec){
+  return spec.split(' ').map(tok=>{
+    const tieOut=tok.endsWith('~'); let k=tok.replace('~','');
+    const rest=!RH_NOTE[k] && k.endsWith('r'); if(rest) k=k.slice(0,-1);
+    const [d,type,dot,tri]=RH_NOTE[k];
+    return {d, type, dot:dot?1:0, rest:rest?1:0, tri:tri?1:0, tieOut};
+  });
+}
+// A random rhythm for a level (1..12): the same seed and level always give the same rhythm.
+// o: level, seed, bars (4), midi (60), bpm (the level's own if left out). Returns MusicXML.
+function rhythmLevelXml(o){
+  o=Object.assign({level:1, seed:1, bars:4, midi:60, bpm:null}, o||{});
+  const L=Math.max(1,Math.min(12,o.level|0)), R=rgRng((o.seed|0)*16+L);
+  let meter='4/4', pool=RH_CELLS[L-1];
+  if(L===12){ meter=['4/4','3/4','6/8'][Math.floor(R()*3)]; pool=RH_L12[meter]; }
+  const [nb,bt]=meter.split('/').map(Number), compound=bt===8, unit=compound?18:12, barLen=compound?36:nb*12;
+  const cells=pool.map(([spec,w])=>{ const notes=rhCell(spec); return {spec, w, notes, len:notes.reduce((a,n)=>a+n.d,0)}; });
+  let bars=[];
+  for(let tries=0;tries<40;tries++){
+    bars=[]; const specs=[]; let tiePending=false;
+    for(let b=0;b<o.bars;b++){
+      const out=[]; let pos=0;
+      while(pos<barLen){
+        const last=b===o.bars-1;
+        const fit=cells.filter(c=>pos+c.len<=barLen
+          && (c.len<=unit || pos%(2*unit)===0 || (nb===3 && !compound))            // longer cells start on a strong beat
+          && !((tiePending || (b===0 && pos===0)) && c.notes[0].rest)              // a tie lands on a note; don't start on a rest
+          && !(last && pos+c.len===barLen && c.notes[c.notes.length-1].tieOut));   // nothing tied past the end
+        const use=fit.length ? fit : cells.filter(c=>c.len<=barLen-pos && !c.notes[0].rest);
+        let sum=0; use.forEach(c=>sum+=c.w);
+        let r=R()*sum, pick=use[0]; for(const c of use){ r-=c.w; if(r<=0){ pick=c; break; } }
+        const notes=pick.notes.map(n=>Object.assign({},n));
+        if(tiePending) notes[0].tie='stop';
+        notes.forEach((n,i)=>{
+          if(!n.tieOut) return;
+          n.tie=n.tie==='stop'?'both':'start';
+          if(i+1<notes.length) notes[i+1].tie=notes[i+1].tie==='start'?'both':'stop';
+        });
+        tiePending=!!notes[notes.length-1].tieOut;
+        out.push({notes}); specs.push(pick.spec); pos+=pick.len;
+      }
+      bars.push(out);
+    }
+    if(RH_NEED[L-1](specs)) break;
+  }
+  const bpm=o.bpm||RH_LEVELS[L-1].bpm;
+  return rgScoreXml(bars, {midi:o.midi, beats:nb, beatType:bt, bpm, title:'Rhythm', composer:'Level '+L+' · '+RH_LEVELS[L-1].name});
 }
 // A take as a WAV file (16-bit mono), so it can be played back and saved like a recording
 function rgWav(samples, sampleRate){
@@ -4698,7 +4866,7 @@ function rgWav(samples, sampleRate){
   return new Blob([buf],{type:'audio/wav'});
 }
 // For the tests: the listening and scoring functions only (nothing that touches the page)
-window.FermataRhythm={detectOnsets, yinPitch, noteEvidence:rgNoteEvidence, checkNote:rgCheckNote, clickGate:rgClickGate, calibrate:rgCalibrate,
+window.FermataRhythm={levelXml:rhythmLevelXml, rhLevels:RH_LEVELS, detectOnsets, yinPitch, noteEvidence:rgNoteEvidence, checkNote:rgCheckNote, clickGate:rgClickGate, calibrate:rgCalibrate,
   expected:rgExpected, scoreTake, weakest:rgWeakest, exerciseXml:rhythmExerciseXml, wav:rgWav, levels:RG_LEVELS, clickHz:RG_CLICK_HZ};
 
 /* ============================================================================================================
@@ -4778,6 +4946,7 @@ function rgWrittenBar(b){ const f=current&&current.follow; return (f&&f.pd&&f.pd
 
 /* --- the set-up sheet --- */
 function rgSettings(){
+  if(RH.on) return {what:'piece', level:rhGroup(RH.level), rh:true, beat:$('rgBeat').value, pitch:$('rgPitch').value, oct:$('rgOct').checked, note:60};
   return {what:$('rgWhat').value, level:+$('rgLevel').value||0, beat:$('rgBeat').value, pitch:$('rgPitch').value,
     oct:$('rgOct').checked, note:+$('rgNote').value||60};
 }
@@ -4788,12 +4957,14 @@ function rgFillSetup(){
   loopOpt.disabled=!Player.loop;
   loopOpt.textContent=Player.loop ? 'The loop (bars '+Player.loop.A+'–'+Player.loop.B+')' : 'The loop (turn on Loop first)';
   $('rgWhat').value=(s.what==='loop' && !Player.loop) ? 'piece' : s.what;
-  $('rgLevel').value=String(s.level); $('rgBeat').value=s.beat; $('rgPitch').value=s.pitch; $('rgOct').checked=s.oct; $('rgNote').value=String(s.note);
+  // On the Rhythm page there's nothing to choose but the beat and the note check
+  [$('rgWhat'),$('rgLevel')].forEach(el=>{ el.closest('.field').hidden=RH.on; });
+  $('rgLevel').value=String(RH.on?rhGroup(RH.level):s.level); $('rgBeat').value=s.beat; $('rgPitch').value=s.pitch; $('rgOct').checked=s.oct; $('rgNote').value=String(s.note);
   rgSetupUi();
 }
 function rgSetupUi(){
   const s=rgSettings(), lv=RG_LEVELS[s.level];
-  $('rgLevelInfo').textContent=lv.blurb;
+  $('rgLevelInfo').textContent=s.rh ? 'Level '+RH.level+': notes count as in time within ±'+Math.round(lv.window*1000)+' ms · at your tempo ('+curBpm()+' BPM) · a click on every beat' : lv.blurb;
   $('rgNoteWrap').hidden=!(s.what==='rhythm' || s.what==='repeat');
   $('rgOctWrap').hidden=s.level!==0 || s.pitch==='off';
   const mode=s.beat==='visual'?'visual':'clicks', cal=rgCalOf(mode);
@@ -4805,8 +4976,9 @@ function rgSetupUi(){
 }
 function rgSaveSetup(){
   const s=rgSettings(); RG.setup=s;
-  writePref('md-rg-what',s.what); writePref('md-rg-level',String(s.level)); writePref('md-rg-beat',s.beat);
-  writePref('md-rg-pitch',s.pitch); writePref('md-rg-oct',s.oct?'1':'0'); writePref('md-rg-note',String(s.note));
+  if(!s.rh){ writePref('md-rg-what',s.what); writePref('md-rg-level',String(s.level)); }
+  writePref('md-rg-beat',s.beat);
+  writePref('md-rg-pitch',s.pitch); writePref('md-rg-oct',s.oct?'1':'0'); if(!s.rh) writePref('md-rg-note',String(s.note));
   return s;
 }
 function rgView(name){
@@ -4928,7 +5100,8 @@ async function rgBegin(s){
 }
 async function rgTake(s, from, to){
   if(!Player.data || RG.take || RG.cal) return;
-  const lv=RG_LEVELS[s.level], mode=s.beat==='visual'?'visual':'clicks';
+  // On the Rhythm page: the level's timing window, at the tempo you've set, a click on every beat
+  const lv=s.rh ? Object.assign({},RG_LEVELS[s.level],{name:'Level '+RH.level, pct:Player.rate, clicks:'all'}) : RG_LEVELS[s.level], mode=s.beat==='visual'?'visual':'clicks';
   if(Player.playing) Player.pause();
   if(Rec.mr) recStop();
   if(Midi.wait) Midi.stop();
@@ -5153,6 +5326,160 @@ function rgAbort(){
   $('rgScrim').classList.remove('open'); RG.barScores=null; RG.last=null;
 }
 
+/* ===================== RHYTHM PAGE ===================== */
+// Its own page (the Rhythm button in the library header). A short random rhythm at one of 12 levels, shown on the sheet
+// with the counting under it. You play it yourself with the metronome (nothing is recorded) or hear it first; Loop keeps
+// it going. After a couple of times through: Nailed it / Again; three Nailed its in a row suggest the next level.
+// "Check me" is the rhythm game: it listens with the microphone and scores a take of this rhythm.
+// The page is the viewer showing a temporary score (item.rhythm), so the sheet, play line, tempo and loop are the usual ones.
+const RH={on:false, level:1, seed:1, bpm:null, loop:true, flash:false, mode:null, lastMode:'along', raf:0, passes:0, lastT:0, beat:-1, streak:0};
+const rhNewSeed=()=>1+Math.floor(Math.random()*9999);
+function rhPrefs(){
+  RH.level=Math.max(1,Math.min(12,parseInt(readPref('md-rh-level'),10)||1));
+  RH.seed=parseInt(readPref('md-rh-seed'),10)||rhNewSeed();
+  RH.loop=readPref('md-rh-loop')!=='0'; RH.flash=readPref('md-rh-flash')==='1';
+}
+function rhUi(){
+  const L=RH.level, lv=RH_LEVELS[L-1];
+  $('rhLevel').value=String(L);
+  $('rhLevelName').textContent='Level '+L+' of 12 · '+lv.name;
+  $('rhEasier').disabled=L<=1; $('rhHarder').disabled=L>=12;
+  $('rhSeed').value=String(RH.seed);
+  $('rhAlong').textContent=RH.mode==='along'?'Stop':'Metronome';
+  $('rhHear').textContent=RH.mode==='hear'?'Stop':'Hear it';
+  $('rhAlong').setAttribute('aria-pressed',String(RH.mode==='along')); $('rhHear').setAttribute('aria-pressed',String(RH.mode==='hear'));
+  $('rhLoop').setAttribute('aria-pressed',String(RH.loop)); $('rhFlash').setAttribute('aria-pressed',String(RH.flash));
+}
+// Show the rhythm for the current level and number (the tempo carries over unless the level changed)
+async function rhLoad(){
+  rhStop(false);
+  const L=RH.level, bpm=RH.bpm||RH_LEVELS[L-1].bpm; RH.bpm=bpm;
+  writePref('md-rh-level',String(L)); writePref('md-rh-seed',String(RH.seed));
+  const xml=rhythmLevelXml({level:L, seed:RH.seed, bpm});
+  const it={id:'rh'+Date.now().toString(36), temp:true, rhythm:true, kind:'musicxml', title:'Rhythm', composer:'Level '+L+' · '+RH_LEVELS[L-1].name,
+    level:'', file:new Blob([xml],{type:'text/plain'}), fileName:'rhythm.musicxml', createdAt:Date.now(), hasMidi:false, notes:''};
+  $('rhRate').hidden=true; $('rhMsg').textContent='';
+  rhUi();
+  await openViewer(it);
+  for(let i=0;i<300 && !(current && current.item===it && Player.data && Player.bars);i++) await new Promise(r=>setTimeout(r,50));
+  if(!(current && current.item===it && Player.bars)) return false;
+  rhApplyLoop();
+  return true;
+}
+function rhApplyLoop(){
+  if(!Player.bars) return;
+  loopOn=RH.loop; $('pLoop').setAttribute('aria-pressed',String(loopOn));
+  const f=current&&current.follow, N=f&&f.pd?Math.max.apply(null,f.pd)+1:Player.bars.length;
+  $('loopA').value='1'; $('loopB').value=String(N); $('loopStep').value='0';
+  applyLoop(false);
+}
+// Metronome ('along': clicks and the play line, no notes) or Hear it ('hear': the rhythm played, with clicks); count-in first
+function rhStart(mode){
+  if(!Player.data || RG.take || Player.starting) return;
+  if(RH.mode===mode){ rhStop(true); return; }
+  if(RH.mode) rhStop(false);
+  if(Midi.wait) Midi.stop();
+  if(Player.playing) Player.pause();
+  Player.silent=mode==='along'; Player.takeClicks='all';
+  Player.pos=Player.loop?Player.loop.a:0;
+  RH.mode=mode; RH.lastMode=mode; RH.passes=0; RH.lastT=-1; RH.beat=-1;
+  $('rhRate').hidden=true; rhUi();
+  // Player.play starts the sound engine inside this tap (the iPhone allows it only from a tap)
+  Player.play(true).then(()=>{
+    if(RH.mode!==mode) return;
+    if(!Player.playing){ rhStop(false); return; }
+    RH.raf=requestAnimationFrame(rhTick);
+  });
+}
+// Stop playing; after a time or more through, ask how it went
+function rhStop(ask){
+  cancelAnimationFrame(RH.raf); RH.raf=0;
+  const was=RH.mode; RH.mode=null;
+  if(was){
+    if(Player.playing) Player.pause();
+    Player.silent=false; Player.takeClicks=null;
+    if(Player.data) Player.seek(Player.loop?Player.loop.a:0);
+  }
+  $('rhBeats').innerHTML=''; $('rhPanel').classList.remove('flash','down');
+  if(was && ask && was==='along' && RH.passes>=1){ $('rhRate').hidden=false; $('rhMsg').textContent='Played it '+RH.passes+' time'+(RH.passes===1?'':'s')+'.'; }
+  else if(was) $('rhMsg').textContent='';
+  rhUi();
+}
+function rhTick(){
+  if(!RH.mode) return;
+  if(!Player.playing){
+    // Played to the end (Loop off), or paused some other way
+    if(Player.data && Player.pos>=Player.data.duration-0.1) RH.passes++;
+    rhStop(true); return;
+  }
+  const now=Player.time();
+  if(now<RH.lastT-0.3){ RH.passes++; if(RH.passes>=2 && RH.mode==='along') $('rhRate').hidden=false; }
+  RH.lastT=now;
+  const ctxNow=Piano.ctx.currentTime-Piano.lag(), c=Player.countInfo;
+  let n=4, k=-1, down=false, msg;
+  if(c && ctxNow<Player.ctxStart-0.02){
+    n=c.n; k=Math.floor((ctxNow-c.t0)/c.len+1e-6); if(k>=n) k=n-1; down=k===0;
+    msg=k<0?'Get ready…':'Count-in: '+(n-k);
+  } else {
+    const bs=Player.data.beats||[]; const i=lowerBound(bs, now+1e-6)-1;
+    if(i>=0){
+      let d=i; while(d>0 && !bs[d].down) d--;
+      let e=i+1; while(e<bs.length && !bs[e].down) e++;
+      n=Math.max(1,Math.min(12,e-d)); k=i-d; down=k===0;
+    }
+    msg=(RH.mode==='hear'?'Listen':'Your turn')+' · time '+(RH.passes+1)+' through';
+  }
+  if($('rhMsg').textContent!==msg) $('rhMsg').textContent=msg;
+  const box=$('rhBeats');
+  if(box.children.length!==n) box.innerHTML='<i></i>'.repeat(n);
+  if(k!==RH.beat){
+    RH.beat=k;
+    [...box.children].forEach((d,i)=>{ d.classList.toggle('on',i===k); d.classList.toggle('down',i===k && down); });
+    if(k>=0 && RH.flash){ const p=$('rhPanel'); p.classList.remove('flash','down'); void p.offsetWidth; p.classList.add('flash'); p.classList.toggle('down',down); }
+  }
+  RH.raf=requestAnimationFrame(rhTick);
+}
+// Leaving the page (back to the library)
+function rhLeave(){ rhStop(false); RH.on=false; document.body.classList.remove('rhythm-on'); $('rhPanel').hidden=true; $('rhSuggest').hidden=true; $('rhRate').hidden=true; }
+// Level, as a group of the rhythm game's four (for how close a note must be in Check me): ±150 / 100 / 70 / 50 ms
+const rhGroup=L=>L<=3?0:L<=6?1:L<=9?2:3;
+function rhSetLevel(L){
+  L=Math.max(1,Math.min(12,L)); if(L===RH.level) { rhUi(); return; }
+  RH.level=L; RH.bpm=null; RH.streak=0; $('rhSuggest').hidden=true; rhLoad();
+}
+$('rhBtn').onclick=()=>{ rhPrefs(); RH.bpm=null; RH.streak=0; $('rhSuggest').hidden=true; rhLoad(); };
+$('rhLevel').addEventListener('input',()=>{ const L=+$('rhLevel').value; $('rhLevelName').textContent='Level '+L+' of 12 · '+RH_LEVELS[L-1].name; });
+$('rhLevel').addEventListener('change',()=>rhSetLevel(+$('rhLevel').value));
+$('rhEasier').onclick=()=>rhSetLevel(RH.level-1);
+$('rhHarder').onclick=()=>rhSetLevel(RH.level+1);
+$('rhNew').onclick=()=>{ RH.bpm=curBpm(); RH.seed=rhNewSeed(); rhLoad(); };
+$('rhSeed').addEventListener('change',()=>{
+  const s=Math.max(1,Math.min(9999,parseInt($('rhSeed').value,10)||1));
+  if(s===RH.seed){ rhUi(); return; }
+  RH.bpm=curBpm(); RH.seed=s; rhLoad();
+});
+$('rhAlong').onclick=()=>rhStart('along');
+$('rhHear').onclick=()=>rhStart('hear');
+$('rhLoop').onclick=()=>{ RH.loop=!RH.loop; writePref('md-rh-loop',RH.loop?'1':'0'); rhApplyLoop(); rhUi(); };
+$('rhFlash').onclick=()=>{ RH.flash=!RH.flash; writePref('md-rh-flash',RH.flash?'1':'0'); rhUi(); };
+$('rhCheck').onclick=()=>{
+  if(!Player.data){ toast('Playback is still loading.'); return; }
+  rhStop(false); closeSheets(); rgFillSetup(); rgOpen('rgSetup');
+};
+$('rhNailed').onclick=()=>{
+  RH.streak++; $('rhRate').hidden=true;
+  if(RH.streak>=3){
+    const up=RH.level<12;
+    $('rhSuggestMsg').textContent=up ? 'Nailed it 3 times in a row. Try level '+(RH.level+1)+': '+RH_LEVELS[RH.level].name.toLowerCase()+'?' : 'Nailed it 3 times in a row at the top level.';
+    $('rhUp').hidden=!up; $('rhSuggest').hidden=false;
+  }
+  // A new rhythm at the same level, at the same tempo
+  RH.bpm=curBpm(); RH.seed=rhNewSeed(); rhLoad();
+};
+$('rhAgain').onclick=()=>{ RH.streak=0; $('rhRate').hidden=true; rhStop(false); rhStart('along'); };   // from the top, even if still playing
+$('rhUp').onclick=()=>{ $('rhSuggest').hidden=true; RH.streak=0; rhSetLevel(RH.level+1); };
+$('rhStay').onclick=()=>{ $('rhSuggest').hidden=true; RH.streak=0; };
+
 /* ---------- room sound ---------- */
 $('pExpr').addEventListener('change',()=>{
   writePref('md-expr',$('pExpr').value);
@@ -5341,7 +5668,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ rgAbort(); Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ rgAbort(); rhLeave(); Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
