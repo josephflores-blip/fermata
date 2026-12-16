@@ -348,6 +348,7 @@ test('Backup with no scores: settings and sight-reading progress export, and imp
 
 test('iPhone: all four bars on screen, two to a line, above the controls', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await h.cacheCdn(context);
   await context.addInitScript(() => { localStorage.setItem('md-sr-level', '48'); localStorage.setItem('md-sr-seed', '5'); localStorage.setItem('md-sr-placed', '1'); });
   const p = await context.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(String(e)));
   await p.goto(server.url);
