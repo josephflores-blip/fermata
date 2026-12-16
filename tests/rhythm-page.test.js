@@ -1,4 +1,4 @@
-// The Rhythm page: random rhythms at 12 levels, played along to the metronome (nothing recorded), Hear it, Loop,
+// The Rhythm page: random rhythms at 100 levels (notes added from level 13), played along to the metronome (nothing recorded), Hear it, Loop,
 // Nailed it / Again with a level-up suggestion, and Check me (the rhythm game) on the rhythm shown.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,6 +66,54 @@ test('12 levels: full bars, ties that land, each level\'s own note values, and t
   assert.ok(l6 >= 5);
 });
 
+test('Levels 13-100: tunes on the stage\'s notes, starting and ending on the key note, with fingering, ramping gently', async () => {
+  const r = await page.evaluate(() => {
+    const F = window.FermataRhythm, NAT = [0, 2, 4, 5, 7, 9, 11], L = 'CDEFGAB', out = [];
+    for (let level = 13; level <= F.rhMax; level++) for (let seed = 1; seed <= 12; seed++) {
+      const xml = F.levelXml({ level, seed }), doc = new DOMParser().parseFromString(xml, 'application/xml');
+      if (doc.querySelector('parsererror')) { out.push({ level, seed, error: 'parse' }); continue; }
+      const beats = +doc.querySelector('time beats').textContent, bt = +doc.querySelector('time beat-type').textContent;
+      const sums = [...new Set([...doc.querySelectorAll('measure')].map(m => [...m.querySelectorAll('note')].reduce((s, n) => s + (+n.querySelector('duration').textContent), 0)))];
+      const notes = [...doc.querySelectorAll('note')].filter(n => !n.querySelector('rest'));
+      const midi = n => { const p = n.querySelector('pitch'); return 12 * (+p.querySelector('octave').textContent + 1) + NAT[L.indexOf(p.querySelector('step').textContent)] + +(p.querySelector('alter') || { textContent: 0 }).textContent; };
+      const ms = notes.map(midi), struck = notes.filter(n => !n.querySelector('tie[type="stop"]'));
+      let tiesKeep = true; notes.forEach((n, i) => { if (n.querySelector('tie[type="start"]') && ms[i + 1] !== ms[i]) tiesKeep = false; });
+      let big = 0; const sm = struck.map(midi); sm.slice(1).forEach((m, i) => { big = Math.max(big, Math.abs(m - sm[i])); });
+      out.push({ level, seed, sp: F.rhSpec(level), sums, barLen: beats * 48 / bt, tiesKeep, set: [...new Set(ms)].sort((a, b) => a - b), first: sm[0], last: sm[sm.length - 1],
+        fingers: struck.every(n => n.querySelector('fingering')), fifths: +doc.querySelector('fifths').textContent, clef: doc.querySelector('clef sign').textContent,
+        big, same: F.levelXml({ level, seed }) === xml, composer: doc.querySelector('creator').textContent, tempo: +doc.querySelector('sound').getAttribute('tempo') });
+    }
+    return out;
+  });
+  const BY = k => r.filter(x => x.sp.stage === k);
+  for (const x of r) {
+    assert.ok(!x.error, JSON.stringify(x));
+    assert.deepEqual(x.sums, [x.barLen], 'full bars ' + JSON.stringify(x));
+    assert.ok(x.tiesKeep && x.fingers && x.same, JSON.stringify(x));
+    assert.equal(x.first % 12, x.last % 12, 'starts and ends on the key note ' + JSON.stringify(x));
+    assert.match(x.composer, new RegExp('^Level ' + x.level + ' · '));
+    assert.equal(x.tempo, x.sp.bpm);
+  }
+  // 8 stages of 11 levels
+  assert.equal(r[r.length - 1].level, 100);
+  for (let k = 1; k <= 8; k++) assert.equal(new Set(BY(k).map(x => x.level)).size, 11, 'stage ' + k);
+  const sub = (k, allowed) => BY(k).every(x => x.set.every(m => allowed.includes(m)));
+  assert.ok(sub(1, [60, 62]) && BY(1).some(x => x.set.length === 2), 'C and D');
+  assert.ok(sub(2, [60, 62, 64]) && BY(2).every(x => x.big <= 2), 'C D E by step');
+  assert.ok(sub(3, [60, 62, 64, 65, 67]) && BY(3).every(x => x.big <= 2), 'C to G by step');
+  assert.ok(BY(4).every(x => x.big >= 3 && x.big <= 4), 'skips');
+  assert.ok(BY(5).every(x => x.big >= 5), 'leaps');
+  assert.deepEqual(new Set(BY(6).map(x => x.fifths)), new Set([1, -1]), 'G and F positions');
+  assert.ok(BY(7).every(x => x.clef === 'F' && x.set.every(m => m >= 48 && m <= 55)), 'left hand C3 to G3');
+  assert.ok(BY(8).every(x => x.set.some(m => m - x.first >= 9)), 'a whole octave');
+  // Each stage starts on easy rhythms and ends on the hardest; the rhythm never jumps more than 2 levels
+  for (let k = 1; k <= 8; k++) {
+    const rs = [...new Map(BY(k).map(x => [x.level, x.sp.r])).values()];
+    assert.equal(rs[rs.length - 1], 12); assert.ok(rs[0] <= 5);
+    rs.slice(1).forEach((v, i) => assert.ok(v >= rs[i] && v - rs[i] <= 2, 'stage ' + k + ' rhythm ' + rs));
+  }
+});
+
 const by = () => page.textContent('#vBy');
 const sheetText = () => page.evaluate(() => document.getElementById('pages').textContent);
 async function waitLevel(L) {
@@ -83,7 +131,7 @@ test('Rhythm page: its own page with the counting, levels by slider and − / +,
   assert.equal(await page.isVisible('#rhPanel'), true);
   assert.equal(await page.isVisible('#pRhythm'), false, 'Check me is on the page itself');
   assert.equal(await page.isVisible('#vEdit'), false);
-  assert.match(await page.textContent('#rhLevelName'), /Level 1 of 12 · Whole and half notes/);
+  assert.match(await page.textContent('#rhLevelName'), /Level 1 of 100 · Whole and half notes/);
   assert.equal(await page.isDisabled('#rhEasier'), true);
   assert.equal(await page.textContent('#pBpm'), '60');
   // Harder: level 2, tempo up a little; the slider: level 5 with "&" counted under the eighths
