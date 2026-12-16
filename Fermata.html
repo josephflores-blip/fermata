@@ -622,7 +622,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <div class="rhpanel" id="rhPanel" hidden>
       <div class="rhlevel">
         <button class="stepbtn sm" id="rhEasier" type="button" aria-label="Easier level">−</button>
-        <input type="range" id="rhLevel" min="1" max="12" step="1" value="1" aria-label="Level">
+        <input type="range" id="rhLevel" min="1" max="100" step="1" value="1" aria-label="Level">
         <button class="stepbtn sm" id="rhHarder" type="button" aria-label="Harder level">+</button>
         <span class="rhlvname" id="rhLevelName"></span>
       </div>
@@ -878,7 +878,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     </div>
     <div class="row2">
       <div class="field" id="scOctWrap"><label for="scOct">Octaves</label>
-        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option><option value="3">3 octaves</option><option value="4">4 octaves</option></select></div>
+        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option><option value="3">3 octaves</option><option value="4">4 octaves</option><option value="5">5 octaves</option><option value="6">6 octaves</option></select></div>
       <div class="field"><label for="scHands">Hands</label>
         <select id="scHands"><option value="both">Both hands</option><option value="R">Right hand</option><option value="L">Left hand</option></select></div>
     </div>
@@ -4757,7 +4757,9 @@ function rgScoreXml(bars, o){
   const NAMES=['C','C','D','D','E','F','F','G','G','A','A','B'], ALT=[0,1,0,1,0,0,1,0,1,0,1,0];
   const pc=((o.midi%12)+12)%12, oct=Math.floor(o.midi/12)-1;
   const pitch='<pitch><step>'+NAMES[pc]+'</step>'+(ALT[pc]?'<alter>1</alter>':'')+'<octave>'+oct+'</octave></pitch>';
-  const treble=o.midi>=57;
+  // A note can carry its own spelled pitch (n.p, the Rhythm page's tunes) and a finger (n.f)
+  const pitchOf=n=>n.p ? '<pitch><step>'+SC_LETTERS[n.p.L]+'</step>'+(n.p.a?'<alter>'+n.p.a+'</alter>':'')+'<octave>'+n.p.oct+'</octave></pitch>' : pitch;
+  const treble=o.clef ? o.clef==='G' : o.midi>=57;
   // Beams inside each cell: quavers and shorter are joined; semiquavers get a second beam (a lone one gets a hook)
   const beams=notes=>{
     const bl=notes.map(()=>[]), beamable=n=>!n.rest && (n.type==='eighth'||n.type==='16th');
@@ -4778,18 +4780,19 @@ function rgScoreXml(bars, o){
     return bl;
   };
   const noteXml=(n,bl,triPos)=>{
-    let x='<note>'+(n.rest?'<rest/>':pitch)+'<duration>'+n.d+'</duration>';
+    let x='<note>'+(n.rest?'<rest/>':pitchOf(n))+'<duration>'+n.d+'</duration>';
     if(n.tie==='start'||n.tie==='both') x+='<tie type="start"/>';
     if(n.tie==='stop'||n.tie==='both') x+='<tie type="stop"/>';
     x+='<voice>1</voice><type>'+n.type+'</type>'+(n.dot?'<dot/>':'');
     if(n.tri) x+='<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
-    if(!n.rest) x+='<stem>'+(treble?(o.midi>=71?'down':'up'):(o.midi>=50?'down':'up'))+'</stem>';
+    if(!n.rest && !o.melodic) x+='<stem>'+(treble?(o.midi>=71?'down':'up'):(o.midi>=50?'down':'up'))+'</stem>';   // a tune: the renderer picks
     x+=bl.join('');
     const nt=[];
     if(n.tie==='start'||n.tie==='both') nt.push('<tied type="start"/>');
     if(n.tie==='stop'||n.tie==='both') nt.push('<tied type="stop"/>');
     if(triPos==='start') nt.push('<tuplet type="start" bracket="no"/>');
     if(triPos==='stop') nt.push('<tuplet type="stop"/>');
+    if(n.f && !n.rest && n.tie!=='stop' && n.tie!=='both') nt.push('<technical><fingering>'+n.f+'</fingering></technical>');
     if(nt.length) x+='<notations>'+nt.join('')+'</notations>';
     return x+'</note>';
   };
@@ -4800,7 +4803,7 @@ function rgScoreXml(bars, o){
   const measures=bars.map((cellsOut,i)=>{
     let x='<measure number="'+(i+1)+'">';
     if(i===0){
-      x+='<attributes><divisions>'+D+'</divisions><key><fifths>0</fifths></key><time><beats>'+o.beats+'</beats><beat-type>'+o.beatType+'</beat-type></time><clef>'+(treble?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>')+'</clef></attributes>';
+      x+='<attributes><divisions>'+D+'</divisions><key><fifths>'+(o.fifths||0)+'</fifths></key><time><beats>'+o.beats+'</beats><beat-type>'+o.beatType+'</beat-type></time><clef>'+(treble?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>')+'</clef></attributes>';
       x+='<direction placement="above"><direction-type><metronome>'+metro+'</metronome></direction-type><sound tempo="'+o.bpm+'"/></direction>';
     }
     for(const c of cellsOut){
@@ -4814,8 +4817,12 @@ function rgScoreXml(bars, o){
     '<identification><creator type="composer">'+xmlEsc(o.composer)+'</creator></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'+measures.join('')+'</part></score-partwise>';
 }
 
-/* ===================== RHYTHM PAGE: the 12 levels ===================== */
-// Each level adds one thing, and the tempo creeps up a few BPM at a time.
+/* ===================== RHYTHM PAGE: the 100 levels ===================== */
+// Levels 1-12 are rhythm on one note: each adds one thing, and the tempo creeps up a few BPM at a time.
+// Levels 13-100 add notes, in 8 stages of 11 levels (RH_STAGES): two notes, three, the five fingers on C to G by
+// step, then with skips, then with leaps, other five-finger positions (G and F), the left hand, and a whole octave.
+// Each stage brings in its new notes on easy rhythms again and works back up to triplets (rhSpec), a little
+// slower than the one-note levels; later stages start further up the rhythm ladder.
 const RH_LEVELS=[
   {name:'Whole and half notes', bpm:60},
   {name:'Quarter notes', bpm:63},
@@ -4850,6 +4857,58 @@ const RH_L12={
   '3/4':[['t t t',3],['q',3],['e e',3],['h',1],['dh',1]],
   '6/8':[['dq',3],['q e',3],['e e e',3],['e q',1],['er e e',1],['dh',1]]
 };
+// The note stages: how many notes from the key's tonic (deg), the largest move between notes in scale steps (max),
+// a move at least this big that has to appear (need; 'high' = notes above the fifth), keys (circle of fifths positions:
+// 0 C, 1 G, 11 F; picked by the rhythm number) and hand
+const RH_STAGES=[null,
+  {name:'C and D', deg:2, max:1},
+  {name:'C, D and E', deg:3, max:1},
+  {name:'C to G by step', deg:5, max:1},
+  {name:'C to G with skips', deg:5, max:2, need:2},
+  {name:'C to G with leaps', deg:5, max:4, need:3},
+  {name:'G and F positions', deg:5, max:2, keys:[1,11]},
+  {name:'Left hand', deg:5, max:2, hand:'L'},
+  {name:'A whole octave', deg:8, max:2, keys:[0,1,11], need:'high'}];
+const RH_START=[1,1,2,2,3,3,4,4,5], RH_MAX=12+11*(RH_STAGES.length-1);
+// Level 1..100 as {L, r (the rhythm level, 1..12), stage (0 = one note), name, bpm}
+function rhSpec(L){
+  L=Math.max(1,Math.min(RH_MAX,L|0));
+  if(L<=12) return {L, r:L, stage:0, name:RH_LEVELS[L-1].name, bpm:RH_LEVELS[L-1].bpm};
+  const k=1+Math.floor((L-13)/11), i=(L-13)%11, st=RH_START[k], r=st+Math.round(i*(12-st)/10), lv=RH_LEVELS[r-1];
+  return {L, r, stage:k, name:RH_STAGES[k].name+' · '+lv.name.charAt(0).toLowerCase()+lv.name.slice(1), bpm:lv.bpm-6};
+}
+// Notes for a level's rhythm: a walk round the stage's notes, starting and ending on the key note, a tied note keeping
+// its pitch; fingers for the five-finger position (or the scale's fingering over an octave). Returns the key.
+function rhMelody(bars, sp, seed){
+  const S=RH_STAGES[sp.stage], R=rgRng((seed|0)*977+sp.L);
+  const key=scKey(S.keys ? S.keys[Math.floor(R()*S.keys.length)] : 0, 'major'), hand=S.hand||'R';
+  const notes=[]; for(let d=0;d<S.deg;d++) notes.push(scNote(key, SC_STEPS.major, d, hand==='L'?3:4));
+  const fing=S.deg>5 ? scFingers(notes.map(n=>n.midi), 'R', 7) : notes.map((n,d)=>hand==='L'?5-d:d+1);
+  const heads=[]; bars.forEach(b=>b.forEach(c=>c.notes.forEach(n=>{ if(!n.rest) heads.push(n); })));
+  const held=n=>n.tie==='stop'||n.tie==='both';
+  let seq=[];
+  for(let t=0;t<80;t++){
+    seq=[]; let d=0, big=0;
+    for(const n of heads){
+      if(seq.length && !held(n)){
+        const opts=[]; let sum=0;
+        for(let m=-S.max;m<=S.max;m++){
+          const nd=d+m; if(nd<0||nd>=S.deg) continue;
+          const a=Math.abs(m), w=a===0?1:a===1?4:a===2?3:2; opts.push([nd,w,a]); sum+=w;
+        }
+        let r=R()*sum, pick=opts[0]; for(const o of opts){ r-=o[1]; if(r<=0){ pick=o; break; } }
+        d=pick[0]; big=Math.max(big,pick[2]);
+      }
+      seq.push(d);
+    }
+    let last=heads.length-1; while(last>0 && held(heads[last])) last--;
+    const ends=seq[last]===0 || seq[last]===7, varied=new Set(seq).size>1 || heads.length<3;
+    const needOk=!S.need || (S.need==='high' ? seq.some(x=>x>=5) : big>=S.need);
+    if(ends && varied && needOk) break;
+  }
+  heads.forEach((n,i)=>{ n.p=notes[seq[i]]; n.f=fing[seq[i]]; });
+  return {key, clef:hand==='L'?'F':'G'};
+}
 // Each level's idea has to show up at least once in its 4 bars
 const rhHas=(sp,x)=>sp.some(s=>s.split(' ').includes(x));
 const RH_NEED=[sp=>rhHas(sp,'h'), sp=>rhHas(sp,'q'), sp=>rhHas(sp,'h')&&rhHas(sp,'q'), sp=>rhHas(sp,'qr'), sp=>rhHas(sp,'e'),
@@ -4864,11 +4923,11 @@ function rhCell(spec){
     return {d, type, dot:dot?1:0, rest:rest?1:0, tri:tri?1:0, tieOut};
   });
 }
-// A random rhythm for a level (1..12): the same seed and level always give the same rhythm.
-// o: level, seed, bars (4), midi (60), bpm (the level's own if left out). Returns MusicXML.
+// A random rhythm for a level (1..100), with its notes from level 13: the same seed and level always give the same.
+// o: level, seed, bars (4), midi (60, the one note of levels 1-12), bpm (the level's own if left out). Returns MusicXML.
 function rhythmLevelXml(o){
   o=Object.assign({level:1, seed:1, bars:4, midi:60, bpm:null}, o||{});
-  const L=Math.max(1,Math.min(12,o.level|0)), R=rgRng((o.seed|0)*16+L);
+  const sp=rhSpec(o.level), L=sp.r, R=rgRng(sp.L<=12 ? (o.seed|0)*16+L : (o.seed|0)*128+sp.L);
   let meter='4/4', pool=RH_CELLS[L-1];
   if(L===12){ meter=['4/4','3/4','6/8'][Math.floor(R()*3)]; pool=RH_L12[meter]; }
   const [nb,bt]=meter.split('/').map(Number), compound=bt===8, unit=compound?18:12, barLen=compound?36:nb*12;
@@ -4901,8 +4960,9 @@ function rhythmLevelXml(o){
     }
     if(RH_NEED[L-1](specs)) break;
   }
-  const bpm=o.bpm||RH_LEVELS[L-1].bpm;
-  return rgScoreXml(bars, {midi:o.midi, beats:nb, beatType:bt, bpm, title:'Rhythm', composer:'Level '+L+' · '+RH_LEVELS[L-1].name});
+  const bpm=o.bpm||sp.bpm, tune=sp.stage ? rhMelody(bars, sp, o.seed) : null;
+  return rgScoreXml(bars, {midi:o.midi, beats:nb, beatType:bt, bpm, title:'Rhythm', composer:'Level '+sp.L+' · '+sp.name,
+    melodic:!!tune, fifths:tune?tune.key.fifths:0, clef:tune?tune.clef:null});
 }
 /* ===================== SCALES & CHORDS: building the music ===================== */
 // Scales and chords are worked out from interval formulas, spelled letter by letter (each scale step takes the next
@@ -4982,77 +5042,95 @@ function scTriads(key, oct0){
 }
 // A scale or the key's chords as MusicXML on a grand staff (or one staff for one hand).
 // o: key (circle position 0..11), mode 'major'|'minor', what 'scale'|'chords', type (minor: 'natural'|'harmonic'|'melodic'),
-// octaves 1..4, hands 'both'|'R'|'L'. Up and down, always 4 bars of 4/4: crotchets, quavers, triplets or semiquavers.
+// octaves 1..6, hands 'both'|'R'|'L'. Up and down, always 4 bars of 4/4 with as many notes to a beat as octaves
+// (crotchets, quavers, triplets, semiquavers, quintuplets, sextuplets).
 // Fingering on every note, the right hand's stems down and the left hand's up so the fingers sit clear of the beams.
-// Over 2 octaves each staff changes clef as the hand passes middle C, and the top notes go under an 8va.
+// Over 2 octaves each staff changes clef as the hand passes middle C, the top notes go under an 8va and the bottom
+// ones under an 8vb.
+// Starting octave of each hand: the left hand an octave below the right; 5 and 6 octaves start as low as the
+// piano (A0 to C8) allows. null when the scale doesn't fit on the keyboard.
+function scOctaves(o){
+  const key=scKey(o.key,o.mode), n=o.octaves||1, both=o.hands!=='R'&&o.hands!=='L';
+  const ton=oc=>12*(oc+1)+SC_NAT[key.L]+key.a;
+  if(o.what==='chords' || n<=3) return {R:4, L:3};
+  if(n===4) return {R:3, L:2};
+  let lo=0; while(ton(lo)<21) lo++;
+  const R=both?lo+1:lo, L=lo;
+  if(ton(o.hands==='L'?L:R)+12*n>108) return null;
+  return {R, L};
+}
 function scaleXml(o){
   o=Object.assign({key:0, mode:'major', what:'scale', type:'natural', octaves:1, hands:'both'}, o||{});
-  const key=scKey(o.key, o.mode), minor=key.minor, D=12;
+  if(o.what!=='chords' && !scOctaves(o)) o.octaves=5;   // 6 octaves for both hands only fit in a few keys
+  const key=scKey(o.key, o.mode), minor=key.minor, Q=60, BAR=4*Q, D=Q;
   const up=minor ? SC_STEPS[o.type==='harmonic'?'harmonic':o.type==='melodic'?'melodic':'natural'] : SC_STEPS.major;
   const down=minor && o.type==='melodic' ? SC_STEPS.natural : up;   // melodic minor comes down as the natural minor
   const hands=o.hands==='R'?['R']:o.hands==='L'?['L']:['R','L'];
-  const octOf=h=>o.what!=='chords' && o.octaves>=4 ? (h==='R'?3:2) : (h==='R'?4:3);
+  const startOct=scOctaves(o), octOf=h=>startOct[h];
   // Each hand: a list of events {dur, notes:[{L,a,oct,midi,finger}], roman?, name?}
   const voice={};
   if(o.what==='chords'){
     for(const h of hands){
-      voice[h]=scTriads(key, octOf(h)).map(c=>({dur:24, notes:c.notes.map((n,i)=>Object.assign({},n,{finger:h==='R'?[1,3,5][i]:[5,3,1][i]})), roman:c.roman, name:c.name}));
+      voice[h]=scTriads(key, octOf(h)).map(c=>({dur:2*Q, notes:c.notes.map((n,i)=>Object.assign({},n,{finger:h==='R'?[1,3,5][i]:[5,3,1][i]})), roman:c.roman, name:c.name}));
     }
   } else {
-    const top=7*o.octaves, dur={1:12,2:6,3:4,4:3}[o.octaves]||12;
+    const top=7*o.octaves, dur=Q/o.octaves;
     for(const h of hands){
       const asc=[]; for(let k=0;k<=top;k++) asc.push(scNote(key, up, k, octOf(h)));
       const fing=scFingers(asc.map(n=>n.midi), h, top);
       const ev=[];
       for(let k=0;k<=top;k++) ev.push({dur, notes:[Object.assign({},asc[k],{finger:fing[k]})]});
-      for(let k=top-1;k>=0;k--) ev.push({dur:k===0?24:dur, notes:[Object.assign({},scNote(key, down, k, octOf(h)),{finger:fing[k]})]});
+      for(let k=top-1;k>=0;k--) ev.push({dur:k===0?2*Q:dur, notes:[Object.assign({},scNote(key, down, k, octOf(h)),{finger:fing[k]})]});
       voice[h]=ev;
     }
   }
   // Clef and 8va for each note of a long scale (with a little give, so a clef doesn't flip back and forth)
   const wide=o.what!=='chords' && o.octaves>=3, startClef={};
   for(const h of hands){
-    let c=null, va=false; const ev=voice[h];
+    let c=null, va=false, vb=false; const ev=voice[h];
     ev.forEach((e,i)=>{
       const m=e.notes[0].midi;
-      if(!wide){ e.clef=h==='R'?'G':'F'; e.va=false; }
+      if(!wide){ e.clef=h==='R'?'G':'F'; e.va=false; e.vb=false; }
       else {
         c = c===null ? (m>=60?'G':'F') : c==='F' ? (m>=64?'G':'F') : (m<60?'F':'G');
         va = c==='G' && (va ? m>=83 : m>=84);
-        e.clef=c; e.va=va;
+        vb = c==='F' && (vb ? m<=36 : m<36);
+        e.clef=c; e.va=va; e.vb=vb;
       }
       if(i===0) startClef[h]=e.clef;
     });
-    ev.forEach((e,i)=>{ e.vaEnd=e.va && !(ev[i+1]&&ev[i+1].va); });
+    ev.forEach((e,i)=>{ e.vaEnd=e.va && !(ev[i+1]&&ev[i+1].va); e.vbEnd=e.vb && !(ev[i+1]&&ev[i+1].vb); });
     if(ev[0]) ev[0].firstTri=true;
   }
-  // Into bars of 48
+  // Into bars
   const bars=[];
   for(const h of hands){
     let bar=0, pos=0;
-    for(const e of voice[h]){ ((bars[bar]=bars[bar]||{})[h]=bars[bar][h]||[]).push(Object.assign({pos},e)); pos+=e.dur; if(pos>=48){ bar++; pos=0; } }
+    for(const e of voice[h]){ ((bars[bar]=bars[bar]||{})[h]=bars[bar][h]||[]).push(Object.assign({pos},e)); pos+=e.dur; if(pos>=BAR){ bar++; pos=0; } }
   }
   const STEP_ACC={'2':'double-sharp','1':'sharp','0':'natural','-1':'flat','-2':'flat-flat'};
-  const TYPE={3:'16th',4:'eighth',6:'eighth',12:'quarter',24:'half'};
+  // Note value and tuplet for each length: [type, notes in the tuplet, in the time of]
+  const TYPE={[2*Q]:['half'], [Q]:['quarter'], [Q/2]:['eighth'], [Q/3]:['eighth',3,2], [Q/4]:['16th'], [Q/5]:['16th',5,4], [Q/6]:['16th',6,4]};
   const both=hands.length===2;
   const noteXml=(n,e,h,first,accNow,beam)=>{
     let x='<note>'+(first?'':'<chord/>')+'<pitch><step>'+SC_LETTERS[n.L]+'</step>'+(n.a?'<alter>'+n.a+'</alter>':'')+'<octave>'+n.oct+'</octave></pitch>';
-    x+='<duration>'+e.dur+'</duration><voice>'+(h==='R'?1:5)+'</voice><type>'+TYPE[e.dur]+'</type>';
-    const k=n.L+'/'+(n.oct-(e.va?1:0)), cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);   // as written, under any 8va
+    x+='<duration>'+e.dur+'</duration><voice>'+(h==='R'?1:5)+'</voice><type>'+TYPE[e.dur][0]+'</type>';
+    const tu=TYPE[e.dur][1], sixteenth=TYPE[e.dur][0]==='16th';
+    const k=n.L+'/'+(n.oct-(e.va?1:0)+(e.vb?1:0)), cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);   // as written, under any 8va
     if(cur!==n.a){ x+='<accidental>'+STEP_ACC[n.a]+'</accidental>'; accNow.set(k,n.a); }
-    if(e.dur===4) x+='<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
+    if(tu) x+='<time-modification><actual-notes>'+tu+'</actual-notes><normal-notes>'+TYPE[e.dur][2]+'</normal-notes></time-modification>';
     x+='<stem>'+(h==='R'?'down':'up')+'</stem>';
     if(both) x+='<staff>'+(h==='R'?1:2)+'</staff>';
-    if(beam && first) x+='<beam number="1">'+beam+'</beam>'+(e.dur===3?'<beam number="2">'+beam+'</beam>':'');
-    // Triplets: the 3 is shown on the first beat only, as scale books do
-    const tup=e.dur===4 && beam==='begin' ? '<tuplet type="start" bracket="no"'+(e.firstTri?'':' show-number="none"')+'/>' : e.dur===4 && beam==='end' ? '<tuplet type="stop"/>' : '';
+    if(beam && first) x+='<beam number="1">'+beam+'</beam>'+(sixteenth?'<beam number="2">'+beam+'</beam>':'');
+    // Triplets and the like: the number is shown on the first beat only, as scale books do
+    const tup=tu && beam==='begin' ? '<tuplet type="start" bracket="no"'+(e.firstTri?'':' show-number="none"')+'/>' : tu && beam==='end' ? '<tuplet type="stop"/>' : '';
     x+='<notations>'+(first?tup:'')+'<technical><fingering>'+n.finger+'</fingering></technical></notations>';
     if(first && e.roman && (h==='L' || !hands.includes('L'))) x+='<lyric number="1" placement="below"><syllabic>single</syllabic><text>'+e.roman+'</text></lyric>';
     return x+'</note>';
   };
   const clefXml=c=>c==='G'?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>';
-  const curClef=Object.assign({},startClef), curVa={};
-  const tempo=o.what==='chords'?72:({1:84,2:72,3:66,4:60}[o.octaves]||72);
+  const curClef=Object.assign({},startClef), curVa={}, curVb={};
+  const tempo=o.what==='chords'?72:({1:84,2:72,3:66,4:60,5:50,6:44}[o.octaves]||72);
   const measures=bars.map((b,i)=>{
     let x='<measure number="'+(i+1)+'">';
     if(i===0){
@@ -5061,19 +5139,21 @@ function scaleXml(o){
       x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+tempo+'</per-minute></metronome></direction-type>'+(both?'<staff>1</staff>':'')+'<sound tempo="'+tempo+'"/></direction>';
     }
     hands.forEach((h,hi)=>{
-      if(hi>0) x+='<backup><duration>48</duration></backup>';
+      if(hi>0) x+='<backup><duration>'+BAR+'</duration></backup>';
       const accNow=new Map(), evs=b[h]||[];
       const sn=both?(h==='R'?1:2):1;
       evs.forEach((e,j)=>{
         if(e.clef!==curClef[h]){ x+='<attributes><clef'+(both?' number="'+sn+'"':'')+'>'+clefXml(e.clef)+'</clef></attributes>'; curClef[h]=e.clef; }
+        if(e.vb && !curVb[h]){ x+='<direction placement="below"><direction-type><octave-shift type="up" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVb[h]=true; }
         if(e.va && !curVa[h]){ x+='<direction placement="above"><direction-type><octave-shift type="down" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVa[h]=true; }
         // Chord names above the right hand
         if(e.name && (h==='R' || !hands.includes('R'))) x+='<direction placement="above"><direction-type><words>'+e.name+'</words></direction-type>'+(both?'<staff>1</staff>':'')+'</direction>';
         // Quavers, triplets and semiquavers beamed a beat at a time (every beat is full)
         let beam=null;
-        if(e.dur<12){ const b0=e.pos-e.pos%12; beam=e.pos===b0?'begin':e.pos+e.dur>=b0+12?'end':'continue'; }
+        if(e.dur<Q){ const b0=e.pos-e.pos%Q; beam=e.pos===b0?'begin':e.pos+e.dur>=b0+Q?'end':'continue'; }
         e.notes.forEach((n,k)=>{ x+=noteXml(n,e,h,k===0,accNow,beam); });
         if(e.vaEnd){ x+='<direction placement="above"><direction-type><octave-shift type="stop" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVa[h]=false; }
+        if(e.vbEnd){ x+='<direction placement="below"><direction-type><octave-shift type="stop" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVb[h]=false; }
       });
     });
     if(i===bars.length-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';
@@ -5092,7 +5172,7 @@ function scSub(o){
   const h=o.hands==='R'?'right hand':o.hands==='L'?'left hand':'both hands';
   return o.what==='chords' ? h : o.octaves+' octave'+(o.octaves>1?'s':'')+' · '+h;
 }
-window.FermataScales={xml:scaleXml, key:scKey, note:scNote, fingers:scFingers, triads:scTriads, steps:SC_STEPS, sigNotes:scSigNotes};
+window.FermataScales={fits:o=>!!scOctaves(o), xml:scaleXml, key:scKey, note:scNote, fingers:scFingers, triads:scTriads, steps:SC_STEPS, sigNotes:scSigNotes};
 
 // A take as a WAV file (16-bit mono), so it can be played back and saved like a recording
 function rgWav(samples, sampleRate){
@@ -5106,7 +5186,7 @@ function rgWav(samples, sampleRate){
   return new Blob([buf],{type:'audio/wav'});
 }
 // For the tests: the listening and scoring functions only (nothing that touches the page)
-window.FermataRhythm={levelXml:rhythmLevelXml, rhLevels:RH_LEVELS, detectOnsets, yinPitch, noteEvidence:rgNoteEvidence, checkNote:rgCheckNote, clickGate:rgClickGate, calibrate:rgCalibrate,
+window.FermataRhythm={levelXml:rhythmLevelXml, rhLevels:RH_LEVELS, rhSpec, rhMax:RH_MAX, detectOnsets, yinPitch, noteEvidence:rgNoteEvidence, checkNote:rgCheckNote, clickGate:rgClickGate, calibrate:rgCalibrate,
   expected:rgExpected, scoreTake, weakest:rgWeakest, exerciseXml:rhythmExerciseXml, wav:rgWav, levels:RG_LEVELS, clickHz:RG_CLICK_HZ};
 
 /* ============================================================================================================
@@ -5600,6 +5680,10 @@ function scUi(){
   const chords=$('scWhat').value==='chords';
   $('scTypeWrap').hidden=!k.minor || chords;
   $('scOctWrap').hidden=chords;
+  // 6 octaves with both hands an octave apart only fit on the piano in a few keys
+  const six=$('scOct').querySelector('option[value="6"]'), fits6=!!scOctaves(Object.assign(scChoice(),{octaves:6}));
+  six.disabled=!fits6; six.textContent=fits6?'6 octaves':'6 octaves (one hand in this key)';
+  if(!fits6 && $('scOct').value==='6') $('scOct').value='5';
   $('scOpen').textContent='Open '+scTitle(scChoice());
   scDrawCircle();
 }
@@ -5636,7 +5720,7 @@ $('scOpen').onclick=async ()=>{
 };
 
 /* ===================== RHYTHM PAGE ===================== */
-// Its own page (the Rhythm button in the library header). A short random rhythm at one of 12 levels, shown on the sheet
+// Its own page (the Rhythm button in the library header). A short random rhythm at one of 100 levels, shown on the sheet
 // with the counting under it. You play it yourself with the metronome (nothing is recorded) or hear it first; Loop keeps
 // it going. After a couple of times through: Nailed it / Again; three Nailed its in a row suggest the next level.
 // "Check me" is the rhythm game: it listens with the microphone and scores a take of this rhythm.
@@ -5644,15 +5728,15 @@ $('scOpen').onclick=async ()=>{
 const RH={on:false, level:1, seed:1, bpm:null, loop:true, flash:false, mode:null, lastMode:'along', raf:0, passes:0, lastT:0, beat:-1, streak:0};
 const rhNewSeed=()=>1+Math.floor(Math.random()*9999);
 function rhPrefs(){
-  RH.level=Math.max(1,Math.min(12,parseInt(readPref('md-rh-level'),10)||1));
+  RH.level=Math.max(1,Math.min(RH_MAX,parseInt(readPref('md-rh-level'),10)||1));
   RH.seed=parseInt(readPref('md-rh-seed'),10)||rhNewSeed();
   RH.loop=readPref('md-rh-loop')!=='0'; RH.flash=readPref('md-rh-flash')==='1';
 }
 function rhUi(){
-  const L=RH.level, lv=RH_LEVELS[L-1];
+  const L=RH.level, lv=rhSpec(L);
   $('rhLevel').value=String(L);
-  $('rhLevelName').textContent='Level '+L+' of 12 · '+lv.name;
-  $('rhEasier').disabled=L<=1; $('rhHarder').disabled=L>=12;
+  $('rhLevelName').textContent='Level '+L+' of '+RH_MAX+' · '+lv.name;
+  $('rhEasier').disabled=L<=1; $('rhHarder').disabled=L>=RH_MAX;
   $('rhSeed').value=String(RH.seed);
   $('rhAlong').textContent=RH.mode==='along'?'Stop':'Metronome';
   $('rhHear').textContent=RH.mode==='hear'?'Stop':'Hear it';
@@ -5662,10 +5746,10 @@ function rhUi(){
 // Show the rhythm for the current level and number (the tempo carries over unless the level changed)
 async function rhLoad(){
   rhStop(false);
-  const L=RH.level, bpm=RH.bpm||RH_LEVELS[L-1].bpm; RH.bpm=bpm;
+  const L=RH.level, bpm=RH.bpm||rhSpec(L).bpm; RH.bpm=bpm;
   writePref('md-rh-level',String(L)); writePref('md-rh-seed',String(RH.seed));
   const xml=rhythmLevelXml({level:L, seed:RH.seed, bpm});
-  const it={id:'rh'+Date.now().toString(36), temp:true, rhythm:true, kind:'musicxml', title:'Rhythm', composer:'Level '+L+' · '+RH_LEVELS[L-1].name,
+  const it={id:'rh'+Date.now().toString(36), temp:true, rhythm:true, kind:'musicxml', title:'Rhythm', composer:'Level '+L+' · '+rhSpec(L).name,
     level:'', file:new Blob([xml],{type:'text/plain'}), fileName:'rhythm.musicxml', createdAt:Date.now(), hasMidi:false, notes:''};
   $('rhRate').hidden=true; $('rhMsg').textContent='';
   rhUi();
@@ -5750,14 +5834,15 @@ function rhTick(){
 }
 // Leaving the page (back to the library)
 function rhLeave(){ rhStop(false); RH.on=false; document.body.classList.remove('rhythm-on'); $('rhPanel').hidden=true; $('rhSuggest').hidden=true; $('rhRate').hidden=true; }
-// Level, as a group of the rhythm game's four (for how close a note must be in Check me): ±150 / 100 / 70 / 50 ms
-const rhGroup=L=>L<=3?0:L<=6?1:L<=9?2:3;
+// Level, as a group of the rhythm game's four (for how close a note must be in Check me): ±150 / 100 / 70 / 50 ms,
+// by the level's rhythm
+const rhGroup=L=>{ const r=rhSpec(L).r; return r<=3?0:r<=6?1:r<=9?2:3; };
 function rhSetLevel(L){
-  L=Math.max(1,Math.min(12,L)); if(L===RH.level) { rhUi(); return; }
+  L=Math.max(1,Math.min(RH_MAX,L)); if(L===RH.level) { rhUi(); return; }
   RH.level=L; RH.bpm=null; RH.streak=0; $('rhSuggest').hidden=true; rhLoad();
 }
 $('rhBtn').onclick=()=>{ rhPrefs(); RH.bpm=null; RH.streak=0; $('rhSuggest').hidden=true; rhLoad(); };
-$('rhLevel').addEventListener('input',()=>{ const L=+$('rhLevel').value; $('rhLevelName').textContent='Level '+L+' of 12 · '+RH_LEVELS[L-1].name; });
+$('rhLevel').addEventListener('input',()=>{ const L=+$('rhLevel').value; $('rhLevelName').textContent='Level '+L+' of '+RH_MAX+' · '+rhSpec(L).name; });
 $('rhLevel').addEventListener('change',()=>rhSetLevel(+$('rhLevel').value));
 $('rhEasier').onclick=()=>rhSetLevel(RH.level-1);
 $('rhHarder').onclick=()=>rhSetLevel(RH.level+1);
@@ -5778,8 +5863,8 @@ $('rhCheck').onclick=()=>{
 $('rhNailed').onclick=()=>{
   RH.streak++; $('rhRate').hidden=true;
   if(RH.streak>=3){
-    const up=RH.level<12;
-    $('rhSuggestMsg').textContent=up ? 'Nailed it 3 times in a row. Try level '+(RH.level+1)+': '+RH_LEVELS[RH.level].name.toLowerCase()+'?' : 'Nailed it 3 times in a row at the top level.';
+    const up=RH.level<RH_MAX, nx=up&&rhSpec(RH.level+1);
+    $('rhSuggestMsg').textContent=up ? 'Nailed it 3 times in a row. Try level '+nx.L+': '+(nx.stage?nx.name:nx.name.toLowerCase())+'?' : 'Nailed it 3 times in a row at the top level.';
     $('rhUp').hidden=!up; $('rhSuggest').hidden=false;
   }
   // A new rhythm at the same level, at the same tempo

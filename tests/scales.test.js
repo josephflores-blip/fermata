@@ -18,7 +18,8 @@ test('Every key and scale: right notes, one of each letter, the key signature, f
     const S = window.FermataScales, out = [];
     const STEPS = { major: [0, 2, 4, 5, 7, 9, 11], natural: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], melodic: [0, 2, 3, 5, 7, 9, 11] };
     for (let key = 0; key < 12; key++) for (const [mode, type] of [['major', 'natural'], ['minor', 'natural'], ['minor', 'harmonic'], ['minor', 'melodic']])
-      for (const octaves of [1, 2, 3, 4]) for (const hands of ['both', 'R', 'L']) {
+      for (const octaves of [1, 2, 3, 4, 5, 6]) for (const hands of ['both', 'R', 'L']) {
+        if (!S.fits({ key, mode, octaves, hands })) continue;
         const xml = S.xml({ key, mode, type, octaves, hands });
         const doc = new DOMParser().parseFromString(xml, 'application/xml');
         if (doc.querySelector('parsererror')) { out.push({ key, mode, type, error: 'parse' }); continue; }
@@ -34,10 +35,10 @@ test('Every key and scale: right notes, one of each letter, the key signature, f
           up.forEach((p, k) => { if (p.midi - up[0].midi !== steps[k % 7] + 12 * Math.floor(k / 7)) res.problems.push('up ' + k); });
           down.forEach((p, j) => { const k = top - j; if (p.midi - up[0].midi !== dsteps[k % 7] + 12 * Math.floor(k / 7)) res.problems.push('down ' + k); });
           up.slice(1).forEach((p, k) => { if (p.l !== (up[k].l + 1) % 7) res.problems.push('letters'); });
-          ps.forEach(p => { if (!(p.f >= 1 && p.f <= 5)) res.problems.push('finger'); if (p.a === -2) res.problems.push('double flat'); if (p.a === 2) res.dsharp = true; });
+          ps.forEach(p => { if (!(p.f >= 1 && p.f <= 5)) res.problems.push('finger'); if (p.a === -2) res.problems.push('double flat'); if (p.midi < 21 || p.midi > 108) res.problems.push('off the keyboard'); if (p.a === 2) res.dsharp = true; });
           // Accidentals: none on notes that match the key signature in a fresh bar
           const sum = [...doc.querySelectorAll('measure')].map(m => [...m.querySelectorAll('note')].filter(n => !st || n.querySelector('staff').textContent === st).reduce((s, n) => s + (n.querySelector('chord') ? 0 : +n.querySelector('duration').textContent), 0));
-          if (sum.some(x => x !== 48)) res.problems.push('bars ' + sum);
+          if (sum.some(x => x !== 240)) res.problems.push('bars ' + sum);
           res.start = res.start || [];
           res.start.push(up[0].o);
         }
@@ -116,6 +117,10 @@ test('Scales & Chords page: circle of fifths, a scale and chords open in the vie
   await page.click('.sckey[data-i="2"][data-m="major"]');
   assert.equal(await page.textContent('#scSel'), 'D major · 2 sharps: F♯ C♯ · relative minor: B minor');
   assert.equal(await page.isVisible('#scTypeWrap'), false, 'no minor choice for a major key');
+  assert.equal(await page.$eval('#scOct option[value="6"]', o => o.disabled), true, '6 octaves of D with both hands would run off the piano');
+  await page.click('.sckey[data-i="0"][data-m="major"]');
+  assert.equal(await page.$eval('#scOct option[value="6"]', o => o.disabled), false, '6 octaves of C fit');
+  await page.click('.sckey[data-i="2"][data-m="major"]');
   await page.selectOption('#scOct', '2');
   assert.equal(await page.textContent('#scOpen'), 'Open D major scale');
   await page.click('#scOpen');
