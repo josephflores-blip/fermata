@@ -219,6 +219,24 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .rgstrip .near,.rglegend .near{fill:#D99A1E;color:#D99A1E}
 .rgstrip .wrong{fill:none;stroke:var(--danger);stroke-width:2}
 .rgstrip .miss{stroke:var(--danger);stroke-width:2;fill:none}
+/* ---------- Scales & Chords ---------- */
+.scpanel{max-width:520px}
+.sccircle svg{display:block;width:min(100%,300px);margin:4px auto 6px}
+.sckey path{fill:var(--card,#fff);stroke:var(--line);stroke-width:1.2;cursor:pointer}
+.sckey.min path{fill:var(--bg,#F1F3F7)}
+.sckey text{font-size:14px;text-anchor:middle;fill:var(--ink,#1B2333);pointer-events:none;font-weight:600}
+.sckey.min text{font-size:12px;font-weight:500}
+.sckey:hover path,.sckey:focus path{fill:var(--accent-soft)}
+.sckey:focus{outline:none}
+.sckey.on path{fill:var(--accent)}
+.sckey.on text{fill:#fff}
+.sccenter{font-size:26px;text-anchor:middle;fill:var(--ink,#1B2333);font-weight:700}
+.sccenter2{font-size:12px;text-anchor:middle;fill:var(--muted)}
+.scsel{text-align:center;margin:0 0 10px;font-weight:600}
+.scwhy{margin:10px 0;font-size:.95rem}
+.scwhy summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:32px}
+.scwhy p{margin:.5em 0;color:var(--muted)}
+.scpanel [hidden]{display:none!important}
 /* ---------- Rhythm page ---------- */
 .rhpanel{display:flex;flex-direction:column;gap:8px;padding:8px 10px;margin:0 -10px 8px;border-radius:12px;border-bottom:1px solid var(--line)}
 .rhpanel[hidden],.rhpanel [hidden]{display:none!important}
@@ -240,7 +258,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .top .btn.hbtn:hover{background:rgba(255,255,255,.1)}
 .addshort{display:none}
 /* A phone: room in the header for both buttons */
-@media (max-width:479.98px){ .top .mark{display:none} .top .bar{gap:8px} .addlong{display:none} .addshort{display:inline} }
+@media (max-width:479.98px){ .top .mark{display:none} .top .bar{gap:8px} .addlong{display:none} .addshort{display:inline} .top .hlbl{display:none} .top .hbtn{padding-left:12px;padding-right:12px} }
 .rglegend{font-size:.8rem;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:4px}
 .rglegend .wrong,.rglegend .miss{color:var(--danger)}
 .rgbox{position:absolute;pointer-events:none;border-radius:3px}
@@ -465,9 +483,13 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div>
     <h1 class="brand">Fermata<small>Your piano library</small></h1>
     <div class="spacer"></div>
-    <button class="btn hbtn" id="rhBtn" type="button" title="Practise reading and playing rhythms">
+    <button class="btn hbtn" id="scBtn" type="button" aria-label="Scales and chords" title="Scales and chords in every key">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h4v-4h4v-4h4V8h4V4"/></svg>
+      <span class="hlbl">Scales &amp; Chords</span>
+    </button>
+    <button class="btn hbtn" id="rhBtn" type="button" aria-label="Rhythm" title="Practise reading and playing rhythms">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 4v11.2A3 3 0 1 0 11 18V8h6v5.2A3 3 0 1 0 19 16V4z"/></svg>
-      Rhythm
+      <span class="hlbl">Rhythm</span>
     </button>
     <button class="btn primary" id="addBtn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -843,6 +865,30 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   </div>
 </div>
 <!-- Rhythm game: set-up, calibration and results -->
+<div class="scrim" id="scScrim">
+  <div class="panel rgpanel scpanel" role="dialog" aria-modal="true" aria-labelledby="scTitle">
+    <h2 id="scTitle">Scales &amp; Chords</h2>
+    <div class="sccircle" id="scCircle"></div>
+    <p class="scsel" id="scSel" aria-live="polite"></p>
+    <div class="row2">
+      <div class="field"><label for="scWhat">Show</label>
+        <select id="scWhat"><option value="scale">The scale</option><option value="chords">Chords in the key</option></select></div>
+      <div class="field" id="scTypeWrap"><label for="scType">Minor scale</label>
+        <select id="scType"><option value="natural">Natural</option><option value="harmonic">Harmonic</option><option value="melodic">Melodic</option></select></div>
+    </div>
+    <div class="row2">
+      <div class="field" id="scOctWrap"><label for="scOct">Octaves</label>
+        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option></select></div>
+      <div class="field"><label for="scHands">Hands</label>
+        <select id="scHands"><option value="both">Both hands</option><option value="R">Right hand</option><option value="L">Left hand</option></select></div>
+    </div>
+    <details class="scwhy"><summary>Why do keys exist?</summary>
+      <p>A key is the family of notes a piece mostly uses, built around one home note. Every major scale follows the same pattern of steps: whole, whole, half, whole, whole, whole, half. Start that pattern on a different note and some sharps or flats are needed to keep it, so each key has its own set.</p>
+      <p>The key signature lists them once at the start of each line instead of on every note. Keys next to each other on the circle share all but one note, which is why music moves between them so easily. Each major key has a relative minor (inside the circle) with the same notes and signature, just a different home note. Changing key also moves a tune higher or lower to suit a voice or an instrument.</p>
+    </details>
+    <div class="actions"><button class="btn" id="scClose" type="button">Close</button><button class="btn primary" id="scOpen" type="button">Open</button></div>
+  </div>
+</div>
 <div class="scrim" id="rgScrim">
   <div class="panel rgpanel" role="dialog" aria-modal="true" aria-labelledby="rgTitle">
     <div id="rgSetup">
@@ -3445,7 +3491,7 @@ async function showSheet(token, generated){
     // Lay the music out for the width it's shown at (a phone gets fewer bars per line at full size rather
     // than a shrunken desktop page), at the chosen size
     token.layoutW=sheetWidth();
-    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noTitle:!!it.rhythm, noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:!!it.rhythm||readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noTitle:!!it.rhythm || (!!it.scale && token.layoutW<600), noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:namesMode()==='off'?null:namesMode(), counting:!!it.rhythm||readPref('md-counting')==='1', hideFingering:!generated&&readPref('md-finger')==='0'}:null, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -4854,6 +4900,167 @@ function rhythmLevelXml(o){
   const bpm=o.bpm||RH_LEVELS[L-1].bpm;
   return rgScoreXml(bars, {midi:o.midi, beats:nb, beatType:bt, bpm, title:'Rhythm', composer:'Level '+L+' · '+RH_LEVELS[L-1].name});
 }
+/* ===================== SCALES & CHORDS: building the music ===================== */
+// Scales and chords are worked out from interval formulas, spelled letter by letter (each scale step takes the next
+// letter name, so there's one of each letter per octave), with the key's signature and standard fingering.
+const SC_LETTERS='CDEFGAB', SC_NAT=[0,2,4,5,7,9,11];
+// Keys round the circle of fifths: [major tonic letter, alter, minor tonic letter, alter]; position i has i sharps
+// (i up to 6) or 12-i flats. F♯ major (6 sharps) and E♭ minor (6 flats) share the bottom.
+const SC_KEYS=[['C',0,'A',0],['G',0,'E',0],['D',0,'B',0],['A',0,'F',1],['E',0,'C',1],['B',0,'G',1],['F',1,'E',-1],['D',-1,'B',-1],['A',-1,'F',0],['E',-1,'C',0],['B',-1,'G',0],['F',0,'D',0]];
+const SC_FIFTHS=[[0,0],[1,1],[2,2],[3,3],[4,4],[5,5],[6,-6],[-5,-5],[-4,-4],[-3,-3],[-2,-2],[-1,-1]];   // [major, minor]
+const SC_STEPS={major:[0,2,4,5,7,9,11], natural:[0,2,3,5,7,8,10], harmonic:[0,2,3,5,7,8,11], melodic:[0,2,3,5,7,9,11]};
+const scAcc=a=>a===2?'𝄪':a===1?'♯':a===-1?'♭':a===-2?'𝄫':'';
+const scName=(L,a)=>L+scAcc(a);
+// The key at circle position i, mode 'major' or 'minor': {letter index, alter, fifths, name}
+function scKey(i, mode){
+  const k=SC_KEYS[((i%12)+12)%12], minor=mode==='minor';
+  const L=SC_LETTERS.indexOf(minor?k[2]:k[0]), a=minor?k[3]:k[1];
+  return {L, a, fifths:SC_FIFTHS[((i%12)+12)%12][minor?1:0], minor, name:scName(SC_LETTERS[L],a)+(minor?' minor':' major')};
+}
+// The sharps or flats of a key signature, in order
+function scSigNotes(fifths){
+  const order=fifths>0?'FCGDAEB':'BEADGCF';
+  return [...order.slice(0,Math.abs(fifths))].map(l=>scName(l,fifths>0?1:-1));
+}
+const scSigAlter=(fifths,L)=>{ const l=SC_LETTERS[L]; if(fifths>0) return 'FCGDAEB'.indexOf(l)<fifths?1:0; if(fifths<0) return 'BEADGCF'.indexOf(l)<-fifths?-1:0; return 0; };
+// Scale step k (0 = the tonic, 7 = an octave up…) as a spelled note {L, a, oct, midi}, from the tonic in octave oct0
+function scNote(key, steps, k, oct0){
+  const i=((k%7)+7)%7, o=Math.floor(k/7), L=(key.L+i)%7;
+  const octave=oct0+o+Math.floor((key.L+i)/7);
+  const midi=12*(oct0+1)+SC_NAT[key.L]+key.a+steps[i]+12*o;
+  return {L, a:midi-(12*(octave+1)+SC_NAT[L]), oct:octave, midi};
+}
+const scBlack=midi=>[1,3,6,8,10].includes(((midi%12)+12)%12);
+// Fingering for one octave of a scale, per step (0..6), for a hand: the thumbs go on two white keys, with groups of 3
+// and 4 fingers between them. A thumb on the tonic is preferred, and a thumb just after a black key (right hand,
+// going up) or just before one (left hand), where passing over is easy. Gives the standard fingerings, e.g. right hand
+// C 123 1234 5, F 1234 123 4, B♭ 4 123 1234, left hand C 54321 321, B 4321 4321.
+function scFingerCycle(midis, hand){
+  const black=midis.map(scBlack); let best=null;
+  for(let i=0;i<7;i++) for(let j=i+3;j<=i+4 && j<7;j++){
+    let score=black[i]||black[j] ? -100 : 0;
+    for(const t of [i,j]) score+=hand==='R' ? (black[(t+6)%7]?2:0) : (black[(t+1)%7]?2:0);
+    if(i===0) score+=5;   // a white tonic: the hand starts there
+    // When both work equally: right hand 3 fingers first from the tonic, left hand 4 first
+    if(i===0) score+=(hand==='R' ? (j===3) : (j===4)) ? 0.5 : 0;
+    if(!best || score>best.score) best={score, t:[i,j]};
+  }
+  const [t1,t2]=best.t, cyc=new Array(7);
+  for(let d=0;d<7;d++){
+    if(hand==='R'){ const from=((d-t1+7)%7)<((d-t2+7)%7)?t1:t2; cyc[d]=1+((d-from+7)%7); }
+    else { const to=((t1-d+7)%7)<((t2-d+7)%7)?t1:t2; cyc[d]=1+((to-d+7)%7); }
+  }
+  return cyc;
+}
+// Fingers for steps 0..top of an ascending scale: the cycle, with the end the hand finishes on (right hand's top
+// note, left hand's bottom note) given the next finger instead of a thumb
+function scFingers(midis, hand, top){
+  const cyc=scFingerCycle(midis.slice(0,7), hand), f=[];
+  for(let k=0;k<=top;k++) f.push(cyc[k%7]);
+  if(hand==='R' && f[top]===1) f[top]=Math.min(5,f[top-1]+1);
+  if(hand==='L' && f[0]===1) f[0]=Math.min(5,f[1]+1);
+  return f;
+}
+// Diatonic triads of a key: [{deg, roman, name, notes (3 spelled notes, root first)}], I to vii° and I again.
+// Minor keys use the natural minor with the raised 7th in V and vii° (i ii° III iv V VI vii°).
+function scTriads(key, oct0){
+  const out=[];
+  for(let d=0;d<=7;d++){
+    const steps=key.minor ? ((d%7)===4||(d%7)===6 ? SC_STEPS.harmonic : SC_STEPS.natural) : SC_STEPS.major;
+    const notes=[d,d+2,d+4].map(k=>scNote(key, steps, k, oct0));
+    const third=notes[1].midi-notes[0].midi, fifth=notes[2].midi-notes[0].midi;
+    const q=fifth===6?'dim':fifth===8?'aug':third===3?'min':'maj';
+    const R=['I','II','III','IV','V','VI','VII'][d%7];
+    const roman=q==='maj'?R : q==='aug'?R+'+' : q==='dim'?R.toLowerCase()+'°' : R.toLowerCase();
+    out.push({deg:d, roman, quality:q, name:scName(SC_LETTERS[notes[0].L],notes[0].a)+(q==='min'?'m':q==='dim'?'dim':q==='aug'?'aug':''), notes});
+  }
+  return out;
+}
+// A scale or the key's chords as MusicXML on a grand staff (or one staff for one hand).
+// o: key (circle position 0..11), mode 'major'|'minor', what 'scale'|'chords', type (minor: 'natural'|'harmonic'|'melodic'),
+// octaves 1|2, hands 'both'|'R'|'L'. Up and down, 4 bars of 4/4, fingering on every note.
+function scaleXml(o){
+  o=Object.assign({key:0, mode:'major', what:'scale', type:'natural', octaves:1, hands:'both'}, o||{});
+  const key=scKey(o.key, o.mode), minor=key.minor, D=12;
+  const up=minor ? SC_STEPS[o.type==='harmonic'?'harmonic':o.type==='melodic'?'melodic':'natural'] : SC_STEPS.major;
+  const down=minor && o.type==='melodic' ? SC_STEPS.natural : up;   // melodic minor comes down as the natural minor
+  const hands=o.hands==='R'?['R']:o.hands==='L'?['L']:['R','L'];
+  const octOf=h=>h==='R'?4:3;
+  // Each hand: a list of events {dur, notes:[{L,a,oct,midi,finger}], roman?, name?}
+  const voice={};
+  if(o.what==='chords'){
+    for(const h of hands){
+      voice[h]=scTriads(key, octOf(h)).map(c=>({dur:24, notes:c.notes.map((n,i)=>Object.assign({},n,{finger:h==='R'?[1,3,5][i]:[5,3,1][i]})), roman:c.roman, name:c.name}));
+    }
+  } else {
+    const top=7*o.octaves, dur=o.octaves===2?6:12;
+    for(const h of hands){
+      const asc=[]; for(let k=0;k<=top;k++) asc.push(scNote(key, up, k, octOf(h)));
+      const fing=scFingers(asc.map(n=>n.midi), h, top);
+      const ev=[];
+      for(let k=0;k<=top;k++) ev.push({dur, notes:[Object.assign({},asc[k],{finger:fing[k]})]});
+      for(let k=top-1;k>=0;k--) ev.push({dur:k===0?24:dur, notes:[Object.assign({},scNote(key, down, k, octOf(h)),{finger:fing[k]})]});
+      voice[h]=ev;
+    }
+  }
+  // Into bars of 48
+  const bars=[];
+  for(const h of hands){
+    let bar=0, pos=0;
+    for(const e of voice[h]){ ((bars[bar]=bars[bar]||{})[h]=bars[bar][h]||[]).push(Object.assign({pos},e)); pos+=e.dur; if(pos>=48){ bar++; pos=0; } }
+  }
+  const STEP_ACC={'2':'double-sharp','1':'sharp','0':'natural','-1':'flat','-2':'flat-flat'};
+  const TYPE={6:'eighth',12:'quarter',24:'half'};
+  const both=hands.length===2;
+  const noteXml=(n,e,h,first,accNow,beam)=>{
+    let x='<note>'+(first?'':'<chord/>')+'<pitch><step>'+SC_LETTERS[n.L]+'</step>'+(n.a?'<alter>'+n.a+'</alter>':'')+'<octave>'+n.oct+'</octave></pitch>';
+    x+='<duration>'+e.dur+'</duration><voice>'+(h==='R'?1:5)+'</voice><type>'+TYPE[e.dur]+'</type>';
+    const k=n.L+'/'+n.oct, cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);
+    if(cur!==n.a){ x+='<accidental>'+STEP_ACC[n.a]+'</accidental>'; accNow.set(k,n.a); }
+    if(both) x+='<staff>'+(h==='R'?1:2)+'</staff>';
+    if(beam && first) x+='<beam number="1">'+beam+'</beam>';
+    x+='<notations><technical><fingering>'+n.finger+'</fingering></technical></notations>';
+    if(first && e.roman && (h==='L' || !hands.includes('L'))) x+='<lyric number="1" placement="below"><syllabic>single</syllabic><text>'+e.roman+'</text></lyric>';
+    return x+'</note>';
+  };
+  const clef=h=>h==='R'?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>';
+  const measures=bars.map((b,i)=>{
+    let x='<measure number="'+(i+1)+'">';
+    if(i===0){
+      x+='<attributes><divisions>'+D+'</divisions><key><fifths>'+key.fifths+'</fifths><mode>'+(minor?'minor':'major')+'</mode></key><time><beats>4</beats><beat-type>4</beat-type></time>'+
+        (both?'<staves>2</staves><clef number="1">'+clef('R')+'</clef><clef number="2">'+clef('L')+'</clef>':'<clef>'+clef(hands[0])+'</clef>')+'</attributes>';
+      x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+(o.what==='chords'?72:o.octaves===2?72:84)+'</per-minute></metronome></direction-type>'+(both?'<staff>1</staff>':'')+'<sound tempo="'+(o.what==='chords'?72:o.octaves===2?72:84)+'"/></direction>';
+    }
+    hands.forEach((h,hi)=>{
+      if(hi>0) x+='<backup><duration>48</duration></backup>';
+      const accNow=new Map(), evs=b[h]||[];
+      evs.forEach((e,j)=>{
+        // Chord names above the right hand
+        if(e.name && (h==='R' || !hands.includes('R'))) x+='<direction placement="above"><direction-type><words>'+e.name+'</words></direction-type>'+(both?'<staff>1</staff>':'')+'</direction>';
+        // Quavers beamed in pairs, a beat at a time
+        let beam=null;
+        if(e.dur===6){ const nx=evs[j+1], pv=evs[j-1]; beam=e.pos%12===0 ? (nx&&nx.dur===6&&nx.pos===e.pos+6?'begin':null) : (pv&&pv.dur===6&&pv.pos===e.pos-6?'end':null); }
+        e.notes.forEach((n,k)=>{ x+=noteXml(n,e,h,k===0,accNow,beam); });
+      });
+    });
+    if(i===bars.length-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';
+    return x+'</measure>';
+  });
+  const title=scTitle(o);
+  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><work><work-title>'+xmlEsc(title)+'</work-title></work><identification><creator type="composer">'+xmlEsc(scSub(o))+'</creator></identification>'+
+    '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'+measures.join('')+'</part></score-partwise>';
+}
+function scTitle(o){
+  const k=scKey(o.key,o.mode);
+  if(o.what==='chords') return k.name+' chords';
+  return k.minor ? k.name.replace(' minor',' '+(o.type||'natural')+' minor')+' scale' : k.name+' scale';
+}
+function scSub(o){
+  const h=o.hands==='R'?'right hand':o.hands==='L'?'left hand':'both hands';
+  return o.what==='chords' ? h : o.octaves+' octave'+(o.octaves>1?'s':'')+' · '+h;
+}
+window.FermataScales={xml:scaleXml, key:scKey, note:scNote, fingers:scFingers, triads:scTriads, steps:SC_STEPS, sigNotes:scSigNotes};
+
 // A take as a WAV file (16-bit mono), so it can be played back and saved like a recording
 function rgWav(samples, sampleRate){
   const n=samples.length, buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
@@ -5326,6 +5533,75 @@ function rgAbort(){
   $('rgScrim').classList.remove('open'); RG.barScores=null; RG.last=null;
 }
 
+/* ===================== SCALES & CHORDS: the page ===================== */
+// The Scales & Chords button in the library header: pick a key on the circle of fifths, a scale or the key's chords,
+// and open it in the viewer (playback, loop, tempo, keyboard, hand colours, Check me). Nothing is added to the library;
+// Back returns here.
+const SC={key:0, mode:'major'};
+function scChoice(){
+  return {key:SC.key, mode:SC.mode, what:$('scWhat').value, type:$('scType').value, octaves:+$('scOct').value||1, hands:$('scHands').value};
+}
+// The circle: majors outside, their relative minors inside; each a button
+function scDrawCircle(){
+  const cx=150, cy=150, P=[];
+  const arc=(r0,r1,i)=>{
+    const a0=(i-0.5)*Math.PI/6-Math.PI/2, a1=(i+0.5)*Math.PI/6-Math.PI/2, f=n=>n.toFixed(1);
+    const p=(r,a)=>f(cx+r*Math.cos(a))+' '+f(cy+r*Math.sin(a));
+    return 'M'+p(r1,a0)+'A'+r1+' '+r1+' 0 0 1 '+p(r1,a1)+'L'+p(r0,a1)+'A'+r0+' '+r0+' 0 0 0 '+p(r0,a0)+'Z';
+  };
+  for(const mode of ['major','minor']) for(let i=0;i<12;i++){
+    const k=scKey(i,mode), [r0,r1]=mode==='major'?[96,146]:[54,96], a=i*Math.PI/6-Math.PI/2, rm=(r0+r1)/2;
+    const label=mode==='major'?k.name.replace(' major',''):k.name.replace(' minor','').toLowerCase().replace(/^([a-g])/,c=>c)+'m';
+    const on=SC.key===i && SC.mode===mode;
+    P.push('<g class="sckey'+(on?' on':'')+(mode==='minor'?' min':'')+'" data-i="'+i+'" data-m="'+mode+'" role="button" tabindex="0" aria-pressed="'+on+'" aria-label="'+k.name+'">'+
+      '<path d="'+arc(r0,r1,i)+'"/><text x="'+(cx+rm*Math.cos(a)).toFixed(1)+'" y="'+(cy+rm*Math.sin(a)+5).toFixed(1)+'">'+label+'</text></g>');
+  }
+  const k=scKey(SC.key,SC.mode), n=Math.abs(k.fifths);
+  P.push('<text class="sccenter" x="150" y="146">'+(n?n:'no')+'</text><text class="sccenter2" x="150" y="166">'+(k.fifths>0?(n===1?'sharp':'sharps'):k.fifths<0?(n===1?'flat':'flats'):'sharps or flats')+'</text>');
+  $('scCircle').innerHTML='<svg viewBox="0 0 300 300" role="group" aria-label="Circle of fifths: majors outside, relative minors inside">'+P.join('')+'</svg>';
+}
+function scUi(){
+  const k=scKey(SC.key,SC.mode), sig=scSigNotes(k.fifths);
+  $('scSel').textContent=k.name+' · '+(sig.length ? sig.length+' '+(k.fifths>0?'sharp':'flat')+(sig.length>1?'s':'')+': '+sig.join(' ') : 'no sharps or flats')+
+    ' · relative '+(k.minor?'major: '+scKey(SC.key,'major').name.replace(' major',''):'minor: '+scKey(SC.key,'minor').name.replace(' minor','')+' minor');
+  const chords=$('scWhat').value==='chords';
+  $('scTypeWrap').hidden=!k.minor || chords;
+  $('scOctWrap').hidden=chords;
+  $('scOpen').textContent='Open '+scTitle(scChoice());
+  scDrawCircle();
+}
+function scShow(){
+  SC.key=Math.max(0,Math.min(11,parseInt(readPref('md-sc-key'),10)||0)); SC.mode=readPref('md-sc-mode')==='minor'?'minor':'major';
+  $('scWhat').value=readPref('md-sc-what')||'scale'; $('scType').value=readPref('md-sc-type')||'natural';
+  $('scOct').value=readPref('md-sc-oct')||'1'; $('scHands').value=readPref('md-sc-hands')||'both';
+  if(!$('scWhat').value) $('scWhat').value='scale';
+  scUi(); $('scScrim').classList.add('open');
+  setTimeout(()=>$('scOpen').focus(),30);
+}
+function scHide(){ $('scScrim').classList.remove('open'); }
+function scPick(g){
+  SC.key=+g.dataset.i; SC.mode=g.dataset.m;
+  writePref('md-sc-key',String(SC.key)); writePref('md-sc-mode',SC.mode);
+  scUi();
+  const el=$('scCircle').querySelector('.sckey[data-i="'+SC.key+'"][data-m="'+SC.mode+'"]'); if(el) el.focus();
+}
+$('scCircle').addEventListener('click',e=>{ const g=e.target.closest('.sckey'); if(g) scPick(g); });
+$('scCircle').addEventListener('keydown',e=>{ const g=e.target.closest('.sckey'); if(g && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); scPick(g); } });
+['scWhat','scType','scOct','scHands'].forEach(id=>$(id).addEventListener('change',()=>{
+  const o=scChoice(); writePref('md-sc-what',o.what); writePref('md-sc-type',o.type); writePref('md-sc-oct',String(o.octaves)); writePref('md-sc-hands',o.hands);
+  scUi();
+}));
+$('scBtn').onclick=()=>scShow();
+$('scClose').onclick=()=>scHide();
+$('scScrim').addEventListener('click',e=>{ if(e.target===e.currentTarget) scHide(); });
+$('scOpen').onclick=async ()=>{
+  const o=scChoice(), xml=scaleXml(o);
+  const it={id:'sc'+Date.now().toString(36), temp:true, scale:o, kind:'musicxml', title:scTitle(o), composer:scSub(o), level:'',
+    file:new Blob([xml],{type:'text/plain'}), fileName:'scale.musicxml', createdAt:Date.now(), hasMidi:false, notes:''};
+  scHide();
+  await openViewer(it);
+};
+
 /* ===================== RHYTHM PAGE ===================== */
 // Its own page (the Rhythm button in the library header). A short random rhythm at one of 12 levels, shown on the sheet
 // with the counting under it. You play it yourself with the metronome (nothing is recorded) or hear it first; Loop keeps
@@ -5668,7 +5944,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ rgAbort(); rhLeave(); Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; }
+function closeViewer(){ const toScales=!!(current&&current.item&&current.item.scale); rgAbort(); rhLeave(); Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; if(toScales) scShow(); }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
@@ -5677,6 +5953,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key!=='Escape') return;
   if(RG.take){ rgFinish(); return; }
+  if($('scScrim').classList.contains('open')){ scHide(); return; }
   if($('rgScrim').classList.contains('open')){ if($('rgBusy').hidden) rgClose(); return; }
   if(!$('sheetScrim').hidden && !document.querySelector('.scrim.open')){ closeSheets(); return; }
   if($('viewer').classList.contains('focus') && !document.querySelector('.scrim.open')){ setFocus(false); return; }
