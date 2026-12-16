@@ -1,7 +1,11 @@
-// The Rhythm page: random rhythms at 100 levels (notes added from level 13), played along to the metronome (nothing recorded), Hear it, Loop,
-// Nailed it / Again with a level-up suggestion, and Check me (the rhythm game) on the rhythm shown.
+// The Sight-read page (it replaced the Rhythm page, at the same button): a ladder of levels that each change one
+// thing, made-up pieces for them, and a run: a timed look, a count-in, once through with no pausing, an honest
+// self-check, then the result. Also Test out, the levels list, the Learn shelf, the warm-up, Check me (timing
+// only), progress kept in the backup (even with no scores), and the whole piece on an iPhone screen.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { firefox } = require('playwright');
 const h = require('./helpers');
 
@@ -13,197 +17,305 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); if (server) server.stop(); });
 
-test('12 levels: full bars, ties that land, each level\'s own note values, and the same number gives the same rhythm', async () => {
+const phase = () => page.getAttribute('#rhPanel', 'data-phase');
+const state = () => page.evaluate(() => { const s = window.FermataSight.state(); return { phase: s.phase, level: s.level, seed: s.seed, bpm: s.bpm, warm: s.warm, meter: s.piece && s.piece.meter, bars: s.piece && s.piece.bars }; });
+const prog = () => page.evaluate(() => JSON.parse(localStorage.getItem('md-sr-prog') || '{}'));
+async function waitPiece(L) {
+  await page.waitForFunction(L => {
+    const s = window.FermataSight.state();
+    return s.level === L && document.getElementById('viewer').classList.contains('open') && document.querySelector('#pages .pg svg') && s.layout && s.layout.length;
+  }, L, { timeout: 60000 });
+  await page.waitForTimeout(250);
+}
+async function closeCard() { if (await page.isVisible('#srLearnScrim.open')) await page.click('#srLearnClose'); }
+// A piece number at this level whose piece is in 2/4 (the quickest run)
+const quickSeed = L => page.evaluate(L => { for (let s = 1; s < 3000; s++) { const p = window.FermataSight.piece({ level: L, seed: s }); if (p.meter === '2/4' && p.hand !== 'both') return s; } return 1; }, L);
+async function setSeed(L, s) {
+  await page.fill('#rhSeed', String(s)); await page.locator('#rhSeed').dispatchEvent('change');
+  await page.waitForFunction(s => window.FermataSight.state().seed === s, s); await waitPiece(L);
+}
+async function answer(answers) {
+  await page.waitForFunction(() => document.getElementById('rhPanel').dataset.phase === 'check', null, { timeout: 60000 });
+  for (let i = 0; i < 3; i++) await page.locator('#srCheckQs .srq').nth(i).locator(`[data-a="${answers[i] ? 1 : 0}"]`).click();
+  await page.click('#srDone');
+  assert.equal(await phase(), 'result');
+}
+async function run(answers) {
+  await page.click('#srStart');
+  assert.equal(await phase(), 'look');
+  await page.click('#srGo');
+  await answer(answers);
+}
+
+test('The ladder: 175 levels, 53 built, each changing one thing; hands together 1 after the G position; tempo limits only rise', async () => {
   const r = await page.evaluate(() => {
-    const F = window.FermataRhythm, out = [];
-    for (let level = 1; level <= 12; level++) for (let seed = 1; seed <= 25; seed++) {
-      const xml = F.levelXml({ level, seed });
-      const doc = new DOMParser().parseFromString(xml, 'application/xml');
-      if (doc.querySelector('parsererror')) { out.push({ level, seed, error: 'parse' }); continue; }
-      const beats = +doc.querySelector('time beats').textContent, bt = +doc.querySelector('time beat-type').textContent;
-      const barLen = beats * 48 / bt;
-      const ms = [...doc.querySelectorAll('measure')];
-      const sums = [...new Set(ms.map(m => [...m.querySelectorAll('note')].reduce((s, n) => s + (+n.querySelector('duration').textContent), 0)))];
-      const notes = [...doc.querySelectorAll('note')];
-      // every tie start is followed by a note with a tie stop
-      let tiesOk = true;
-      notes.forEach((n, i) => { if (n.querySelector('tie[type="start"]') && !(notes[i + 1] && notes[i + 1].querySelector('tie[type="stop"]'))) tiesOk = false; });
-      if (notes.length && notes[notes.length - 1].querySelector('tie[type="start"]')) tiesOk = false;
-      const kinds = new Set(notes.map(n => (n.querySelector('rest') ? 'r' : '') + n.querySelector('type').textContent + (n.querySelector('dot') ? '.' : '') + (n.querySelector('time-modification') ? '3' : '')));
-      out.push({ level, seed, meter: beats + '/' + bt, bars: ms.length, sums, barLen, tiesOk, firstRest: !!notes[0].querySelector('rest'),
-        kinds: [...kinds], ties: notes.filter(n => n.querySelector('tie')).length, same: F.levelXml({ level, seed }) === xml,
-        composer: doc.querySelector('creator').textContent, tempo: +doc.querySelector('sound').getAttribute('tempo') });
+    const F = window.FermataSight, L = F.levels, out = [];
+    for (let i = 1; i < L.length; i++) {
+      const a = L[i - 1].st, b = L[i].st, ch = [];
+      if (a.cap !== b.cap) ch.push('cap'); ['N', 'F', 'C', 'L'].forEach(k => { if (a[k] !== b[k]) ch.push(k); });
+      new Set([...Object.keys(a.it), ...Object.keys(b.it)]).forEach(k => { if (a.it[k] !== b.it[k]) ch.push(k); });
+      out.push({ L: i + 1, ch, capUp: b.cap >= a.cap });
     }
-    return { out, levels: F.rhLevels };
+    const ht1 = L.filter(l => l.id === 'ht1').map(l => l.L), gpos = L.filter(l => l.id === 'gpos').map(l => l.L);
+    return { max: F.max, built: F.built, out, ht1, gpos, start: L.map(l => [l.st.cap, F.startBpm(l.L)]), phases: L.map(l => l.ph).join('') };
   });
-  for (const x of r.out) {
-    assert.ok(!x.error, JSON.stringify(x));
-    assert.equal(x.bars, 4); assert.deepEqual(x.sums, [x.barLen], 'full bars: ' + JSON.stringify(x));
-    assert.ok(x.tiesOk, 'ties land on the next note: ' + JSON.stringify(x));
-    assert.equal(x.firstRest, false); assert.equal(x.same, true);
-    assert.match(x.composer, new RegExp('^Level ' + x.level + ' · '));
-  }
-  const at = L => r.out.filter(x => x.level === L), all = L => new Set(at(L).flatMap(x => x.kinds));
-  const only = (L, ok) => [...all(L)].every(k => ok.includes(k));
-  assert.ok(only(1, ['whole', 'half']), 'level 1: ' + [...all(1)]);
-  assert.deepEqual([...all(2)], ['quarter']);
-  assert.ok(only(3, ['quarter', 'half']) && all(3).has('half'));
-  assert.ok(all(4).has('rquarter'));
-  assert.ok(at(5).every(x => x.kinds.includes('eighth')), 'level 5: eighths in every rhythm');
-  assert.ok(at(7).every(x => x.kinds.includes('reighth')), 'level 7: eighth rests');
-  assert.ok(at(8).every(x => x.ties > 0), 'level 8: ties');
-  assert.ok(at(9).every(x => x.kinds.includes('quarter.')), 'level 9: dotted quarters');
-  assert.ok(at(11).every(x => x.kinds.includes('16th')), 'level 11: sixteenths');
-  assert.ok(!all(10).has('16th') && !all(10).has('eighth3'), 'level 10 has no sixteenths or triplets yet');
-  assert.deepEqual(new Set(at(12).map(x => x.meter)), new Set(['4/4', '3/4', '6/8']));
-  assert.ok(at(12).filter(x => x.meter !== '6/8').every(x => x.kinds.includes('eighth3')), 'level 12: triplets');
-  assert.ok(r.out.filter(x => x.level < 12).every(x => x.meter === '4/4'));
-  // the tempo creeps up: never down, at most 4 BPM a level
-  const bpms = r.levels.map(l => l.bpm);
-  bpms.slice(1).forEach((b, i) => assert.ok(b > bpms[i] && b - bpms[i] <= 4, 'tempo ' + bpms));
-  // different numbers give different rhythms
-  const l6 = await page.evaluate(() => new Set([1, 2, 3, 4, 5, 6].map(s => window.FermataRhythm.levelXml({ level: 6, seed: s }))).size);
-  assert.ok(l6 >= 5);
+  assert.equal(r.max, 175); assert.equal(r.built, 53);
+  for (const x of r.out) { assert.equal(x.ch.length, 1, 'level ' + x.L + ' changes ' + x.ch); assert.ok(x.capUp); }
+  assert.deepEqual(r.ht1, [42, 43, 44]); assert.ok(r.gpos[2] < r.ht1[0], 'hands together comes after the G position');
+  r.start.forEach(([cap, s]) => assert.equal(s, Math.max(52, cap - 12)));
+  assert.match(r.phases, /^A{53}B+C+$/);
 });
 
-test('Levels 13-100: tunes on the stage\'s notes, starting and ending on the key note, with fingering, ramping gently', async () => {
+test('Pieces: full bars, the right staves and notes, ending on the key note, the new thing in the right number of bars', async () => {
   const r = await page.evaluate(() => {
-    const F = window.FermataRhythm, NAT = [0, 2, 4, 5, 7, 9, 11], L = 'CDEFGAB', out = [];
-    for (let level = 13; level <= F.rhMax; level++) for (let seed = 1; seed <= 12; seed++) {
-      const xml = F.levelXml({ level, seed }), doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const F = window.FermataSight, NAT = [0, 2, 4, 5, 7, 9, 11], out = [];
+    for (let level = 1; level <= F.built; level++) for (let seed = 1; seed <= 16; seed++) {
+      const p = F.piece({ level, seed }), lv = F.level(level);
+      const doc = new DOMParser().parseFromString(p.xml, 'application/xml');
       if (doc.querySelector('parsererror')) { out.push({ level, seed, error: 'parse' }); continue; }
       const beats = +doc.querySelector('time beats').textContent, bt = +doc.querySelector('time beat-type').textContent;
-      const sums = [...new Set([...doc.querySelectorAll('measure')].map(m => [...m.querySelectorAll('note')].reduce((s, n) => s + (+n.querySelector('duration').textContent), 0)))];
+      const div = +doc.querySelector('divisions').textContent, barLen = beats * div * 4 / bt;
+      const staves = +(doc.querySelector('staves') || { textContent: 1 }).textContent;
+      const sums = new Set();
+      doc.querySelectorAll('measure').forEach(m => {
+        const per = {}; m.querySelectorAll('note').forEach(n => { const st = (n.querySelector('staff') || { textContent: '1' }).textContent; per[st] = (per[st] || 0) + +n.querySelector('duration').textContent; });
+        Object.values(per).forEach(v => sums.add(v));
+      });
+      const midi = n => { const q = n.querySelector('pitch'); return 12 * (+q.querySelector('octave').textContent + 1) + NAT['CDEFGAB'.indexOf(q.querySelector('step').textContent)]; };
       const notes = [...doc.querySelectorAll('note')].filter(n => !n.querySelector('rest'));
-      const midi = n => { const p = n.querySelector('pitch'); return 12 * (+p.querySelector('octave').textContent + 1) + NAT[L.indexOf(p.querySelector('step').textContent)] + +(p.querySelector('alter') || { textContent: 0 }).textContent; };
-      const ms = notes.map(midi), struck = notes.filter(n => !n.querySelector('tie[type="stop"]'));
-      let tiesKeep = true; notes.forEach((n, i) => { if (n.querySelector('tie[type="start"]') && ms[i + 1] !== ms[i]) tiesKeep = false; });
-      let big = 0; const sm = struck.map(midi); sm.slice(1).forEach((m, i) => { big = Math.max(big, Math.abs(m - sm[i])); });
-      out.push({ level, seed, sp: F.rhSpec(level), sums, barLen: beats * 48 / bt, tiesKeep, set: [...new Set(ms)].sort((a, b) => a - b), first: sm[0], last: sm[sm.length - 1],
-        fingers: struck.every(n => n.querySelector('fingering')), fifths: +doc.querySelector('fifths').textContent, clef: doc.querySelector('clef sign').textContent,
-        big, same: F.levelXml({ level, seed }) === xml, composer: doc.querySelector('creator').textContent, tempo: +doc.querySelector('sound').getAttribute('tempo') });
+      const top = notes.filter(n => !n.querySelector('staff') || n.querySelector('staff').textContent === '1').map(midi);
+      out.push({ level, seed, bars: doc.querySelectorAll('measure').length, sums: [...sums], barLen, staves, hand: p.hand, pos: p.pos,
+        last: top[top.length - 1], max: Math.max(...top), min: Math.min(...top), tempo: +doc.querySelector('sound[tempo]').getAttribute('tempo'),
+        start: F.startBpm(level), same: F.piece({ level, seed }).xml === p.xml, kind: lv.kind, per: lv.per, ramp: lv.ramp, newBars: p.newBars.length });
     }
     return out;
   });
-  const BY = k => r.filter(x => x.sp.stage === k);
   for (const x of r) {
     assert.ok(!x.error, JSON.stringify(x));
-    assert.deepEqual(x.sums, [x.barLen], 'full bars ' + JSON.stringify(x));
-    assert.ok(x.tiesKeep && x.fingers && x.same, JSON.stringify(x));
-    assert.equal(x.first % 12, x.last % 12, 'starts and ends on the key note ' + JSON.stringify(x));
-    assert.match(x.composer, new RegExp('^Level ' + x.level + ' · '));
-    assert.equal(x.tempo, x.sp.bpm);
+    assert.equal(x.bars, 4); assert.deepEqual(x.sums, [x.barLen], 'full bars ' + JSON.stringify(x));
+    assert.equal(x.same, true); assert.equal(x.tempo, x.start);
+    assert.equal(x.staves, x.hand === 'both' ? 2 : 1);
+    assert.equal(x.last % 12, x.pos === 'G' ? 7 : 0, 'ends on the key note ' + JSON.stringify(x));
+    if (x.hand === 'L') assert.ok(x.min >= 43 && x.max <= 55, 'left hand range ' + JSON.stringify(x));
+    else assert.ok(x.min >= 60 && x.max <= 74, 'right hand range ' + JSON.stringify(x));
+    if (x.kind === 'new' && x.per !== 'piece' && x.ramp < 3) assert.equal(x.newBars, x.ramp, 'new thing in ' + x.ramp + ' of 4 bars: ' + JSON.stringify(x));
   }
-  // 8 stages of 11 levels
-  assert.equal(r[r.length - 1].level, 100);
-  for (let k = 1; k <= 8; k++) assert.equal(new Set(BY(k).map(x => x.level)).size, 11, 'stage ' + k);
-  const sub = (k, allowed) => BY(k).every(x => x.set.every(m => allowed.includes(m)));
-  assert.ok(sub(1, [60, 62]) && BY(1).some(x => x.set.length === 2), 'C and D');
-  assert.ok(sub(2, [60, 62, 64]) && BY(2).every(x => x.big <= 2), 'C D E by step');
-  assert.ok(sub(3, [60, 62, 64, 65, 67]) && BY(3).every(x => x.big <= 2), 'C to G by step');
-  assert.ok(BY(4).every(x => x.big >= 3 && x.big <= 4), 'skips');
-  assert.ok(BY(5).every(x => x.big >= 5), 'leaps');
-  assert.deepEqual(new Set(BY(6).map(x => x.fifths)), new Set([1, -1]), 'G and F positions');
-  assert.ok(BY(7).every(x => x.clef === 'F' && x.set.every(m => m >= 48 && m <= 55)), 'left hand C3 to G3');
-  assert.ok(BY(8).every(x => x.set.some(m => m - x.first >= 9)), 'a whole octave');
-  // Each stage starts on easy rhythms and ends on the hardest; the rhythm never jumps more than 2 levels
-  for (let k = 1; k <= 8; k++) {
-    const rs = [...new Map(BY(k).map(x => [x.level, x.sp.r])).values()];
-    assert.equal(rs[rs.length - 1], 12); assert.ok(rs[0] <= 5);
-    rs.slice(1).forEach((v, i) => assert.ok(v >= rs[i] && v - rs[i] <= 2, 'stage ' + k + ' rhythm ' + rs));
-  }
+  assert.ok(r.filter(x => x.level < 42).every(x => x.hand !== 'both'), 'both hands only from level 42');
+  assert.ok(r.filter(x => x.level >= 42 && x.level <= 44).some(x => x.hand === 'both'));
+  assert.ok(r.filter(x => x.level <= 20).every(x => x.pos === 'C'), 'C position first');
 });
 
-const by = () => page.textContent('#vBy');
-const sheetText = () => page.evaluate(() => document.getElementById('pages').textContent);
-async function waitLevel(L) {
-  await page.waitForFunction(L => document.getElementById('vBy').textContent.startsWith('Level ' + L + ' ·') && document.querySelector('#pages .pg svg'), L, { timeout: 60000 });
-  await page.waitForTimeout(200);
-}
-
-test('Rhythm page: its own page with the counting, levels by slider and − / +, rhythm numbers to repeat one', async () => {
-  await page.evaluate(() => localStorage.setItem('md-rh-level', '1'));
-  assert.equal(await page.isVisible('#rhBtn'), true, 'Rhythm button in the library header');
+test('The page: the Sight-read button, a one-time placement from the old Rhythm level, the first card, levels by slider, − / + and the list', async () => {
+  await page.evaluate(() => localStorage.setItem('md-rh-level', '6'));
+  assert.equal((await page.textContent('#rhBtn')).trim(), 'Sight-read');
   await page.click('#rhBtn');
-  await waitLevel(1);
-  assert.equal(await page.textContent('#vTitle'), 'Rhythm');
-  assert.equal(await by(), 'Level 1 · Whole and half notes');
-  assert.equal(await page.isVisible('#rhPanel'), true);
-  assert.equal(await page.isVisible('#pRhythm'), false, 'Check me is on the page itself');
-  assert.equal(await page.isVisible('#vEdit'), false);
-  assert.match(await page.textContent('#rhLevelName'), /Level 1 of 100 · Whole and half notes/);
+  await waitPiece(1);
+  assert.equal(await page.textContent('#vTitle'), 'Sight-reading');
+  assert.equal(await page.textContent('#vBy'), 'Level 1 of 175');
+  // The first level's card opens by itself, once
+  await page.waitForSelector('#srLearnScrim.open');
+  assert.equal(await page.textContent('#srCardTitle'), 'The staff and the treble clef');
+  await page.click('#srLearnClose');
+  // Placement from the old page's level 6 (G and F positions)
+  assert.equal(await page.isVisible('#srPlace'), true);
+  assert.match(await page.textContent('#srPlaceMsg'), /level 6 of the old Rhythm page\. Level 29 here/);
+  await page.click('#srPlaceNo');
+  assert.equal(await page.isVisible('#srPlace'), false);
+  assert.equal(await page.isVisible('#pPlay'), false, 'no play button: a run is the only way to play it');
+  assert.equal(await page.isVisible('#loopRow'), false);
+  assert.match(await page.textContent('#rhLevelName'), /^Level 1 of 175 · Right hand, C D E/);
   assert.equal(await page.isDisabled('#rhEasier'), true);
-  assert.equal(await page.textContent('#pBpm'), '60');
-  // Harder: level 2, tempo up a little; the slider: level 5 with "&" counted under the eighths
-  await page.click('#rhHarder');
-  await waitLevel(2);
-  assert.equal(await page.textContent('#pBpm'), '63');
-  assert.match(await sheetText(), /1.*2.*3.*4/);
-  await page.$eval('#rhLevel', el => { el.value = '5'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); });
-  await waitLevel(5);
-  assert.match(await sheetText(), /&/, 'counting under the notes');
-  assert.equal(await page.inputValue('#rhLevel'), '5');
-  // The same number brings back the same rhythm; New rhythm gives another
-  await page.fill('#rhSeed', '1234'); await page.press('#rhSeed', 'Enter'); await page.locator('#rhSeed').blur();
-  await page.waitForTimeout(1500); await waitLevel(5);
-  const a = await sheetText();
-  await page.click('#rhNew'); await page.waitForTimeout(1500); await waitLevel(5);
-  assert.notEqual(await page.inputValue('#rhSeed'), '1234');
-  await page.fill('#rhSeed', '1234'); await page.locator('#rhSeed').blur();
-  await page.waitForTimeout(1500); await waitLevel(5);
-  assert.equal(await sheetText(), a);
-  assert.equal(await page.evaluate(() => localStorage.getItem('md-rh-level')), '5', 'level remembered');
+  assert.equal(await page.textContent('#srBpm'), '52');
+  // + opens level 2 and its card
+  await page.click('#rhHarder'); await waitPiece(2);
+  await page.waitForSelector('#srLearnScrim.open');
+  assert.equal(await page.textContent('#srCardTitle'), 'Whole, half and quarter notes');
+  await page.click('#srLearnClose');
+  assert.match(await page.textContent('#rhLevelName'), /^Level 2 of 175 · New: Quarter notes · in 1 of 4 bars/);
+  await page.$eval('#rhLevel', el => { el.value = '12'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); });
+  await waitPiece(12); await page.waitForTimeout(400); await closeCard();
+  // The same number gives the same piece
+  const s0 = (await state()).seed;
+  const xml0 = await page.evaluate(() => window.FermataSight.state().piece.xml);
+  await page.click('#rhNew'); await page.waitForFunction(s => window.FermataSight.state().seed !== s, s0); await waitPiece(12);
+  await page.click('.sropts summary');
+  await setSeed(12, s0);
+  assert.equal(await page.evaluate(() => window.FermataSight.state().piece.xml), xml0);
+  await page.click('.sropts summary');
+  // The levels list: every level, those past 53 locked; tap one to go there
+  await page.click('#srLevels');
+  assert.equal(await page.locator('#srLvList .srlv').count(), 175);
+  assert.equal(await page.locator('#srLvList .srlv:disabled').count(), 122);
+  assert.match(await page.textContent('#srLvList .srlv.here'), /^12/);
+  await page.locator('#srLvList .srlv').nth(52).click();
+  await waitPiece(53); await page.waitForTimeout(400); await closeCard();
+  assert.equal(await page.isVisible('#srLvScrim.open'), false);
+  assert.equal(await page.evaluate(() => localStorage.getItem('md-sr-level')), '53');
+  assert.equal(await page.isDisabled('#rhHarder'), true);
 });
 
-test('Metronome: count-in, then clicks and beat lights, looping without a gap; then Nailed it / Again', async () => {
-  await page.$eval('#rhLevel', el => { el.value = '1'; el.dispatchEvent(new Event('change')); });
-  await waitLevel(1);
-  // As fast as it goes (half as fast again), so two times through are quick
-  await page.locator('#pFaster').dispatchEvent('pointerdown'); await page.waitForTimeout(3000); await page.locator('#pFaster').dispatchEvent('pointerup');
-  assert.equal(await page.textContent('#pBpm'), '90');
-  assert.equal(await page.getAttribute('#rhLoop', 'aria-pressed'), 'true');
-  await page.click('#rhFlash');
-  await page.click('#rhAlong');
-  assert.equal(await page.textContent('#rhAlong'), 'Stop');
-  await page.waitForFunction(() => /Count-in|Get ready/.test(document.getElementById('rhMsg').textContent), null, { timeout: 20000 });
-  await page.waitForFunction(() => /Your turn · time 1 through/.test(document.getElementById('rhMsg').textContent), null, { timeout: 20000 });
-  assert.ok(await page.locator('#rhBeats i.on').count() === 1, 'a beat light');
-  await page.waitForFunction(() => /time 2 through/.test(document.getElementById('rhMsg').textContent), null, { timeout: 30000 });
-  assert.equal(await page.textContent('#pBpm'), '90', 'the tempo carries on round the loop');
-  await page.waitForSelector('#rhRate', { state: 'visible', timeout: 30000 });
-  // Again: from the top, count-in first
-  await page.click('#rhAgain');
-  await page.waitForFunction(() => /Count-in|Get ready/.test(document.getElementById('rhMsg').textContent), null, { timeout: 20000 });
-  assert.equal(await page.isVisible('#rhRate'), false);
-  await page.click('#rhAlong');   // stop
-  assert.equal(await page.textContent('#rhAlong'), 'Metronome');
-  // Nailed it: a new rhythm each time at the same level and tempo; 3 in a row suggest the next level
-  for (let i = 0; i < 3; i++) {
-    const seed = await page.inputValue('#rhSeed');
-    await page.evaluate(() => { document.getElementById('rhRate').hidden = false; });
-    await page.click('#rhNailed');
-    await page.waitForFunction(s => document.getElementById('rhSeed').value !== s, seed);
-    await waitLevel(1);
-    assert.equal(await page.textContent('#pBpm'), '90');
-    assert.equal(await page.isVisible('#rhSuggest'), i === 2);
+test('A run: the look (timer, checklist, tap the hardest bar), then locked play with cover; End run takes two taps and doesn\'t count', async () => {
+  await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('md-sr-opts') || '{}'); o.cover = 'after'; o.look = 15; localStorage.setItem('md-sr-opts', JSON.stringify(o)); });
+  await page.evaluate(() => document.getElementById('rhBtn').click());   // opening the page again reads the options
+  await page.waitForTimeout(500); await waitPiece(53);
+  await page.click('.sropts summary');
+  assert.equal(await page.inputValue('#srCover'), 'after');
+  await setSeed(53, 1);
+  await page.click('.sropts summary');
+  await page.click('#srStart');
+  assert.equal(await phase(), 'look');
+  assert.match(await page.textContent('#srTimer'), /^1[45] s$/);
+  assert.equal(await page.locator('#srChips .srchip').count(), 4);
+  await page.locator('#srChips [data-chip="time"]').click();
+  assert.match(await page.textContent('#srChipNote'), /beats in a bar/);
+  // Tap bar 2 on the music: it's outlined as the hardest
+  const b = await page.evaluate(() => { const L = window.FermataSight.state().layout[1], r = document.querySelector('#pages .pg').getBoundingClientRect(); return { x: r.left + (L.x0 + L.x1) / 2 * r.width, y: r.top + (L.y0 + L.y1) / 2 * r.height }; });
+  await page.mouse.click(b.x, b.y);
+  assert.equal(await page.getAttribute('.srbox.hard', 'data-bar'), '1');
+  // Space doesn't play the piece before you've read it
+  await page.keyboard.press(' ');
+  await page.waitForTimeout(400);
+  assert.equal(await phase(), 'look');
+  await page.click('#srGo');
+  assert.equal(await phase(), 'play');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('sr-run')), true);
+  assert.equal(await page.isVisible('#vBack'), false, 'no leaving mid-run but End run');
+  await page.waitForFunction(() => /^Bar 2 of 4/.test(document.getElementById('rhMsg').textContent), null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  // Cover (after): bar 1 hidden once bar 2 starts, not bar 2
+  assert.deepEqual(await page.$$eval('.srbox.cover', els => els.map(e => e.dataset.bar)), ['0']);
+  // Keys and taps on the music don't pause or seek
+  await page.keyboard.press(' '); await page.mouse.click(b.x, b.y);
+  await page.waitForTimeout(300);
+  assert.equal(await phase(), 'play');
+  assert.match(await page.textContent('#rhMsg'), /^Bar [23] of 4/);
+  const runs = (await prog()).runs || 0;
+  await page.click('#srEnd');
+  assert.equal(await phase(), 'play', 'one tap only arms it');
+  assert.match(await page.textContent('#srEnd'), /Tap again/);
+  await page.click('#srEnd');
+  assert.equal(await phase(), 'ready');
+  assert.equal(await page.locator('.srbox').count(), 0);
+  assert.equal((await prog()).runs || 0, runs, 'an ended run doesn\'t count');
+  assert.equal(await page.isVisible('#vBack'), true);
+});
+
+test('Results: 3 passes in a row suggest the next level, a 5th pass offers Check me, Faster goes up 4, practice doesn\'t count, Test out skips', async () => {
+  await page.click('.sropts summary');
+  await page.selectOption('#srCover', 'off');
+  await page.click('.sropts summary');
+  // Two passes already somewhere else, so this level's third pass is the 5th in all. (The app keeps settings in
+  // memory once read, so set them, then load the page afresh.)
+  await page.evaluate(() => { localStorage.setItem('md-sr-prog', JSON.stringify({ lv: { 50: { streak: 0, passes: 2, runs: 2 } }, passes: 2, runs: 2 })); localStorage.setItem('md-sr-level', '52'); });
+  await page.reload();
+  await page.waitForFunction(() => !/Opening your library/.test(document.getElementById('lib').textContent), null, { timeout: 15000 });
+  await page.click('#rhBtn');
+  await waitPiece(52); await page.waitForTimeout(400); await closeCard();
+  assert.equal(await page.inputValue('#srCover'), 'off');
+  const L = 52, q = await quickSeed(L);
+  await page.click('.sropts summary'); await setSeed(L, q); await page.click('.sropts summary');
+  await run([true, false, true]);
+  assert.match(await page.textContent('#srVerdict'), /^Not yet/);
+  assert.equal(await page.isVisible('#srFaster'), false, 'Faster only after a pass');
+  for (let i = 1; i <= 3; i++) {
+    await page.click('#srBack');
+    await run([true, true, true]);
+    assert.match(await page.textContent('#srVerdict'), new RegExp('^Pass: ' + i + ' in a row at level 52'));
+    assert.equal(await page.isVisible('#rhSuggest'), i === 3);
+    assert.equal(await page.isVisible('#srReality'), i === 3, 'reality check on the 5th pass in all');
   }
-  assert.match(await page.textContent('#rhSuggestMsg'), /3 times in a row\. Try level 2: quarter notes\?/);
-  await page.click('#rhUp');
-  await waitLevel(2);
-  assert.equal(await page.isVisible('#rhSuggest'), false);
-  assert.equal(await page.textContent('#pBpm'), '63', 'a new level starts at its own tempo');
+  assert.match(await page.textContent('#rhSuggestMsg'), /^3 passes in a row\. Try level 53: /);
+  let p = await prog();
+  assert.deepEqual([p.lv[L].streak, p.lv[L].passes, p.lv[L].runs, p.lv[L].done, p.passes, p.runs], [3, 3, 4, 1, 5, 6]);
+  assert.equal(p.sess.runs, 4);
+  await page.click('#srRealityNo');
+  await page.click('#rhStay');
+  // Faster: the next piece 4 BPM quicker, remembered for the level
+  const bpm = (await state()).bpm;
+  assert.equal(await page.textContent('#srFaster'), 'Faster: ' + (bpm + 4) + ' BPM');
+  await page.click('#srFaster');
+  await page.waitForFunction(() => document.getElementById('rhPanel').dataset.phase === 'look', null, { timeout: 60000 });
+  assert.equal((await state()).bpm, bpm + 4);
+  assert.equal((await prog()).lv[L].bpm, bpm + 4);
+  await page.click('#srCancel');
+  // Play again is practice: it doesn't count
+  await page.click('.sropts summary'); await setSeed(L, q); await page.click('.sropts summary');
+  await run([true, true, true]);
+  await page.click('#srAgain');
+  assert.equal(await phase(), 'play', 'practice goes straight in, no look');
+  await answer([true, true, true]);
+  assert.match(await page.textContent('#srVerdict'), /Practice runs don’t count/);
+  assert.equal((await prog()).lv[L].runs, 5);
+  // Test out: one pass and the level's done
+  await page.click('#srBack');
+  await page.click('#srLevels'); await page.locator('#srLvList .srlv').nth(50).click(); await waitPiece(51); await page.waitForTimeout(400); await closeCard();
+  await page.click('.sropts summary'); await setSeed(51, await quickSeed(51)); await page.click('.sropts summary');
+  await page.click('#srTest');
+  assert.match(await page.textContent('#srLookHead'), /^Test out/);
+  await page.click('#srGo');
+  await answer([true, true, true]);
+  assert.match(await page.textContent('#srVerdict'), /tested out of level 51/);
+  assert.match(await page.textContent('#rhSuggestMsg'), /^Go on to level 52/);
+  p = await prog();
+  assert.deepEqual([p.lv[51].done, p.lv[51].tested], [1, 1]);
+  await page.click('#rhUp'); await waitPiece(52); await page.waitForTimeout(400); await closeCard();
+  assert.match(await page.textContent('#srProg'), /Level 52 done ✓/);
 });
 
-test('Hear it plays the rhythm; Check me opens the rhythm game for this rhythm; leaving goes back to the library', async () => {
-  await page.click('#rhHear');
-  await page.waitForFunction(() => /Listen · time 1/.test(document.getElementById('rhMsg').textContent), null, { timeout: 60000 });
-  await page.click('#rhHear');
-  assert.equal(await page.textContent('#rhHear'), 'Hear it');
+test('Warm-up: three short pieces that don\'t touch the streak, then it\'s done for the day', async () => {
+  const keep = x => ({ streak: x.streak, passes: x.passes, runs: x.runs, done: x.done }), was = keep((await prog()).lv[52]);
+  await page.click('#srWarm');
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(i => { const s = window.FermataSight.state(); return s.warm && s.warm.i === i && document.getElementById('rhPanel').dataset.phase === 'look'; }, i, { timeout: 60000 });
+    assert.equal((await state()).bars, 2); assert.equal(await page.textContent('#vBy'), 'Warm-up ' + (i + 1) + ' of 3');
+    await page.click('#srGo');
+    await answer([true, true, true]);
+    assert.match(await page.textContent('#srVerdict'), i < 2 ? /Warm-up \d of 3 done/ : /Warm-up done for today/);
+    await page.click('#srNext');
+  }
+  await waitPiece(52);
+  assert.equal((await state()).warm, null);
+  const p = await prog();
+  assert.deepEqual(keep(p.lv[52]), was, 'the level\'s streak and passes are untouched');
+  assert.equal(p.warm, p.day);
+  assert.equal(await page.textContent('#srWarm'), 'Warm-up ✓');
+});
+
+test('Learn: every card open from the start, with an example, Hear it and a quiz', async () => {
+  await page.$eval('#rhLevel', el => { el.value = '1'; el.dispatchEvent(new Event('change')); });
+  await waitPiece(1); await page.waitForTimeout(400); await closeCard();
+  await page.click('#srLearn');
+  assert.equal(await page.locator('#srLearnItems .srcarditem').count(), 34);
+  await page.locator('#srLearnItems .srcarditem', { hasText: 'Dynamics' }).click();
+  assert.equal(await page.textContent('#srCardTitle'), 'Dynamics: pp to ff');
+  await page.waitForSelector('#srCardEx svg', { timeout: 30000 });
+  assert.deepEqual(await page.$$eval('#srCardHear button', bs => bs.map(b => b.textContent)), ['pp', 'p', 'mp', 'mf', 'f', 'ff', 'All six, soft to loud']);
+  await page.locator('#srCardHear button').nth(4).click();
+  assert.equal(await page.textContent('#srCardHear button.on'), 'Stop');
+  await page.locator('#srCardHear button.on').click();
+  assert.equal(await page.locator('#srCardHear button.on').count(), 0);
+  assert.equal(await page.textContent('#srQuizQ'), 'Which was louder, 1 or 2?');
+  await page.click('#srQuizPlay');
+  await page.locator('#srQuizOpts button').first().click();
+  assert.match(await page.textContent('#srQuizMsg'), /^(Right!|Not quite: it was 2\.) \d of 1 right\./);
+  assert.equal(await page.locator('#srQuizOpts .right').count(), 1);
+  await page.click('#srQuizNext');
+  assert.equal(await page.locator('#srQuizOpts .right, #srQuizOpts .wrong').count(), 0);
+  // Back to the list; Escape closes
+  await page.click('#srCardBack');
+  assert.equal(await page.isVisible('#srLearnList'), true);
+  await page.locator('#srLearnItems .srcarditem', { hasText: 'Crescendo' }).click();
+  assert.equal(await page.isVisible('#srQuiz'), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#srLearnScrim.open'), false);
+});
+
+test('Check me listens for timing only here; leaving goes back to the library with nothing added', async () => {
   await page.click('#rhCheck');
   await page.waitForSelector('#rgSetup', { state: 'visible' });
   assert.equal(await page.isVisible('#rgWhat'), false); assert.equal(await page.isVisible('#rgLevel'), false);
-  assert.match(await page.textContent('#rgLevelInfo'), /Level 2: notes count as in time within ±150 ms · at your tempo \(63 BPM\)/);
-  // A take with the fake microphone, stopped early: results for this rhythm
+  assert.equal(await page.isVisible('#rgPitch'), false, 'no note checking on this page');
+  assert.match(await page.textContent('#rgLevelInfo'), /^Level 1: notes count as in time within ±150 ms/);
   await page.evaluate(() => localStorage.setItem('md-rgcal-clicks', '0.080'));
   await page.selectOption('#rgBeat', 'clicks');
   await page.click('#rgGo');
@@ -211,12 +323,47 @@ test('Hear it plays the rhythm; Check me opens the rhythm game for this rhythm; 
   await page.waitForTimeout(1200);
   await page.click('#rgStop');
   await page.waitForSelector('#rgRes', { state: 'visible', timeout: 30000 });
-  assert.match(await page.textContent('#rgResSub'), /^Level 2 · 100% speed \(63 BPM\)/);
+  assert.match(await page.textContent('#rgResSub'), /^Level 1 · /);
   await page.click('#rgDone');
-  assert.equal(await by(), 'Level 2 · Quarter notes');
   await page.click('#vBack');
   await page.waitForFunction(() => !document.getElementById('viewer').classList.contains('open'));
   assert.equal(await page.evaluate(() => document.body.classList.contains('rhythm-on')), false);
   assert.equal(await page.locator('.score').count(), 0, 'nothing added to the library');
   assert.deepEqual(page.errors, []);
+});
+
+test('Backup with no scores: settings and sight-reading progress export, and import into a fresh browser', async () => {
+  assert.equal(await page.isDisabled('#exportBtn'), false, 'export works with an empty library');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.evaluate(() => document.getElementById('exportBtn').click())]);
+  const file = await dl.path();
+  assert.match(dl.suggestedFilename(), /^Fermata library .*\.zip$/);
+  const saved = await prog();
+  assert.ok(saved.passes >= 5);
+  const { context, page: p2 } = await h.openApp(browser, server.url);
+  await p2.setInputFiles('#importFile', file);
+  await p2.waitForFunction(() => localStorage.getItem('md-sr-prog'), null, { timeout: 30000 });
+  assert.deepEqual(JSON.parse(await p2.evaluate(() => localStorage.getItem('md-sr-prog'))), saved);
+  await context.close();
+});
+
+test('iPhone: all four bars on screen, two to a line, above the controls', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await h.cacheCdn(context);
+  await context.addInitScript(() => { localStorage.setItem('md-sr-level', '48'); localStorage.setItem('md-sr-seed', '5'); localStorage.setItem('md-sr-placed', '1'); });
+  const p = await context.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(String(e)));
+  await p.goto(server.url);
+  await p.waitForFunction(() => !/Opening your library/.test(document.getElementById('lib').textContent), null, { timeout: 15000 });
+  await p.click('#rhBtn');
+  await p.waitForFunction(() => { const s = window.FermataSight.state(); return s.level === 48 && s.layout && s.layout.length === 4 && document.querySelector('#pages .pg svg'); }, null, { timeout: 60000 });
+  await p.waitForTimeout(500);
+  const r = await p.evaluate(() => {
+    const L = window.FermataSight.state().layout, pg = document.querySelector('#pages .pg').getBoundingClientRect(), panel = document.getElementById('pbar').getBoundingClientRect();
+    return { lines: new Set(L.map(m => m.y0.toFixed(2))).size, bottom: Math.max(...L.map(m => pg.top + m.y1 * pg.height)), panelTop: panel.top, vh: innerHeight };
+  });
+  assert.equal(r.lines, 2, 'two lines of two bars');
+  assert.ok(r.bottom < r.panelTop && r.bottom < r.vh, 'all four bars above the controls: ' + JSON.stringify(r));
+  fs.mkdirSync(path.join(__dirname, 'screens'), { recursive: true });
+  await p.screenshot({ path: path.join(__dirname, 'screens', 'sight-read-iphone.png') });
+  assert.deepEqual(p.errors, []);
+  await context.close();
 });

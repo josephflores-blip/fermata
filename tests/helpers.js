@@ -3,10 +3,49 @@
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const net = require('node:net');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
 const { firefox } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const FIXTURES = path.join(__dirname, 'fixtures');
+
+// The app loads its libraries (the music renderer, PDF reader…) and fonts from CDNs. Each browser context has its
+// own cache, so without this every test downloaded them again, and one stalled download (the app waits for a
+// script with no time limit) left "Add score" stuck on "Preparing preview…" until the test timed out. Each file
+// is fetched once, kept in tests/.cdn-cache (by its URL: the library URLs name exact versions), and served from
+// there.
+const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+const CDN_DIR = path.join(__dirname, '.cdn-cache');
+const cdnMem = new Map();
+function cdnRead(key) {
+  try { const meta = JSON.parse(fs.readFileSync(path.join(CDN_DIR, key + '.json'), 'utf8')); return { type: meta.type, body: fs.readFileSync(path.join(CDN_DIR, key)) }; }
+  catch (e) { return null; }
+}
+async function cdnServe(route) {
+  const url = route.request().url(), key = crypto.createHash('sha1').update(url).digest('hex');
+  let hit = cdnMem.get(key) || cdnRead(key);
+  if (!hit) {
+    let res;
+    try { res = await route.fetch({ timeout: 30000, maxRetries: 3 }); }
+    catch (e) { return route.abort().catch(() => {}); }
+    if (!res.ok()) return route.fulfill({ response: res });
+    hit = { type: res.headers()['content-type'] || 'application/octet-stream', body: await res.body() };
+    try {
+      fs.mkdirSync(CDN_DIR, { recursive: true });
+      fs.writeFileSync(path.join(CDN_DIR, key), hit.body);
+      fs.writeFileSync(path.join(CDN_DIR, key + '.json'), JSON.stringify({ url, type: hit.type }));
+    } catch (e) { /* the memory copy still serves this run */ }
+  }
+  cdnMem.set(key, hit);
+  // The body is already decoded, so no content-encoding; fonts are fetched cross-origin and need CORS
+  return route.fulfill({ status: 200, headers: { 'content-type': hit.type, 'access-control-allow-origin': '*' }, body: hit.body });
+}
+async function cacheCdn(context) {
+  if (context.cdnCached) return;
+  context.cdnCached = true;
+  await context.route(CDN, cdnServe);
+}
 
 function freePort() {
   return new Promise((res, rej) => {
@@ -45,13 +84,18 @@ async function serveWith(py, port, root) {
   throw new Error('Local server did not start within 10 s.' + (stderr ? '\n' + stderr.trim().split('\n').slice(-3).join('\n') : ''));
 }
 
+// Headless Firefox whose new contexts serve CDN files from the cache above
 async function launch() {
-  return firefox.launch({ headless: process.env.HEADED ? false : true });
+  const browser = await firefox.launch({ headless: process.env.HEADED ? false : true });
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => { const context = await newContext(...args); await cacheCdn(context); return context; };
+  return browser;
 }
 
 // Fresh browser context (own storage) with the app loaded and the library ready.
 async function openApp(browser, url, { init } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await cacheCdn(context);
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.errors = [];
@@ -82,4 +126,4 @@ async function waitForSheet(page) {
   await page.waitForTimeout(300);
 }
 
-module.exports = { startServer, launch, openApp, addAndOpen, waitForSheet, ROOT, FIXTURES };
+module.exports = { startServer, launch, openApp, addAndOpen, waitForSheet, cacheCdn, ROOT, FIXTURES };
