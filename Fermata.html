@@ -6,7 +6,7 @@
 <title>Fermata</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#F2F3F7; --surface:#FFFFFF; --ink:#131A27; --muted:#5A6375; --line:#DCE0E8;
@@ -14,7 +14,7 @@
   --hand-r:#1C4670; --hand-l:#874708;
   --brass:#2C78AE; --brass-soft:#E2EEF8; --danger:#B3362B; --paper:#FFFFFF;
   --head:#0F1522; --head-ink:#EEF1F6; --head-muted:#9BA6BA; --mark:#F0A84A;
-  --serif:"Bodoni Moda", "Didot", "Bodoni 72", Georgia, "Times New Roman", serif;
+  --serif:"Source Serif 4", Charter, Georgia, "Times New Roman", serif;
   --sans:"Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
   box-sizing:border-box;
@@ -54,7 +54,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='98' height='12'%3E%3Cg fill='%2317191F'%3E%3Crect x='9' y='0' width='8' height='8'/%3E%3Crect x='23' y='0' width='8' height='8'/%3E%3Crect x='51' y='0' width='8' height='8'/%3E%3Crect x='65' y='0' width='8' height='8'/%3E%3Crect x='79' y='0' width='8' height='8'/%3E%3C/g%3E%3Cg fill='%23C9CBD0'%3E%3Crect x='13.5' y='8' width='1' height='4'/%3E%3Crect x='27.5' y='8' width='1' height='4'/%3E%3Crect x='41.5' y='0' width='1' height='12'/%3E%3Crect x='55.5' y='8' width='1' height='4'/%3E%3Crect x='69.5' y='8' width='1' height='4'/%3E%3Crect x='83.5' y='8' width='1' height='4'/%3E%3Crect x='97.5' y='0' width='1' height='12'/%3E%3C/g%3E%3C/svg%3E");
   background-repeat:repeat-x;border-bottom:1px solid #17191F}
 .bar{max-width:1100px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:12px}
-.brand{font-family:var(--serif);font-size:1.75rem;line-height:1.05;margin:0;font-weight:600;letter-spacing:.01em;font-variation-settings:'opsz' 72}
+.brand{font-family:var(--serif);font-size:1.75rem;line-height:1.05;margin:0;font-weight:600;letter-spacing:.01em;font-variation-settings:'opsz' 60}
 .brand small{display:block;font-family:var(--sans);font-size:.72rem;font-weight:600;color:var(--head-muted);letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
 .spacer{flex:1}
 
@@ -878,7 +878,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     </div>
     <div class="row2">
       <div class="field" id="scOctWrap"><label for="scOct">Octaves</label>
-        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option></select></div>
+        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option><option value="3">3 octaves</option><option value="4">4 octaves</option></select></div>
       <div class="field"><label for="scHands">Hands</label>
         <select id="scHands"><option value="both">Both hands</option><option value="R">Right hand</option><option value="L">Left hand</option></select></div>
     </div>
@@ -2850,7 +2850,11 @@ async function renderPages(kind, blob, opts){
       // already names the piece and composer, so the page keeps just the title
       if(!single && (opts.hostWidth||900)<600) Object.assign(oo,{drawSubtitle:false, drawComposer:false, drawLyricist:false});
       if(opts.noTitle) Object.assign(oo,{drawTitle:false, drawSubtitle:false, drawComposer:false, drawLyricist:false});   // the Rhythm page: the header says it
+      // Words and numbers on the music (fingering, counting, note names, chord names, titles) in the app's clear
+      // sans-serif instead of the renderer's Times; it's measured as it's laid out, so wait (briefly) for it to load
+      try{ await Promise.race([document.fonts.load('16px Figtree'), new Promise(r=>setTimeout(r,1500))]); }catch(e){}
       const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(host,oo);
+      try{ if(document.fonts.check('16px Figtree')) osmd.EngravingRules.DefaultFontFamily='Figtree'; osmd.EngravingRules.FingeringLabelFontHeight=2.0; }catch(e){}
       // One line can't be wider than this by default, so long pieces would wrap onto a second line
       if(single){ try{ osmd.EngravingRules.SheetMaximumWidth=4000000; }catch(e){} }
       // Note names are drawn as lyrics: make them larger for reading at the piano
@@ -4978,14 +4982,16 @@ function scTriads(key, oct0){
 }
 // A scale or the key's chords as MusicXML on a grand staff (or one staff for one hand).
 // o: key (circle position 0..11), mode 'major'|'minor', what 'scale'|'chords', type (minor: 'natural'|'harmonic'|'melodic'),
-// octaves 1|2, hands 'both'|'R'|'L'. Up and down, 4 bars of 4/4, fingering on every note.
+// octaves 1..4, hands 'both'|'R'|'L'. Up and down, always 4 bars of 4/4: crotchets, quavers, triplets or semiquavers.
+// Fingering on every note, the right hand's stems down and the left hand's up so the fingers sit clear of the beams.
+// Over 2 octaves each staff changes clef as the hand passes middle C, and the top notes go under an 8va.
 function scaleXml(o){
   o=Object.assign({key:0, mode:'major', what:'scale', type:'natural', octaves:1, hands:'both'}, o||{});
   const key=scKey(o.key, o.mode), minor=key.minor, D=12;
   const up=minor ? SC_STEPS[o.type==='harmonic'?'harmonic':o.type==='melodic'?'melodic':'natural'] : SC_STEPS.major;
   const down=minor && o.type==='melodic' ? SC_STEPS.natural : up;   // melodic minor comes down as the natural minor
   const hands=o.hands==='R'?['R']:o.hands==='L'?['L']:['R','L'];
-  const octOf=h=>h==='R'?4:3;
+  const octOf=h=>o.what!=='chords' && o.octaves>=4 ? (h==='R'?3:2) : (h==='R'?4:3);
   // Each hand: a list of events {dur, notes:[{L,a,oct,midi,finger}], roman?, name?}
   const voice={};
   if(o.what==='chords'){
@@ -4993,7 +4999,7 @@ function scaleXml(o){
       voice[h]=scTriads(key, octOf(h)).map(c=>({dur:24, notes:c.notes.map((n,i)=>Object.assign({},n,{finger:h==='R'?[1,3,5][i]:[5,3,1][i]})), roman:c.roman, name:c.name}));
     }
   } else {
-    const top=7*o.octaves, dur=o.octaves===2?6:12;
+    const top=7*o.octaves, dur={1:12,2:6,3:4,4:3}[o.octaves]||12;
     for(const h of hands){
       const asc=[]; for(let k=0;k<=top;k++) asc.push(scNote(key, up, k, octOf(h)));
       const fing=scFingers(asc.map(n=>n.midi), h, top);
@@ -5003,6 +5009,23 @@ function scaleXml(o){
       voice[h]=ev;
     }
   }
+  // Clef and 8va for each note of a long scale (with a little give, so a clef doesn't flip back and forth)
+  const wide=o.what!=='chords' && o.octaves>=3, startClef={};
+  for(const h of hands){
+    let c=null, va=false; const ev=voice[h];
+    ev.forEach((e,i)=>{
+      const m=e.notes[0].midi;
+      if(!wide){ e.clef=h==='R'?'G':'F'; e.va=false; }
+      else {
+        c = c===null ? (m>=60?'G':'F') : c==='F' ? (m>=64?'G':'F') : (m<60?'F':'G');
+        va = c==='G' && (va ? m>=83 : m>=84);
+        e.clef=c; e.va=va;
+      }
+      if(i===0) startClef[h]=e.clef;
+    });
+    ev.forEach((e,i)=>{ e.vaEnd=e.va && !(ev[i+1]&&ev[i+1].va); });
+    if(ev[0]) ev[0].firstTri=true;
+  }
   // Into bars of 48
   const bars=[];
   for(const h of hands){
@@ -5010,37 +5033,47 @@ function scaleXml(o){
     for(const e of voice[h]){ ((bars[bar]=bars[bar]||{})[h]=bars[bar][h]||[]).push(Object.assign({pos},e)); pos+=e.dur; if(pos>=48){ bar++; pos=0; } }
   }
   const STEP_ACC={'2':'double-sharp','1':'sharp','0':'natural','-1':'flat','-2':'flat-flat'};
-  const TYPE={6:'eighth',12:'quarter',24:'half'};
+  const TYPE={3:'16th',4:'eighth',6:'eighth',12:'quarter',24:'half'};
   const both=hands.length===2;
   const noteXml=(n,e,h,first,accNow,beam)=>{
     let x='<note>'+(first?'':'<chord/>')+'<pitch><step>'+SC_LETTERS[n.L]+'</step>'+(n.a?'<alter>'+n.a+'</alter>':'')+'<octave>'+n.oct+'</octave></pitch>';
     x+='<duration>'+e.dur+'</duration><voice>'+(h==='R'?1:5)+'</voice><type>'+TYPE[e.dur]+'</type>';
-    const k=n.L+'/'+n.oct, cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);
+    const k=n.L+'/'+(n.oct-(e.va?1:0)), cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);   // as written, under any 8va
     if(cur!==n.a){ x+='<accidental>'+STEP_ACC[n.a]+'</accidental>'; accNow.set(k,n.a); }
+    if(e.dur===4) x+='<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
+    x+='<stem>'+(h==='R'?'down':'up')+'</stem>';
     if(both) x+='<staff>'+(h==='R'?1:2)+'</staff>';
-    if(beam && first) x+='<beam number="1">'+beam+'</beam>';
-    x+='<notations><technical><fingering>'+n.finger+'</fingering></technical></notations>';
+    if(beam && first) x+='<beam number="1">'+beam+'</beam>'+(e.dur===3?'<beam number="2">'+beam+'</beam>':'');
+    // Triplets: the 3 is shown on the first beat only, as scale books do
+    const tup=e.dur===4 && beam==='begin' ? '<tuplet type="start" bracket="no"'+(e.firstTri?'':' show-number="none"')+'/>' : e.dur===4 && beam==='end' ? '<tuplet type="stop"/>' : '';
+    x+='<notations>'+(first?tup:'')+'<technical><fingering>'+n.finger+'</fingering></technical></notations>';
     if(first && e.roman && (h==='L' || !hands.includes('L'))) x+='<lyric number="1" placement="below"><syllabic>single</syllabic><text>'+e.roman+'</text></lyric>';
     return x+'</note>';
   };
-  const clef=h=>h==='R'?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>';
+  const clefXml=c=>c==='G'?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>';
+  const curClef=Object.assign({},startClef), curVa={};
+  const tempo=o.what==='chords'?72:({1:84,2:72,3:66,4:60}[o.octaves]||72);
   const measures=bars.map((b,i)=>{
     let x='<measure number="'+(i+1)+'">';
     if(i===0){
       x+='<attributes><divisions>'+D+'</divisions><key><fifths>'+key.fifths+'</fifths><mode>'+(minor?'minor':'major')+'</mode></key><time><beats>4</beats><beat-type>4</beat-type></time>'+
-        (both?'<staves>2</staves><clef number="1">'+clef('R')+'</clef><clef number="2">'+clef('L')+'</clef>':'<clef>'+clef(hands[0])+'</clef>')+'</attributes>';
-      x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+(o.what==='chords'?72:o.octaves===2?72:84)+'</per-minute></metronome></direction-type>'+(both?'<staff>1</staff>':'')+'<sound tempo="'+(o.what==='chords'?72:o.octaves===2?72:84)+'"/></direction>';
+        (both?'<staves>2</staves><clef number="1">'+clefXml(startClef.R)+'</clef><clef number="2">'+clefXml(startClef.L)+'</clef>':'<clef>'+clefXml(startClef[hands[0]])+'</clef>')+'</attributes>';
+      x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+tempo+'</per-minute></metronome></direction-type>'+(both?'<staff>1</staff>':'')+'<sound tempo="'+tempo+'"/></direction>';
     }
     hands.forEach((h,hi)=>{
       if(hi>0) x+='<backup><duration>48</duration></backup>';
       const accNow=new Map(), evs=b[h]||[];
+      const sn=both?(h==='R'?1:2):1;
       evs.forEach((e,j)=>{
+        if(e.clef!==curClef[h]){ x+='<attributes><clef'+(both?' number="'+sn+'"':'')+'>'+clefXml(e.clef)+'</clef></attributes>'; curClef[h]=e.clef; }
+        if(e.va && !curVa[h]){ x+='<direction placement="above"><direction-type><octave-shift type="down" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVa[h]=true; }
         // Chord names above the right hand
         if(e.name && (h==='R' || !hands.includes('R'))) x+='<direction placement="above"><direction-type><words>'+e.name+'</words></direction-type>'+(both?'<staff>1</staff>':'')+'</direction>';
-        // Quavers beamed in pairs, a beat at a time
+        // Quavers, triplets and semiquavers beamed a beat at a time (every beat is full)
         let beam=null;
-        if(e.dur===6){ const nx=evs[j+1], pv=evs[j-1]; beam=e.pos%12===0 ? (nx&&nx.dur===6&&nx.pos===e.pos+6?'begin':null) : (pv&&pv.dur===6&&pv.pos===e.pos-6?'end':null); }
+        if(e.dur<12){ const b0=e.pos-e.pos%12; beam=e.pos===b0?'begin':e.pos+e.dur>=b0+12?'end':'continue'; }
         e.notes.forEach((n,k)=>{ x+=noteXml(n,e,h,k===0,accNow,beam); });
+        if(e.vaEnd){ x+='<direction placement="above"><direction-type><octave-shift type="stop" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVa[h]=false; }
       });
     });
     if(i===bars.length-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';

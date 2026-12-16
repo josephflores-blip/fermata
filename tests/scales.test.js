@@ -18,7 +18,7 @@ test('Every key and scale: right notes, one of each letter, the key signature, f
     const S = window.FermataScales, out = [];
     const STEPS = { major: [0, 2, 4, 5, 7, 9, 11], natural: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], melodic: [0, 2, 3, 5, 7, 9, 11] };
     for (let key = 0; key < 12; key++) for (const [mode, type] of [['major', 'natural'], ['minor', 'natural'], ['minor', 'harmonic'], ['minor', 'melodic']])
-      for (const octaves of [1, 2]) for (const hands of ['both', 'R', 'L']) {
+      for (const octaves of [1, 2, 3, 4]) for (const hands of ['both', 'R', 'L']) {
         const xml = S.xml({ key, mode, type, octaves, hands });
         const doc = new DOMParser().parseFromString(xml, 'application/xml');
         if (doc.querySelector('parsererror')) { out.push({ key, mode, type, error: 'parse' }); continue; }
