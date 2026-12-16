@@ -878,7 +878,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     </div>
     <div class="row2">
       <div class="field" id="scOctWrap"><label for="scOct">Octaves</label>
-        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option><option value="3">3 octaves</option><option value="4">4 octaves</option></select></div>
+        <select id="scOct"><option value="1">1 octave</option><option value="2">2 octaves</option><option value="3">3 octaves</option><option value="4">4 octaves</option><option value="5">5 octaves</option><option value="6">6 octaves</option></select></div>
       <div class="field"><label for="scHands">Hands</label>
         <select id="scHands"><option value="both">Both hands</option><option value="R">Right hand</option><option value="L">Left hand</option></select></div>
     </div>
@@ -4982,77 +4982,95 @@ function scTriads(key, oct0){
 }
 // A scale or the key's chords as MusicXML on a grand staff (or one staff for one hand).
 // o: key (circle position 0..11), mode 'major'|'minor', what 'scale'|'chords', type (minor: 'natural'|'harmonic'|'melodic'),
-// octaves 1..4, hands 'both'|'R'|'L'. Up and down, always 4 bars of 4/4: crotchets, quavers, triplets or semiquavers.
+// octaves 1..6, hands 'both'|'R'|'L'. Up and down, always 4 bars of 4/4 with as many notes to a beat as octaves
+// (crotchets, quavers, triplets, semiquavers, quintuplets, sextuplets).
 // Fingering on every note, the right hand's stems down and the left hand's up so the fingers sit clear of the beams.
-// Over 2 octaves each staff changes clef as the hand passes middle C, and the top notes go under an 8va.
+// Over 2 octaves each staff changes clef as the hand passes middle C, the top notes go under an 8va and the bottom
+// ones under an 8vb.
+// Starting octave of each hand: the left hand an octave below the right; 5 and 6 octaves start as low as the
+// piano (A0 to C8) allows. null when the scale doesn't fit on the keyboard.
+function scOctaves(o){
+  const key=scKey(o.key,o.mode), n=o.octaves||1, both=o.hands!=='R'&&o.hands!=='L';
+  const ton=oc=>12*(oc+1)+SC_NAT[key.L]+key.a;
+  if(o.what==='chords' || n<=3) return {R:4, L:3};
+  if(n===4) return {R:3, L:2};
+  let lo=0; while(ton(lo)<21) lo++;
+  const R=both?lo+1:lo, L=lo;
+  if(ton(o.hands==='L'?L:R)+12*n>108) return null;
+  return {R, L};
+}
 function scaleXml(o){
   o=Object.assign({key:0, mode:'major', what:'scale', type:'natural', octaves:1, hands:'both'}, o||{});
-  const key=scKey(o.key, o.mode), minor=key.minor, D=12;
+  if(o.what!=='chords' && !scOctaves(o)) o.octaves=5;   // 6 octaves for both hands only fit in a few keys
+  const key=scKey(o.key, o.mode), minor=key.minor, Q=60, BAR=4*Q, D=Q;
   const up=minor ? SC_STEPS[o.type==='harmonic'?'harmonic':o.type==='melodic'?'melodic':'natural'] : SC_STEPS.major;
   const down=minor && o.type==='melodic' ? SC_STEPS.natural : up;   // melodic minor comes down as the natural minor
   const hands=o.hands==='R'?['R']:o.hands==='L'?['L']:['R','L'];
-  const octOf=h=>o.what!=='chords' && o.octaves>=4 ? (h==='R'?3:2) : (h==='R'?4:3);
+  const startOct=scOctaves(o), octOf=h=>startOct[h];
   // Each hand: a list of events {dur, notes:[{L,a,oct,midi,finger}], roman?, name?}
   const voice={};
   if(o.what==='chords'){
     for(const h of hands){
-      voice[h]=scTriads(key, octOf(h)).map(c=>({dur:24, notes:c.notes.map((n,i)=>Object.assign({},n,{finger:h==='R'?[1,3,5][i]:[5,3,1][i]})), roman:c.roman, name:c.name}));
+      voice[h]=scTriads(key, octOf(h)).map(c=>({dur:2*Q, notes:c.notes.map((n,i)=>Object.assign({},n,{finger:h==='R'?[1,3,5][i]:[5,3,1][i]})), roman:c.roman, name:c.name}));
     }
   } else {
-    const top=7*o.octaves, dur={1:12,2:6,3:4,4:3}[o.octaves]||12;
+    const top=7*o.octaves, dur=Q/o.octaves;
     for(const h of hands){
       const asc=[]; for(let k=0;k<=top;k++) asc.push(scNote(key, up, k, octOf(h)));
       const fing=scFingers(asc.map(n=>n.midi), h, top);
       const ev=[];
       for(let k=0;k<=top;k++) ev.push({dur, notes:[Object.assign({},asc[k],{finger:fing[k]})]});
-      for(let k=top-1;k>=0;k--) ev.push({dur:k===0?24:dur, notes:[Object.assign({},scNote(key, down, k, octOf(h)),{finger:fing[k]})]});
+      for(let k=top-1;k>=0;k--) ev.push({dur:k===0?2*Q:dur, notes:[Object.assign({},scNote(key, down, k, octOf(h)),{finger:fing[k]})]});
       voice[h]=ev;
     }
   }
   // Clef and 8va for each note of a long scale (with a little give, so a clef doesn't flip back and forth)
   const wide=o.what!=='chords' && o.octaves>=3, startClef={};
   for(const h of hands){
-    let c=null, va=false; const ev=voice[h];
+    let c=null, va=false, vb=false; const ev=voice[h];
     ev.forEach((e,i)=>{
       const m=e.notes[0].midi;
-      if(!wide){ e.clef=h==='R'?'G':'F'; e.va=false; }
+      if(!wide){ e.clef=h==='R'?'G':'F'; e.va=false; e.vb=false; }
       else {
         c = c===null ? (m>=60?'G':'F') : c==='F' ? (m>=64?'G':'F') : (m<60?'F':'G');
         va = c==='G' && (va ? m>=83 : m>=84);
-        e.clef=c; e.va=va;
+        vb = c==='F' && (vb ? m<=36 : m<36);
+        e.clef=c; e.va=va; e.vb=vb;
       }
       if(i===0) startClef[h]=e.clef;
     });
-    ev.forEach((e,i)=>{ e.vaEnd=e.va && !(ev[i+1]&&ev[i+1].va); });
+    ev.forEach((e,i)=>{ e.vaEnd=e.va && !(ev[i+1]&&ev[i+1].va); e.vbEnd=e.vb && !(ev[i+1]&&ev[i+1].vb); });
     if(ev[0]) ev[0].firstTri=true;
   }
-  // Into bars of 48
+  // Into bars
   const bars=[];
   for(const h of hands){
     let bar=0, pos=0;
-    for(const e of voice[h]){ ((bars[bar]=bars[bar]||{})[h]=bars[bar][h]||[]).push(Object.assign({pos},e)); pos+=e.dur; if(pos>=48){ bar++; pos=0; } }
+    for(const e of voice[h]){ ((bars[bar]=bars[bar]||{})[h]=bars[bar][h]||[]).push(Object.assign({pos},e)); pos+=e.dur; if(pos>=BAR){ bar++; pos=0; } }
   }
   const STEP_ACC={'2':'double-sharp','1':'sharp','0':'natural','-1':'flat','-2':'flat-flat'};
-  const TYPE={3:'16th',4:'eighth',6:'eighth',12:'quarter',24:'half'};
+  // Note value and tuplet for each length: [type, notes in the tuplet, in the time of]
+  const TYPE={[2*Q]:['half'], [Q]:['quarter'], [Q/2]:['eighth'], [Q/3]:['eighth',3,2], [Q/4]:['16th'], [Q/5]:['16th',5,4], [Q/6]:['16th',6,4]};
   const both=hands.length===2;
   const noteXml=(n,e,h,first,accNow,beam)=>{
     let x='<note>'+(first?'':'<chord/>')+'<pitch><step>'+SC_LETTERS[n.L]+'</step>'+(n.a?'<alter>'+n.a+'</alter>':'')+'<octave>'+n.oct+'</octave></pitch>';
-    x+='<duration>'+e.dur+'</duration><voice>'+(h==='R'?1:5)+'</voice><type>'+TYPE[e.dur]+'</type>';
-    const k=n.L+'/'+(n.oct-(e.va?1:0)), cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);   // as written, under any 8va
+    x+='<duration>'+e.dur+'</duration><voice>'+(h==='R'?1:5)+'</voice><type>'+TYPE[e.dur][0]+'</type>';
+    const tu=TYPE[e.dur][1], sixteenth=TYPE[e.dur][0]==='16th';
+    const k=n.L+'/'+(n.oct-(e.va?1:0)+(e.vb?1:0)), cur=accNow.has(k)?accNow.get(k):scSigAlter(key.fifths,n.L);   // as written, under any 8va
     if(cur!==n.a){ x+='<accidental>'+STEP_ACC[n.a]+'</accidental>'; accNow.set(k,n.a); }
-    if(e.dur===4) x+='<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
+    if(tu) x+='<time-modification><actual-notes>'+tu+'</actual-notes><normal-notes>'+TYPE[e.dur][2]+'</normal-notes></time-modification>';
     x+='<stem>'+(h==='R'?'down':'up')+'</stem>';
     if(both) x+='<staff>'+(h==='R'?1:2)+'</staff>';
-    if(beam && first) x+='<beam number="1">'+beam+'</beam>'+(e.dur===3?'<beam number="2">'+beam+'</beam>':'');
-    // Triplets: the 3 is shown on the first beat only, as scale books do
-    const tup=e.dur===4 && beam==='begin' ? '<tuplet type="start" bracket="no"'+(e.firstTri?'':' show-number="none"')+'/>' : e.dur===4 && beam==='end' ? '<tuplet type="stop"/>' : '';
+    if(beam && first) x+='<beam number="1">'+beam+'</beam>'+(sixteenth?'<beam number="2">'+beam+'</beam>':'');
+    // Triplets and the like: the number is shown on the first beat only, as scale books do
+    const tup=tu && beam==='begin' ? '<tuplet type="start" bracket="no"'+(e.firstTri?'':' show-number="none"')+'/>' : tu && beam==='end' ? '<tuplet type="stop"/>' : '';
     x+='<notations>'+(first?tup:'')+'<technical><fingering>'+n.finger+'</fingering></technical></notations>';
     if(first && e.roman && (h==='L' || !hands.includes('L'))) x+='<lyric number="1" placement="below"><syllabic>single</syllabic><text>'+e.roman+'</text></lyric>';
     return x+'</note>';
   };
   const clefXml=c=>c==='G'?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>';
-  const curClef=Object.assign({},startClef), curVa={};
-  const tempo=o.what==='chords'?72:({1:84,2:72,3:66,4:60}[o.octaves]||72);
+  const curClef=Object.assign({},startClef), curVa={}, curVb={};
+  const tempo=o.what==='chords'?72:({1:84,2:72,3:66,4:60,5:50,6:44}[o.octaves]||72);
   const measures=bars.map((b,i)=>{
     let x='<measure number="'+(i+1)+'">';
     if(i===0){
@@ -5061,19 +5079,21 @@ function scaleXml(o){
       x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+tempo+'</per-minute></metronome></direction-type>'+(both?'<staff>1</staff>':'')+'<sound tempo="'+tempo+'"/></direction>';
     }
     hands.forEach((h,hi)=>{
-      if(hi>0) x+='<backup><duration>48</duration></backup>';
+      if(hi>0) x+='<backup><duration>'+BAR+'</duration></backup>';
       const accNow=new Map(), evs=b[h]||[];
       const sn=both?(h==='R'?1:2):1;
       evs.forEach((e,j)=>{
         if(e.clef!==curClef[h]){ x+='<attributes><clef'+(both?' number="'+sn+'"':'')+'>'+clefXml(e.clef)+'</clef></attributes>'; curClef[h]=e.clef; }
+        if(e.vb && !curVb[h]){ x+='<direction placement="below"><direction-type><octave-shift type="up" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVb[h]=true; }
         if(e.va && !curVa[h]){ x+='<direction placement="above"><direction-type><octave-shift type="down" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVa[h]=true; }
         // Chord names above the right hand
         if(e.name && (h==='R' || !hands.includes('R'))) x+='<direction placement="above"><direction-type><words>'+e.name+'</words></direction-type>'+(both?'<staff>1</staff>':'')+'</direction>';
         // Quavers, triplets and semiquavers beamed a beat at a time (every beat is full)
         let beam=null;
-        if(e.dur<12){ const b0=e.pos-e.pos%12; beam=e.pos===b0?'begin':e.pos+e.dur>=b0+12?'end':'continue'; }
+        if(e.dur<Q){ const b0=e.pos-e.pos%Q; beam=e.pos===b0?'begin':e.pos+e.dur>=b0+Q?'end':'continue'; }
         e.notes.forEach((n,k)=>{ x+=noteXml(n,e,h,k===0,accNow,beam); });
         if(e.vaEnd){ x+='<direction placement="above"><direction-type><octave-shift type="stop" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVa[h]=false; }
+        if(e.vbEnd){ x+='<direction placement="below"><direction-type><octave-shift type="stop" size="8" number="'+sn+'"/></direction-type>'+(both?'<staff>'+sn+'</staff>':'')+'</direction>'; curVb[h]=false; }
       });
     });
     if(i===bars.length-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';
@@ -5092,7 +5112,7 @@ function scSub(o){
   const h=o.hands==='R'?'right hand':o.hands==='L'?'left hand':'both hands';
   return o.what==='chords' ? h : o.octaves+' octave'+(o.octaves>1?'s':'')+' · '+h;
 }
-window.FermataScales={xml:scaleXml, key:scKey, note:scNote, fingers:scFingers, triads:scTriads, steps:SC_STEPS, sigNotes:scSigNotes};
+window.FermataScales={fits:o=>!!scOctaves(o), xml:scaleXml, key:scKey, note:scNote, fingers:scFingers, triads:scTriads, steps:SC_STEPS, sigNotes:scSigNotes};
 
 // A take as a WAV file (16-bit mono), so it can be played back and saved like a recording
 function rgWav(samples, sampleRate){
@@ -5600,6 +5620,10 @@ function scUi(){
   const chords=$('scWhat').value==='chords';
   $('scTypeWrap').hidden=!k.minor || chords;
   $('scOctWrap').hidden=chords;
+  // 6 octaves with both hands an octave apart only fit on the piano in a few keys
+  const six=$('scOct').querySelector('option[value="6"]'), fits6=!!scOctaves(Object.assign(scChoice(),{octaves:6}));
+  six.disabled=!fits6; six.textContent=fits6?'6 octaves':'6 octaves (one hand in this key)';
+  if(!fits6 && $('scOct').value==='6') $('scOct').value='5';
   $('scOpen').textContent='Open '+scTitle(scChoice());
   scDrawCircle();
 }
