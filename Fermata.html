@@ -157,6 +157,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.92rem;z-index:50;max-width:calc(100% - 32px);display:none}
 .toast.show{display:block}
 .emptybtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.scrim [role=dialog]:focus,.scrim [role=alertdialog]:focus{outline:none}
 
 /* Player */
 .btn.small{min-height:36px;padding:6px 12px;font-size:.88rem}
@@ -264,6 +265,16 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .rhpanel.flash.down{animation:rhflashdown .25s ease-out}
 @keyframes rhflash{from{background:var(--accent-soft)}to{background:transparent}}
 @keyframes rhflashdown{from{background:var(--accent)}to{background:transparent}}
+/* With Reduce Motion on (an iPhone accessibility setting), the beat shows as a thin outline that fades instead
+   of the whole panel flashing; the first beat of the bar is a little thicker */
+@keyframes rhflashquiet{from{box-shadow:inset 0 0 0 3px var(--accent)}to{box-shadow:inset 0 0 0 3px transparent}}
+@keyframes rhflashquietdown{from{box-shadow:inset 0 0 0 5px var(--accent)}to{box-shadow:inset 0 0 0 5px transparent}}
+@keyframes rgflashquiet{from{box-shadow:inset 0 0 0 3px var(--accent)}to{box-shadow:inset 0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){
+  .rhpanel.flash{animation-name:rhflashquiet}
+  .rhpanel.flash.down{animation-name:rhflashquietdown}
+  .rgrow.flash{animation-name:rgflashquiet}
+}
 /* ---------- Sight-read page ---------- */
 .rhythm-on #pbar .popts{display:none!important}
 .srstep{display:flex;flex-direction:column;gap:8px}
@@ -342,13 +353,14 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .hbtn{display:inline-flex;align-items:center;gap:6px}
 .top .btn.hbtn{background:transparent;border-color:rgba(255,255,255,.35);color:#fff}
 .top .btn.hbtn:hover{background:rgba(255,255,255,.1)}
-.addshort,.hshort{display:none}
+.addshort{display:none}
 /* A phone: room in the header for both buttons */
 @media (max-width:479.98px){ .top .mark{display:none} .top .bar{gap:8px} .addlong{display:none} .addshort{display:inline} .top .hlbl{display:none} .top .hbtn{padding-left:12px;padding-right:12px}
-  /* Each header button shows its icon with a short word under it, so none of them is a guess */
+  /* Each header button shows its icon with a short word under it, so none of them is a guess (drawn by CSS,
+     so the buttons' own text and spoken names stay as they are) */
   .top .hbtn,.top #addBtn{flex-direction:column;justify-content:center;gap:2px;padding:4px 9px;min-height:44px}
-  .top .hshort{display:block}
-  .top .hshort,.top .addshort{font-size:.72rem;line-height:1}
+  .top .hbtn[data-short]::after{content:attr(data-short);display:block}
+  .top .hbtn[data-short]::after,.top .addshort{font-size:.72rem;line-height:1}
 }
 /* A narrow phone: the subtitle makes way for the buttons */
 @media (max-width:379.98px){ .top .brand small{display:none} .top .bar{gap:6px} }
@@ -607,13 +619,13 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div>
     <h1 class="brand">Fermata<small>Your piano library</small></h1>
     <div class="spacer"></div>
-    <button class="btn hbtn" id="scBtn" type="button" aria-label="Scales and chords" title="Scales and chords in every key">
+    <button class="btn hbtn" id="scBtn" data-short="Scales" type="button" aria-label="Scales and chords" title="Scales and chords in every key">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h4v-4h4v-4h4V8h4V4"/></svg>
-      <span class="hlbl">Scales &amp; Chords</span><span class="hshort" aria-hidden="true">Scales</span>
+      <span class="hlbl">Scales &amp; Chords</span>
     </button>
-    <button class="btn hbtn" id="rhBtn" type="button" aria-label="Sight-reading" title="Read and play short new pieces, level by level">
+    <button class="btn hbtn" id="rhBtn" data-short="Sight-read" type="button" aria-label="Sight-reading" title="Read and play short new pieces, level by level">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 4v11.2A3 3 0 1 0 11 18V8h6v5.2A3 3 0 1 0 19 16V4z"/></svg>
-      <span class="hlbl">Sight-read</span><span class="hshort" aria-hidden="true">Sight-read</span>
+      <span class="hlbl">Sight-read</span>
     </button>
     <button class="btn primary" id="addBtn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -657,7 +669,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <span id="backupText">Save a copy of your whole library (scores, sections and settings) as one file, or restore one.</span>
     <button class="btn small" id="exportBtn" type="button">Export library</button>
     <button class="btn small" id="importBtn" type="button">Import library</button>
-    <input type="file" id="importFile" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+    <input type="file" id="importFile" aria-label="Choose a library backup to import" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
   </section>
 </main>
 
@@ -993,7 +1005,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       <strong id="bulkMain">Choose files</strong>
       <span>Pick as many MusicXML (.mxl, .musicxml) or MIDI (.mid) files as you like. Each becomes its own piece.</span>
     </div>
-    <input id="bulkFile" type="file" hidden multiple accept=".mxl,.musicxml,.xml,.mid,.midi,audio/midi,audio/x-midi">
+    <input id="bulkFile" type="file" aria-label="Choose scores and MIDI files to add" hidden multiple accept=".mxl,.musicxml,.xml,.mid,.midi,audio/midi,audio/x-midi">
     <ul class="blist" id="bulkList" aria-label="Pieces to add"></ul>
     <div class="field">
       <label for="bComposer">Composer</label>
@@ -3553,6 +3565,47 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 
 /* ---------- library view ---------- */
 let filter='all', query='', sortBy='new';
+/* ---------- Dialogs and focus ---------- */
+// For keyboards and screen readers: when a dialog (a .scrim) opens, focus moves into it (onto the dialog
+// itself, so a phone's keyboard doesn't pop up for a text box, and a screen reader reads its title), Tab and
+// Shift+Tab stay inside it, and when it closes, focus goes back to whatever opened it. Dialogs that already
+// put focus somewhere inside are left alone.
+(function(){
+  const opener=new Map();
+  const panelOf=sc=>sc.querySelector('[role=dialog],[role=alertdialog]')||sc;
+  const focusables=p=>[...p.querySelectorAll('button,[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')]
+    .filter(el=>!el.disabled && el.offsetParent && !el.closest('[hidden],[aria-hidden="true"]'));
+  const watch=new MutationObserver(list=>{
+    for(const m of list){
+      const sc=m.target, open=sc.classList.contains('open'), was=/(^|\s)open(\s|$)/.test(m.oldValue||'');
+      if(open===was) continue;
+      if(open){
+        opener.set(sc, document.activeElement);
+        const p=panelOf(sc);
+        requestAnimationFrame(()=>{
+          if(!sc.classList.contains('open') || p.contains(document.activeElement)) return;
+          if(!p.hasAttribute('tabindex')) p.setAttribute('tabindex','-1');
+          try{ p.focus({preventScroll:true}); }catch(e){}
+        });
+      } else {
+        const back=opener.get(sc), a=document.activeElement; opener.delete(sc);
+        if(back && back.isConnected && back.offsetParent && (!a || a===document.body || sc.contains(a)) && !/^(INPUT|TEXTAREA|SELECT)$/.test(back.tagName)){
+          try{ back.focus({preventScroll:true}); }catch(e){}
+        }
+      }
+    }
+  });
+  document.querySelectorAll('.scrim').forEach(sc=>watch.observe(sc,{attributes:true, attributeFilter:['class'], attributeOldValue:true}));
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Tab') return;
+    const open=[...document.querySelectorAll('.scrim.open')], sc=open[open.length-1]; if(!sc) return;
+    const f=focusables(panelOf(sc)); if(!f.length){ e.preventDefault(); return; }
+    const i=f.indexOf(document.activeElement);
+    if(e.shiftKey && i<=0){ e.preventDefault(); f[f.length-1].focus(); }
+    else if(!e.shiftKey && (i<0 || i===f.length-1)){ e.preventDefault(); f[0].focus(); }
+  });
+})();
+
 /* ---------- Getting ready in the background ---------- */
 // Once the library shows scores, load the music engine (about 1.2 MB) and fetch the piano's medium touch
 // (3.2 MB) quietly, so the first score opens and plays without the wait. The piano is only downloaded here:
@@ -7246,7 +7299,12 @@ $('scOpen').onclick=async ()=>{
     file:new Blob([xml],{type:'text/plain'}), fileName:'scale.musicxml', createdAt:Date.now(), hasMidi:false, notes:''};
   scHide();
   await openViewer(it);
+  // 5 and 6 octaves are crowded on an upright phone: suggest turning it (once per visit)
+  if(o.what!=='chords' && o.octaves>=5 && innerWidth<600 && innerHeight>innerWidth && !SC_HINT.shown){
+    SC_HINT.shown=true; toast('Turn your phone sideways to see more of each line.');
+  }
 };
+const SC_HINT={shown:false};
 
 /* ===================== SIGHT-READING: the page ===================== */
 // The Sight-read button in the library header opens it: the viewer showing a made-up piece (item.rhythm and

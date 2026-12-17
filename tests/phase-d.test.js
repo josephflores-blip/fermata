@@ -44,7 +44,10 @@ test('A phone header: a word under each icon, all on one row, also 360 wide; the
   const { context, page } = await phone();
   const lay = () => page.evaluate(() => {
     const r = id => document.getElementById(id).getBoundingClientRect();
-    const words = [...document.querySelectorAll('.top .hshort, .top .addshort')].filter(e => e.offsetParent).map(e => e.textContent);
+    // (Firefox reports the rule, attr(data-short), rather than the word it draws)
+    const after = id => { const el = document.getElementById(id), c = getComputedStyle(el, '::after').content;
+      return c === 'none' || c === 'normal' ? '' : el.dataset.short; };
+    const words = [after('scBtn'), after('rhBtn'), ...[...document.querySelectorAll('.top .addshort')].filter(e => e.offsetParent).map(e => e.textContent)];
     return { words, sc: r('scBtn'), rh: r('rhBtn'), add: r('addBtn'), brand: document.querySelector('.top .brand').getBoundingClientRect(), w: innerWidth, scrollW: document.documentElement.scrollWidth };
   });
   for (const w of [390, 360]) {
@@ -55,6 +58,9 @@ test('A phone header: a word under each icon, all on one row, also 360 wide; the
     assert.ok(L.brand.right <= L.sc.left && L.add.right <= L.w && L.scrollW <= L.w, w + ': nothing overlaps or spills: ' + JSON.stringify(L));
     assert.ok(L.sc.height >= 44 && L.rh.height >= 44, w + ': still 44 px to tap');
   }
+  // The buttons' own text and spoken names are unchanged
+  assert.equal((await page.textContent('#rhBtn')).trim(), 'Sight-read');
+  assert.equal(await page.getAttribute('#scBtn', 'aria-label'), 'Scales and chords');
   const gap = await page.evaluate(() => { const a = document.querySelector('.empty .btn.primary').getBoundingClientRect(), b = document.getElementById('sampleBtn').getBoundingClientRect();
     return Math.max(b.top - a.bottom, b.left - a.right); });
   assert.ok(gap >= 8, 'a gap between Add your first score and Try a sample piece: ' + gap);
@@ -120,6 +126,35 @@ test('The sustain pedal: a halo builds on the first pedalled note, follows the p
   await page.evaluate(() => document.getElementById('srHearNoPed').click());
   await page.waitForTimeout(500);
   assert.equal((await page.evaluate(() => window.FermataSight.pedalHalo())).until, 0, 'stopping closes it');
+  assert.deepEqual(page.errors, []);
+  await context.close();
+});
+
+test('Dialogs: focus moves in, Tab stays inside, focus comes back; Flash beat is quieter with Reduce Motion; 6 octaves suggest turning the phone', async () => {
+  const { context, page } = await phone();
+  await page.focus('#scBtn'); await page.keyboard.press('Enter');
+  await page.waitForSelector('#scScrim.open');
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => document.getElementById('scScrim').contains(document.activeElement)), true, 'focus is in the dialog');
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.getElementById('scScrim').contains(document.activeElement)), true, 'Tab stays inside');
+  await page.click('#scClose'); await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'scBtn', 'back on the button that opened it');
+  // 6 octaves on an upright phone: the scale opens with a hint to turn it
+  await page.click('#scBtn'); await page.waitForSelector('#scScrim.open');
+  await page.selectOption('#scWhat', 'scale');
+  const six = await page.evaluate(() => !document.querySelector('#scOct option[value="6"]').disabled);
+  await page.selectOption('#scOct', six ? '6' : '5');
+  await page.click('#scOpen'); await h.waitForSheet(page);
+  await page.waitForFunction(() => /sideways/.test(document.getElementById('toast').textContent), null, { timeout: 10000 });
+  assert.equal(await page.isVisible('#toast'), true);
+  // Reduce Motion: the beat is an outline that fades, not the whole panel flashing
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const names = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'rhpanel flash'; document.body.appendChild(d);
+    const a = getComputedStyle(d).animationName; d.classList.add('down'); const b = getComputedStyle(d).animationName; d.remove(); return [a, b]; });
+  assert.deepEqual(names, ['rhflashquiet', 'rhflashquietdown']);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal(await page.evaluate(() => { const d = document.createElement('div'); d.className = 'rhpanel flash'; document.body.appendChild(d); const a = getComputedStyle(d).animationName; d.remove(); return a; }), 'rhflash');
   assert.deepEqual(page.errors, []);
   await context.close();
 });
