@@ -2819,6 +2819,7 @@ const Piano={
     src.connect(head); src.start(t); src.stop(stopAt);
     const v={src,g,t,end}; this.voices.add(v);
     src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
+    if(keyUp===false && set) this._pedalRes(t,end);   // held by the pedal: the other strings ring along
     const R=this.sets.rel;
     // In fast passages the damper noise is lost under the next notes anyway, so skip it there to save work
     if(keyUp && set && R && !undamped && dur>=0.15) this._release(R,n,amp,end,n,route);
@@ -2884,7 +2885,58 @@ const Piano={
     const now=this.ctx.currentTime;
     for(const v of this.voices){ try{ v.g.gain.cancelScheduledValues(now); v.g.gain.setTargetAtTime(0,now,0.03); v.src.stop(now+0.2); }catch(e){} }
     this.voices.clear();
-  }
+    this._dampStrings(now);
+  },
+
+  /* ----- Pedal resonance: the other strings ringing while the sustain pedal is down ----- */
+  // With the dampers off, every string is free to ring in sympathy with what's played, so a pedalled chord
+  // blooms and leaves a soft halo of its own notes. Here the piano's sound goes through a short, slowly
+  // swelling echo, and what comes back is let through only while the pedal is down: lifting it drops the
+  // dampers, so the halo stops with the notes. (Tuned resonators, one per string, came out too quiet: the
+  // recorded piano is stretch-tuned, so its notes miss such narrow pitches.) A note the pedal holds on (it
+  // doesn't end with its key) opens the way from its start to its end, which is when the pedal lifts. Built
+  // the first time a pedal is used, so pieces without one cost nothing.
+  _pedalRes(a,b){
+    const c=this.ctx;
+    if(this.resGate===undefined){
+      try{
+        const conv=c.createConvolver(); conv.normalize=false; conv.buffer=this._strings();
+        this.resGate=c.createGain(); this.resGate.gain.value=0; this.resClose=0;
+        this.out.connect(conv); conv.connect(this.resGate); this.resGate.connect(this.dry); this.resGate.connect(this.verb);
+      }catch(e){ console.warn('pedal resonance', e); this.resGate=null; }
+    }
+    if(!this.resGate) return;
+    const g=this.resGate.gain;
+    if(a>this.resClose+0.005){ g.setTargetAtTime(1,a,0.04); g.setTargetAtTime(0,b,0.08); this.resClose=b; }
+    else if(b>this.resClose+0.005){ try{ g.cancelScheduledValues(this.resClose); }catch(e){} g.setTargetAtTime(0,b,0.08); this.resClose=b; }
+  },
+  _dampStrings(now){
+    if(!this.resGate) return;
+    const g=this.resGate.gain;
+    try{
+      if(g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now); else { const val=g.value; g.cancelScheduledValues(now); g.setValueAtTime(val,now); }
+      g.setTargetAtTime(0,now,0.03);
+    }catch(e){}
+    this.resClose=0;
+  },
+  // The halo: noise that swells over about a tenth of a second and dies away over 2.4 s, without the rumble
+  // or the hiss (about 150 Hz to 3.3 kHz), left and right different so it sounds wide. Its energy sets how
+  // loud it comes back: RES_DB below the notes themselves.
+  _strings(){
+    const c=this.ctx, sr=c.sampleRate, sec=2.4, len=Math.floor(sec*sr), ir=c.createBuffer(2,len,sr), want=Math.pow(10,this.RES_DB/10);
+    const kl=1-Math.exp(-2*Math.PI*3300/sr), kh=1-Math.exp(-2*Math.PI*150/sr);
+    for(let ch=0;ch<2;ch++){
+      const d=ir.getChannelData(ch); let lp=0, hp=0, e=0;
+      for(let i=0;i<len;i++){
+        const t=i/sr, env=(1-Math.exp(-t/0.07))*Math.pow(10,-3*t/sec);
+        lp+=kl*((Math.random()*2-1)-lp); hp+=kh*(lp-hp);
+        d[i]=(lp-hp)*env; e+=d[i]*d[i];
+      }
+      const k=e>0?Math.sqrt(want/e):0; for(let i=0;i<len;i++) d[i]*=k;
+    }
+    return ir;
+  },
+  RES_DB:-19
 };
 
 /* ---------- player ---------- */
@@ -8278,7 +8330,8 @@ document.addEventListener('click',e=>{
 window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel, levelText:srLevelText, piece:srPiece, startBpm:srStartBpm, kcQuestions:srKcQuestions, notePool:srNotePool, placeLevels:SR_PLACE_LEVELS,
   kc:()=>KC.qs ? {i:KC.i, n:KC.qs.length, ans:KC.qs[KC.i].ans, topic:KC.qs[KC.i].topic, kind:KC.qs[KC.i].kind||null, mode:KC.mode, k:KC.k} : null, findPart:srFindPart, rush:()=>RUSH.cur, rushTime:ms=>{ RUSH.len=ms; },
   fromOld:srFromOld, cards:SR_CARDS, mini:srMini, timeline:x=>{ const t=xmlTimeline(x); return {order:t.pd, beats:t.data.beats.map(b=>({t:b.t, wi:b.wi})), duration:t.data.duration, notes:t.data.notes.length}; },
-  muted:()=>Player.muteBars ? [...Player.muteBars] : null, check:()=>srCheckList(SR.piece), state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
+  muted:()=>Player.muteBars ? [...Player.muteBars] : null,
+  pedalHalo:()=>({built:!!Piano.resGate, until:Piano.resClose||0, now:Piano.ctx?Piano.ctx.currentTime:0}), check:()=>srCheckList(SR.piece), state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
   layout:current&&current.follow ? current.follow.layout : null})};
 
 /* ---------- room sound ---------- */
