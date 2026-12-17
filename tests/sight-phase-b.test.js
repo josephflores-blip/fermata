@@ -228,7 +228,7 @@ test('Note rush: name notes against the clock; a wrong answer shows the right on
   await page.click('#srRushClose');
 });
 
-test('Placement check: new here, it plays pieces from across the levels until one is too hard, then starts you just after the last pass', async () => {
+test('Find my level: a big quiz up the whole ladder (questions and "could you play this?") places you; Check by playing confirms it', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await h.cacheCdn(ctx);
   const p2 = await ctx.newPage();
@@ -237,13 +237,36 @@ test('Placement check: new here, it plays pieces from across the levels until on
   await p2.click('#rhBtn');
   await p2.waitForSelector('#srLearnScrim.open', { timeout: 60000 }); await p2.click('#srLearnClose');
   assert.equal(await p2.isVisible('#srPlace'), true);
-  assert.match(await p2.textContent('#srPlaceMsg'), /^New here\? The placement check finds your level/);
+  assert.match(await p2.textContent('#srPlaceMsg'), /^New here\? Find my level: a quiz across all the levels/);
   assert.equal(await p2.isVisible('#srPlaceGo'), false);
+  // each part: 3 questions on what its levels bring in, then 2 bars to rate
+  const parts = await p2.evaluate(() => window.FermataSight.placeLevels.map((L, k) => window.FermataSight.findPart(k, Math.random).map(q => q.kind || 'q')));
+  assert.equal(parts.length, 13);
+  parts.forEach(p => assert.deepEqual(p, ['q', 'q', 'q', 'play']));
   await p2.click('#srPlaceCheck');
+  await p2.waitForSelector('#srKcScrim.open');
+  assert.equal(await p2.textContent('#srKcTitle'), 'Find my level');
+  assert.equal(await p2.textContent('#srKcTag'), 'Part 1 of 13 · levels 1–4 · question 1 of 4');
+  const L = await p2.evaluate(() => window.FermataSight.placeLevels);
+  // parts 1-3 known and played confidently, part 4: the questions right but "Not yet"
+  for (let step = 0; step < 16; step++) {
+    const k = await p2.evaluate(() => window.FermataSight.kc());
+    assert.equal(k.mode, 'find');
+    if (k.kind === 'play') {
+      await p2.waitForSelector('#srKcShow .srexsvg svg', { timeout: 30000 });
+      await p2.locator('#srKcOpts button').nth(k.k < 3 ? 0 : 2).click();
+    } else await p2.locator('#srKcOpts button').nth(k.ans).click();
+    await p2.click('#srKcNext');
+  }
+  assert.match(await p2.textContent('#srKcResult'), new RegExp('^Levels 1–' + L[2] + ' look comfortable for you\\. Start at level ' + (L[2] + 1)));
+  assert.equal(await p2.textContent('#srKcUp'), 'Start at level ' + (L[2] + 1));
+  assert.equal(await p2.evaluate(() => localStorage.getItem('md-sr-placed')), '1');
+  assert.equal(await p2.isVisible('#srPlace'), false);
+  // Check by playing: from the last part passed, test-out style
+  await p2.click('#srKcNext');
   await p2.waitForFunction(() => document.getElementById('rhPanel').dataset.phase === 'look', null, { timeout: 60000 });
-  const first = await p2.evaluate(() => window.FermataSight.placeLevels[0]);
-  assert.equal(await p2.textContent('#srLookHead'), 'Placement piece 1 (level ' + first + '). Look first');
-  assert.match(await p2.textContent('#rhLevelName'), /^Placement check · piece 1/);
+  assert.equal(await p2.textContent('#srLookHead'), 'Placement piece 3 (level ' + L[2] + '). Look first');
+  assert.match(await p2.textContent('#rhLevelName'), /^Placement check · piece 3/);
   assert.equal(await p2.isVisible('#srTest'), false);
   const run = async yes => {
     await p2.click('#srGo');
@@ -252,18 +275,28 @@ test('Placement check: new here, it plays pieces from across the levels until on
     await p2.click('#srDone');
   };
   await run(true);
-  const second = await p2.evaluate(() => window.FermataSight.placeLevels[1]);
-  assert.match(await p2.textContent('#srVerdict'), new RegExp('^Pass\\. Placement piece 2 of up to \\d+ is from level ' + second));
+  assert.match(await p2.textContent('#srVerdict'), new RegExp('^Pass\\. Placement piece 4 of up to \\d+ is from level ' + L[3]));
   assert.equal(await p2.textContent('#srNext'), 'Next placement piece');
   await p2.click('#srNext');
   await p2.waitForFunction(() => document.getElementById('rhPanel').dataset.phase === 'look', null, { timeout: 60000 });
   await run(false);
-  assert.match(await p2.textContent('#srVerdict'), new RegExp('Start at level ' + (first + 1)));
+  assert.match(await p2.textContent('#srVerdict'), new RegExp('Start at level ' + (L[2] + 1)));
   await p2.click('#srNext');
-  await p2.waitForFunction(L => window.FermataSight.state().level === L && window.FermataSight.state().phase === 'ready', first + 1, { timeout: 60000 });
+  await p2.waitForFunction(L => window.FermataSight.state().level === L && window.FermataSight.state().phase === 'ready', L[2] + 1, { timeout: 60000 });
   const P = await p2.evaluate(() => JSON.parse(localStorage.getItem('md-sr-prog')));
-  assert.deepEqual([P.lv[first].done, P.lv[first].tested], [1, 1]);
-  assert.equal(await p2.evaluate(() => localStorage.getItem('md-sr-placed')), '1');
-  assert.match(await p2.textContent('#rhLevelName'), new RegExp('^Level ' + (first + 1) + ' of 175'));
+  assert.deepEqual([P.lv[L[2]].done, P.lv[L[2]].tested], [1, 1]);
+  assert.match(await p2.textContent('#rhLevelName'), new RegExp('^Level ' + (L[2] + 1) + ' of 175'));
+  // From the Levels list: all questions right but "a few slips" on the first part's bars: start at its top level
+  await p2.click('#srLevels');
+  assert.equal(await p2.isVisible('#srPlacePlay'), true);
+  await p2.click('#srPlaceOpen');
+  for (let step = 0; step < 4; step++) {
+    const k = await p2.evaluate(() => window.FermataSight.kc());
+    await p2.locator('#srKcOpts button').nth(k.kind === 'play' ? 1 : k.ans).click();
+    await p2.click('#srKcNext');
+  }
+  assert.match(await p2.textContent('#srKcResult'), new RegExp('^Levels up to ' + L[0] + ' are nearly comfortable for you\\. Start at level ' + L[0]));
+  await p2.click('#srKcUp');
+  await p2.waitForFunction(L => window.FermataSight.state().level === L, L[0], { timeout: 60000 });
   await ctx.close();
 });

@@ -314,6 +314,7 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .srquizopts{display:inline-flex;gap:6px;flex-wrap:wrap}
 .srquizopts .btn.right{background:#2F8A4E;border-color:#2F8A4E;color:#fff}
 .srquizopts .btn.wrong{background:var(--danger);border-color:var(--danger);color:#fff}
+.srquizopts .btn.chosen{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .srquizmsg{min-height:1.3em}
 .srquizex{display:flex;align-items:center;gap:8px}
 /* Knowledge check and Note rush */
@@ -1090,7 +1091,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   <div class="panel rgpanel srlvpanel" role="dialog" aria-modal="true" aria-labelledby="srLvTitle">
     <h2 id="srLvTitle">Levels</h2>
     <p class="srhint">Each level changes one thing. Tap any open level to jump to it, or use Test out to skip one with a single pass.</p>
-    <div class="rhrow"><button class="btn small" id="srPlaceOpen" type="button">Find my level (placement check)</button></div>
+    <div class="rhrow"><button class="btn small" id="srPlaceOpen" type="button">Find my level (quiz)</button><button class="btn small" id="srPlacePlay" type="button">Find my level by playing</button></div>
     <div class="srlvlist" id="srLvList"></div>
     <div class="actions"><button class="btn" id="srLvClose" type="button">Close</button></div>
   </div>
@@ -7044,8 +7045,8 @@ function srPlacement(){
   if(readPref('md-sr-placed')) return;
   const old=parseInt(readPref('md-rh-level'),10), to=old>1 ? srFromOld(old) : 1;
   if(Object.keys(srProg().lv).some(k=>(srProg().lv[k].runs||0)>0)){ writePref('md-sr-placed','1'); return; }
-  $('srPlaceMsg').textContent=to>1 ? 'You were on level '+old+' of the old Rhythm page. Level '+to+' here covers the same ground. Or let the placement check find your level.'
-    : 'New here? The placement check finds your level: a few short pieces, each a step harder, until one is too hard.';
+  $('srPlaceMsg').textContent=to>1 ? 'You were on level '+old+' of the old Rhythm page. Level '+to+' here covers the same ground. Or let a quiz find your level.'
+    : 'New here? Find my level: a quiz across all the levels (note names, rhythms, signs, keys, and “could you play this?”) that puts you where you’re likely to be. About 5 to 10 minutes.';
   $('srPlaceGo').hidden=to<=1;
   $('srPlaceGo').textContent='Start at level '+to;
   $('srPlaceGo').onclick=()=>{ writePref('md-sr-placed','1'); $('srPlace').hidden=true; srSetLevel(to); };
@@ -7553,6 +7554,7 @@ function srKcMakers(L){
     return {q:'What’s this note?', svg:{clef:n.clef, notes:[n]}, opts:o.opts, ans:o.ans};
   };
   M.note=R=>noteQ(R, srNotePool(L));
+  M._note=(R,pool)=>noteQ(R, pool.length ? pool : srNotePool(L));
   if(has('ledT')||has('ledB')) M.ledger=R=>{ const all=srNotePool(L);
     const led=all.filter(p=>p.clef==='G' ? (p.oct*7+p.letter>36 || p.oct*7+p.letter<28) : (p.oct*7+p.letter>25 || p.oct*7+p.letter<18));
     return noteQ(R, led.length?led:all); };
@@ -7625,7 +7627,10 @@ const KC={qs:null, i:0, right:0, answered:false, L:1, tok:0};
 async function srKcShowQ(){
   const q=KC.qs[KC.i], tok=++KC.tok; KC.answered=false;
   srHearStop();
-  $('srKcTag').textContent='Level '+KC.L+' · question '+(KC.i+1)+' of '+KC.qs.length;
+  const find=KC.mode==='find';
+  $('srKcTitle').textContent=find ? 'Find my level' : 'Knowledge check';
+  $('srKcTag').textContent=find ? 'Part '+(KC.k+1)+' of '+SR_PLACE_LEVELS.length+' · levels '+((KC.k?SR_PLACE_LEVELS[KC.k-1]:0)+1)+'–'+SR_PLACE_LEVELS[KC.k]+' · question '+(KC.i+1)+' of '+KC.qs.length
+    : 'Level '+KC.L+' · question '+(KC.i+1)+' of '+KC.qs.length;
   $('srKcQ').textContent=q.q; $('srKcMsg').textContent=q.play ? 'Tap Play, listen, then answer.' : '';
   $('srKcPlay').hidden=!q.play; $('srKcNext').hidden=true; $('srKcUp').hidden=true; $('srKcBody').hidden=false;
   const show=$('srKcShow'); show.textContent=''; show.hidden=!(q.svg||q.show);
@@ -7641,16 +7646,18 @@ async function srKcShowQ(){
     const b=document.createElement('button'); b.type='button'; b.className='btn small'; b.textContent=label;
     b.onclick=()=>{
       if(KC.answered) return; KC.answered=true;
+      const last=KC.i<KC.qs.length-1 ? 'Next question' : find ? (KC.k<SR_PLACE_LEVELS.length-1 ? 'Next part' : 'See where to start') : 'See how you did';
+      if(q.kind==='play'){ KC.playAns=i; b.classList.add('chosen'); $('srKcMsg').textContent=''; $('srKcNext').hidden=false; $('srKcNext').textContent=last; return; }
       const ok=i===q.ans; if(ok) KC.right++;
       b.classList.add(ok?'right':'wrong'); if(!ok) opts.children[q.ans].classList.add('right');
       $('srKcMsg').textContent=ok ? 'Right!' : 'Not quite: it’s '+q.opts[q.ans]+'.';
-      $('srKcNext').hidden=false; $('srKcNext').textContent=KC.i<KC.qs.length-1 ? 'Next question' : 'See how you did';
+      $('srKcNext').hidden=false; $('srKcNext').textContent=last;
     };
     opts.appendChild(b);
   });
 }
 function srKcOpen(L){
-  KC.L=L||SR.level; KC.qs=srKcQuestions(KC.L, Math.random); KC.i=0; KC.right=0;
+  KC.mode='level'; KC.L=L||SR.level; KC.qs=srKcQuestions(KC.L, Math.random); KC.i=0; KC.right=0;
   $('srKcScrim').classList.add('open');
   srKcShowQ();
 }
@@ -7669,6 +7676,71 @@ function srKcEnd(){
   if(KC.L===SR.level && !$('rhSuggest').hidden) srSuggestUp(KC.L);
 }
 function srKcClose(){ srHearStop(); KC.tok++; $('srKcScrim').classList.remove('open'); $('srKcResult').hidden=true; }
+
+// --- Find my level: a big knowledge check across the whole ladder ---
+// It goes up the levels in parts (the placement check's 13 steps). Each part asks 3 questions on what its levels
+// bring in, then shows 2 bars from the part's top level: "could you play this confidently at sight?". A part
+// passes with a confident yes and at least 2 of its 3 questions right; the first part that doesn't pass ends
+// it. You start just after the last part you passed (or at that part's top level, if you'd play it with a few
+// slips and got all 3 questions). Up to 52 questions; then you can start there, or check it by playing.
+const SR_FIND_NOTES={start:[28,30], fg:[28,32], lh:'F', ht1:'F', ht2:'F', gpos:[32,36,18,22]};
+function srFindPart(k, R){
+  const Lk=SR_PLACE_LEVELS[k], prev=k ? SR_PLACE_LEVELS[k-1] : 0, M=srKcMakers(Lk), items=[], seen=new Set();
+  const ids=[...new Set(SR_LEVELS.slice(prev, Lk).filter(l=>(l.kind==='new'||l.kind==='start') && l.id).map(l=>l.id))];
+  for(let i=ids.length-1;i>0;i--){ const j=Math.floor(R()*(i+1)); [ids[i],ids[j]]=[ids[j],ids[i]]; }
+  const ask=id=>{
+    const topic=SR_KC_TOPIC[id]||'note', f=SR_FIND_NOTES[id];
+    if(topic==='note' || !M[topic]){
+      const all=srNotePool(Lk), dn=p=>p.oct*7+p.letter;
+      const pool=f==='F' ? all.filter(p=>p.clef==='F') : Array.isArray(f) ? all.filter(p=>(dn(p)>=f[0] && dn(p)<=f[1] && p.clef==='G') || (f.length>2 && dn(p)>=f[2] && dn(p)<=f[3] && p.clef==='F')) : all;
+      return M._note(R, pool);
+    }
+    return M[topic](R);
+  };
+  for(let t=0; items.length<3 && t<30; t++){
+    const q=ask(ids.length ? ids[t%ids.length] : 'start'), key=q.q+'|'+q.opts[q.ans]+'|'+JSON.stringify(q.svg||q.show||'');
+    if(seen.has(key)) continue; seen.add(key); items.push(q);
+  }
+  // the 2 bars: of 40 pieces, the one that shows the most of what this part brings in
+  const fam=id=>(SR_KEY_FAMS.find(f=>f[0]===id)||[0,[]])[1];
+  const shows=(p,id)=>{
+    const cells=[].concat(...p.barIds), m=p.marks||[];
+    if(cells.includes(id)) return 1;
+    return +!!({ht1:p.hand==='both', ht2:p.lhq, gpos:p.pos==='G', m34:p.meter==='3/4', m24:p.meter==='2/4', lh:p.hand==='L', ledT:/^R/.test(p.ledger||''),
+      ledB:/^L/.test(p.ledger||''), tword:!!p.word, rit:m.some(x=>x.words), ova:p.ovaBars.length>0, wide:p.moveBars.length>0, shift:p.moveBars.length>0,
+      sharp:Object.values(p.accBars).includes('sharp'), flat:Object.values(p.accBars).includes('flat'), nat:Object.values(p.accBars).includes('nat'),
+      dyn1:m.some(x=>x.dyn), dyn2:m.some(x=>x.dyn==='mp'||x.dyn==='mf'), dyn3:m.some(x=>x.dyn==='pp'||x.dyn==='ff'), hair:m.some(x=>x.wedge)}[id]
+      || fam(id).includes(p.key));
+  };
+  let p=null, best=-1;
+  for(let t=0;t<40;t++){ const c=srPiece({level:Lk, seed:1+Math.floor(R()*9999), bars:2}), sc=ids.reduce((a,id)=>a+shows(c,id),0); if(sc>best){ best=sc; p=c; } }
+  items.push({kind:'play', q:'Could you play this confidently at sight, at '+p.bpm+' BPM, without stopping?', show:[p.xml],
+    opts:['Yes, confidently','With a few slips','Not yet'], ans:-1});
+  return items;
+}
+function srFindOpen(){
+  srLevelsClose(); srLearnClose();
+  KC.mode='find'; KC.k=0; KC.passed=0;
+  srFindLoad();
+  $('srKcScrim').classList.add('open');
+}
+function srFindLoad(){ KC.qs=srFindPart(KC.k, Math.random); KC.i=0; KC.right=0; KC.playAns=null; $('srKcResult').hidden=true; srKcShowQ(); }
+// After a part: on to the next, or the result
+function srFindNext(){
+  const k=KC.k, Lk=SR_PLACE_LEVELS[k], n=KC.qs.length-1, pass=KC.playAns===0 && KC.right>=n-1;
+  if(pass){ KC.passed=Lk; if(k<SR_PLACE_LEVELS.length-1){ KC.k++; srFindLoad(); return; } }
+  const near=!pass && KC.playAns===1 && KC.right===n;
+  KC.to=Math.min(SR_BUILT, pass ? Lk : near ? Lk : KC.passed+1);
+  KC.playFrom=Math.max(0, pass ? k : k-1);
+  writePref('md-sr-placed','1'); $('srPlace').hidden=true;
+  $('srKcBody').hidden=true; $('srKcMsg').textContent='';
+  $('srKcTag').textContent='Find my level · done';
+  $('srKcResult').textContent=(pass ? 'You know everything the levels so far bring in. ' : near ? 'Levels up to '+Lk+' are nearly comfortable for you. ' : KC.passed ? 'Levels 1–'+KC.passed+' look comfortable for you. ' : '')
+    +'Start at level '+KC.to+' ('+srLevelText(srLevel(KC.to)).replace(/^New: /,'new: ')+'). Not sure? Check it by playing a few pieces.';
+  $('srKcResult').hidden=false;
+  $('srKcUp').hidden=false; $('srKcUp').textContent='Start at level '+KC.to;
+  $('srKcNext').hidden=false; $('srKcNext').textContent='Check by playing';
+}
 // The "go up a level" suggestion: the knowledge check first, unless it's passed (it can always be skipped)
 function srSuggestUp(L, why){
   const lp=srProg().lv[L]||{};
@@ -7741,9 +7813,10 @@ function srRushClose(){ RUSH.on=false; clearInterval(RUSH.timer); $('srRushScrim
 // --- The placement check: pieces from across the levels, each a step harder, test-out style. The first one
 // you don't pass sets where you start (just after the last one you passed). ---
 const SR_PLACE_LEVELS=[4, 11, 18, 26, 34, 44, 51, 59, 69, 79, 92, 105, 117];
-function srPlaceStart(){
+function srPlaceStart(i0){
+  i0=typeof i0==='number' ? i0 : 0;
   $('srPlace').hidden=true; srLevelsClose();
-  SR.place={i:0, passed:0, back:SR.level};
+  SR.place={i:i0, passed:i0 ? SR_PLACE_LEVELS[i0-1] : 0, back:SR.level};
   srPlaceLoad();
 }
 function srPlaceLoad(){
@@ -7833,8 +7906,14 @@ $('srQuizNext').onclick=()=>srQuizNew();
 $('rhKc').onclick=()=>srKcOpen(SR.level);
 $('srKcOpen').onclick=()=>{ srLearnClose(); srKcOpen(SR.level); };
 $('srKcPlay').onclick=()=>{ const q=KC.qs&&KC.qs[KC.i]; if(q && q.play) srHear(q.play); };
-$('srKcNext').onclick=()=>{ if(!$('srKcResult').hidden){ $('srKcResult').hidden=true; srKcOpen(KC.L); return; } if(KC.i<KC.qs.length-1){ KC.i++; srKcShowQ(); } else srKcEnd(); };
-$('srKcUp').onclick=()=>{ srKcClose(); $('rhSuggest').hidden=true; srSetLevel(KC.L+1); };
+$('srKcNext').onclick=()=>{
+  if(KC.mode==='find'){
+    if(!$('srKcResult').hidden){ srKcClose(); srPlaceStart(KC.playFrom); return; }
+    if(KC.i<KC.qs.length-1){ KC.i++; srKcShowQ(); } else srFindNext();
+    return;
+  }
+  if(!$('srKcResult').hidden){ $('srKcResult').hidden=true; srKcOpen(KC.L); return; } if(KC.i<KC.qs.length-1){ KC.i++; srKcShowQ(); } else srKcEnd(); };
+$('srKcUp').onclick=()=>{ srKcClose(); $('rhSuggest').hidden=true; srSetLevel(KC.mode==='find' ? KC.to : KC.L+1); };
 $('srKcClose').onclick=srKcClose;
 $('srKcScrim').addEventListener('click',e=>{ if(e.target===$('srKcScrim')) srKcClose(); });
 $('srRush').onclick=srRushOpen;
@@ -7849,8 +7928,9 @@ window.addEventListener('keydown',e=>{
   const i=SR_LETTER_NAMES.indexOf((e.key||'').toUpperCase());
   if(e.key && e.key.length===1 && i>=0){ e.preventDefault(); srRushAnswer(i); }
 });
-$('srPlaceCheck').onclick=srPlaceStart;
-$('srPlaceOpen').onclick=srPlaceStart;
+$('srPlaceCheck').onclick=srFindOpen;
+$('srPlaceOpen').onclick=srFindOpen;
+$('srPlacePlay').onclick=()=>srPlaceStart(0);
 // While a run is on: no pausing, seeking or jumping by key or tap; during the look a tap on the music picks the
 // hardest bar. (Capturing, so these come before the viewer's own handlers.)
 window.addEventListener('keydown',e=>{
@@ -7875,7 +7955,7 @@ document.addEventListener('click',e=>{
   $('srChipNote').textContent='Bar '+(i+1)+': read it twice. Which finger starts it, and where does the hand go?';
 },true);
 window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel, levelText:srLevelText, piece:srPiece, startBpm:srStartBpm, kcQuestions:srKcQuestions, notePool:srNotePool, placeLevels:SR_PLACE_LEVELS,
-  kc:()=>KC.qs ? {i:KC.i, n:KC.qs.length, ans:KC.qs[KC.i].ans, topic:KC.qs[KC.i].topic} : null, rush:()=>RUSH.cur, rushTime:ms=>{ RUSH.len=ms; },
+  kc:()=>KC.qs ? {i:KC.i, n:KC.qs.length, ans:KC.qs[KC.i].ans, topic:KC.qs[KC.i].topic, kind:KC.qs[KC.i].kind||null, mode:KC.mode, k:KC.k} : null, findPart:srFindPart, rush:()=>RUSH.cur, rushTime:ms=>{ RUSH.len=ms; },
   fromOld:srFromOld, cards:SR_CARDS, mini:srMini, state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
   layout:current&&current.follow ? current.follow.layout : null})};
 
