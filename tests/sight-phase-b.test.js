@@ -241,12 +241,12 @@ test('Find my level: a big quiz up the whole ladder (questions and "could you pl
   assert.equal(await p2.isVisible('#srPlaceGo'), false);
   // each part: 3 questions on what its levels bring in, then 2 bars to rate
   const parts = await p2.evaluate(() => window.FermataSight.placeLevels.map((L, k) => window.FermataSight.findPart(k, Math.random).map(q => q.kind || 'q')));
-  assert.equal(parts.length, 13);
+  assert.equal(parts.length, 18);
   parts.forEach(p => assert.deepEqual(p, ['q', 'q', 'q', 'play']));
   await p2.click('#srPlaceCheck');
   await p2.waitForSelector('#srKcScrim.open');
   assert.equal(await p2.textContent('#srKcTitle'), 'Find my level');
-  assert.equal(await p2.textContent('#srKcTag'), 'Part 1 of 13 · levels 1–4 · question 1 of 4');
+  assert.equal(await p2.textContent('#srKcTag'), 'Part 1 of 18 · levels 1–4 · question 1 of 4');
   const L = await p2.evaluate(() => window.FermataSight.placeLevels);
   // parts 1-3 known and played confidently, part 4: the questions right but "Not yet"
   for (let step = 0; step < 16; step++) {

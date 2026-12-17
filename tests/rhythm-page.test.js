@@ -47,7 +47,7 @@ async function run(answers) {
   await answer(answers);
 }
 
-test('The ladder: 175 levels, 117 built, each changing one thing; hands together 1 after the G position; tempo limits only rise', async () => {
+test('The ladder: 175 levels, all built, each changing one thing; hands together 1 after the G position; tempo limits only rise', async () => {
   const r = await page.evaluate(() => {
     const F = window.FermataSight, L = F.levels, out = [];
     for (let i = 1; i < L.length; i++) {
@@ -59,7 +59,7 @@ test('The ladder: 175 levels, 117 built, each changing one thing; hands together
     const ht1 = L.filter(l => l.id === 'ht1').map(l => l.L), gpos = L.filter(l => l.id === 'gpos').map(l => l.L);
     return { max: F.max, built: F.built, out, ht1, gpos, start: L.map(l => [l.st.cap, F.startBpm(l.L)]), phases: L.map(l => l.ph).join('') };
   });
-  assert.equal(r.max, 175); assert.equal(r.built, 117);
+  assert.equal(r.max, 175); assert.equal(r.built, 175);
   for (const x of r.out) { assert.equal(x.ch.length, 1, 'level ' + x.L + ' changes ' + x.ch); assert.ok(x.capUp); }
   assert.deepEqual(r.ht1, [42, 43, 44]); assert.ok(r.gpos[2] < r.ht1[0], 'hands together comes after the G position');
   r.start.forEach(([cap, s]) => assert.equal(s, Math.max(52, cap - 12)));
@@ -142,12 +142,12 @@ test('The page: the Sight-read button, a one-time placement from the old Rhythm 
   await setSeed(12, s0);
   assert.equal(await page.evaluate(() => window.FermataSight.state().piece.xml), xml0);
   await page.click('.sropts summary');
-  // The levels list: every level, those past 117 locked; tap one to go there
+  // The levels list: every level, all open; tap one to go there
   await page.click('#srLevels');
   assert.equal(await page.locator('#srLvList .srlv').count(), 175);
-  assert.equal(await page.locator('#srLvList .srlv:disabled').count(), 58);
+  assert.equal(await page.locator('#srLvList .srlv:disabled').count(), 0);
   assert.deepEqual(await page.locator('#srLvList h3').allTextContents(), ['Levels 1–53', 'Levels 54–117: notes beyond the hand position, sharps and flats, keys, dynamics',
-    'Levels 118–175: articulation, pedal, repeats, harder rhythms. They arrive with the next update.']);
+    'Levels 118–175: articulation, pedal, repeats and road maps, harder rhythms, all the keys']);
   assert.match(await page.textContent('#srLvList .srlv.here'), /^12/);
   await page.locator('#srLvList .srlv').nth(52).click();
   await waitPiece(53); await page.waitForTimeout(400); await closeCard();
