@@ -795,6 +795,8 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
           <div class="srq"><span></span><button class="tog" type="button" data-a="1" aria-pressed="false">Yes</button><button class="tog" type="button" data-a="0" aria-pressed="false">No</button></div>
           <div class="srq"><span></span><button class="tog" type="button" data-a="1" aria-pressed="false">Yes</button><button class="tog" type="button" data-a="0" aria-pressed="false">No</button></div>
           <div class="srq"><span></span><button class="tog" type="button" data-a="1" aria-pressed="false">Yes</button><button class="tog" type="button" data-a="0" aria-pressed="false">No</button></div>
+          <div class="srq" hidden><span></span><button class="tog" type="button" data-a="1" aria-pressed="false">Yes</button><button class="tog" type="button" data-a="0" aria-pressed="false">No</button></div>
+          <div class="srq" hidden><span></span><button class="tog" type="button" data-a="1" aria-pressed="false">Yes</button><button class="tog" type="button" data-a="0" aria-pressed="false">No</button></div>
         </div>
         <div class="rhrow"><button class="btn primary" id="srDone" type="button" disabled>Done</button></div>
       </div>
@@ -806,6 +808,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
           <button class="btn primary" id="srNext" type="button">Next piece</button>
           <button class="btn" id="srFaster" type="button" hidden>Faster</button>
           <button class="btn" id="srHearIt" type="button">Hear it</button>
+          <button class="btn" id="srHearNoPed" type="button" hidden>Hear it without pedal</button>
           <button class="btn" id="srAgain" type="button" title="The same piece again. It doesn’t count towards your level.">Play again (practice)</button>
           <button class="btn" id="srBack" type="button">Done</button>
         </div>
@@ -2026,6 +2029,13 @@ function xmlTimeline(xmlText){
             if(c.localName==='dynamics' && c.firstElementChild && SF_DYN[c.firstElementChild.localName]) oneNote=c.firstElementChild.localName;
           for(const sd of snds){
             const tp=parseFloat(sd.getAttribute('tempo')); if(isFinite(tp)&&tp>0) w.tempos.push({q:at,bpm:tp});
+            // the road map: D.C. and D.S. jump back (once), to the sign; then Fine ends it, or To Coda jumps to the Coda
+            if(sd.getAttribute('fine')) w.fine=true;
+            if(/^(yes|true)$/i.test(sd.getAttribute('dacapo')||'')) w.dc=true;
+            if(sd.getAttribute('dalsegno')) w.ds=true;
+            if(sd.getAttribute('segno')) w.segno=true;
+            if(sd.getAttribute('tocoda')) w.tocoda=true;
+            if(sd.getAttribute('coda')) w.coda=true;
             const dy=parseFloat(sd.getAttribute('dynamics')); if(isFinite(dy) && !oneNote){ vel[pi]=Math.min(1,dy/100*90/127); w.dyns.push({q:at,v:vel[pi],pi}); }
           }
           if(oneNote){
@@ -2112,9 +2122,20 @@ function xmlTimeline(xmlText){
     if(openEnd && meas){ for(const b of kids(meas,'barline')){ const en=kid(b,'ending'); if(en && /stop|discontinue/.test(en.getAttribute('type')||'')) openEnd=null; } }
   }
   // Play order with repeats and 1st/2nd endings unrolled
-  const order=[]; let i=0, repStart=0, pass=1; const count=new Map();
+  const order=[]; let i=0, repStart=0, pass=1, jumped=false; const count=new Map();
+  const segnoAt=W.findIndex(x=>x.segno);
+  // the highest ending in the group of endings bar k is in
+  const lastEnding=k=>{ let j=k; while(j>0 && W[j-1].endings) j--; let mx=0; while(j<M && W[j].endings){ mx=Math.max(mx,...W[j].endings); j++; } return mx; };
   while(i<M && order.length<20000){
     const w=W[i];
+    if(jumped){
+      // After D.C. or D.S.: straight on (repeats aren't taken again, only the last ending), to Fine or the Coda
+      if(w.endings && w.endings.indexOf(lastEnding(i))<0){ i++; continue; }
+      order.push(i);
+      if(w.fine) break;
+      if(w.tocoda){ const c=W.findIndex((x,k)=>k>i && x.coda); if(c>=0){ i=c; continue; } }
+      i++; continue;
+    }
     if(w.fwd && !(count.get('j'+i))){ repStart=i; }
     if(w.endings && w.endings.indexOf(pass)<0){ i++; continue; }
     order.push(i);
@@ -2127,6 +2148,7 @@ function xmlTimeline(xmlText){
       // Leaving the last ending (e.g. a 2nd ending with no :|): that repeat is done too
       count.delete('j'+repStart); pass=1; repStart=i+1;
     }
+    if(w.dc || (w.ds && segnoAt>=0)){ jumped=true; i=w.dc ? 0 : segnoAt; continue; }
     i++;
     if(i<M && W[i].fwd && !W[i].endings){ pass=1; }
   }
@@ -2177,7 +2199,7 @@ function xmlTimeline(xmlText){
     const seenF=new Set();
     for(const fe of w.fermatas){ const kq=fe.q.toFixed(3); if(seenF.has(kq)) continue; seenF.add(kq); ferEv.push({t:t0+qs(fe.q), extra:Math.min(1.6,Math.max(0.45,1.5*qBeat))}); }
     const [n,dn]=w.ts, compound=dn===8 && n%3===0 && n>3, step=compound?1.5:4/dn;
-    for(let q=0,k=0;q<w.len-1e-6;q+=step,k++) beats.push({t:t0+qs(q), down:k===0 && w.len>=w.tsLen-1e-6});
+    for(let q=0,k=0;q<w.len-1e-6;q+=step,k++) beats.push({t:t0+qs(q), down:k===0 && w.len>=w.tsLen-1e-6, wi});
     bpm=segs[segs.length-1].bpm;
     t=t1;
   }
@@ -2956,6 +2978,7 @@ const Player={
   beat(b, at){
     // In a rhythm game take its level decides: every beat, first beats only, or none
     const tc=this.takeClicks;
+    if(tc && this.muteBars && this.muteBars.has(b.wi)) return;
     if(tc ? (tc==='all' || (tc==='down' && b.down)) : this.metro) Piano.click(at, b.down);
   },
   // Near a loop's end: schedule the start of the next time through, from the moment the loop ends
@@ -3063,12 +3086,12 @@ window.addEventListener('resize',()=>{ sizeSingle(); Player.draw(); });
 const JAZZ_GLYPHS='https://cdn.jsdelivr.net/npm/vexflow@3.0.9/src/fonts/petaluma_glyphs.js';
 const JAZZ_CODES={"v0":"timeSig0","v1":"timeSig1","v2":"timeSig2","v3":"timeSig3","v4":"timeSig4","v5":"timeSig5","v6":"timeSig6","v7":"timeSig7","v8":"timeSig8","v9":"timeSig9","va":"articMarcatoAbove","vb":"noteheadBlack","vc":"restHalf","v10":"bracketBottom","v18":"accidentalSharp","v1b":"bracketTop","v1d":"noteheadWhole","v1e":"ornamentShortTrill","v1f":"ornamentTrill","v20":"ornamentPrecompAppoggTrill","v22":"noteheadDiamondBlack","v23":"augmentationDot","v25":"articTenutoAbove","v26":"accidentalDoubleFlat","v28":"articStaccatissimoAbove","v29":"ornamentPrecompSlideTrillBach","v2a":"flag32ndDown","v2c":"ornamentPrecompTrillLowerSuffix","v2d":"noteheadDiamondHalf","v30":"flag128thDown","v31":"restDoubleWhole","v33":"ornamentTurnSlash","v34":"caesura","v36":"keyboardPedalPed","v38":"rest64th","v3b":"noteheadCircleX","v3c":"rest16th","v3e":"noteheadXBlack","v3f":"flag16thUp","v40":"noteheadTriangleUpBlack","v41":"timeSigCommon","v42":"articAccentAbove","v43":"fermataAbove","v44":"accidentalFlat","v45":"ornamentMordent","v46":"noteheadDiamondWhole","v47":"flag32ndUp","v49":"noteheadTriangleUpWhole","v4a":"dynamicSforzando","v4b":"caesuraCurved","v4d":"coda","v4e":"accidentalNatural","v52":"arrowheadBlackDown","v53":"noteheadDoubleWhole","v54":"flag8thUp","v55":"rest32nd","v58":"flag64thDown","v5b":"fermataBelow","v5c":"restWhole","v5d":"keyboardPedalUp","v60":"ornamentPrecompSlideTrillDAnglebert","v62":"dynamicMezzo","v68":"ornamentPrecompDoubleCadenceUpperPrefixTurn","v6c":"breathMarkComma","v6d":"ornamentPrecompTrillSuffixDandrieu","v72":"ornamentTurn","v74":"tremolo1","v79":"fClef","v7c":"restQuarter","v7f":"accidentalDoubleSharp","v80":"dynamicZ","v81":"noteheadHalf","v83":"gClef","v84":"accidentalParensRight","v86":"ornamentTremblement","v8c":"segno","v8f":"flag16thDown","v92":"noteheadXWhole","v93":"noteheadTriangleUpHalf","v95":"noteheadXHalf","v9a":"flag8thDown","v9b":"flag128thUp","v9c":"accidentalParensLeft","va3":"wiggleArpeggiatoUp","va5":"rest8th","va9":"flag64thUp","vaa":"rest128th","vad":"cClef","vb1":"dynamicRinforzando","vb4":"ornamentPrecompDoubleCadenceUpperPrefix","vb6":"timeSigCutCommon","vba":"dynamicForte","vbf":"dynamicPiano","vd2":"noteheadSquareBlack","vd3":"noteheadSquareWhite"};
 let jazzReady=null, jazzFont=null;
-function jazzOutline(o, k, dy){
-  const t=o.split(' '), out=[];
+function jazzOutline(o, k, dy, dx){
+  const t=o.split(' '), out=[]; dx=dx||0;
   for(let i=0;i<t.length;){
     const c=t[i++]; out.push(c);
     const n=c==='m'||c==='l'?2:c==='q'?4:c==='b'?6:0;
-    for(let j=0;j<n;j++){ const v=parseFloat(t[i++]); out.push(String(Math.round((j%2 ? v*k+dy : v*k)*100)/100)); }
+    for(let j=0;j<n;j++){ const v=parseFloat(t[i++]); out.push(String(Math.round((j%2 ? v*k+dy : v*k+dx)*100)/100)); }
   }
   return out.join(' ');
 }
@@ -3099,10 +3122,13 @@ function jazzGlyphs(){
     const font=await jazzFindFont(); if(!font) throw new Error('the renderer\'s font wasn\'t found');
     jazzFont=font;
     let n=0;
+    // The coda and segno signs: Petaluma's are drawn from a corner and about twice the old size; the renderer
+    // places them by their centre, so they're scaled to the old height and centred
+    const FIT={v4d:{k:0.44, dx:-437, dy:-266}, v8c:{k:0.77, dx:-442, dy:-411}};
     for(const code in JAZZ_CODES){
       const g=P[JAZZ_CODES[code]]; if(!g || !g.o || !font.glyphs[code]) continue;
-      const digit=/^timeSig/.test(JAZZ_CODES[code]), k=digit?0.475:1, dy=digit?336:0;
-      font.glyphs[code]={x_min:g.x_min*k, x_max:g.x_max*k, ha:g.ha*k, o:jazzOutline(g.o,k,dy)};
+      const digit=/^timeSig/.test(JAZZ_CODES[code]), fit=FIT[code]||{}, k=digit?0.475:fit.k||1, dy=digit?336:fit.dy||0, dx=fit.dx||0;
+      font.glyphs[code]={x_min:g.x_min*k+dx, x_max:g.x_max*k+dx, ha:g.ha*k, o:jazzOutline(g.o,k,dy,dx)};
       n++;
     }
     return n;
@@ -5266,7 +5292,7 @@ const SR_LEVELS=(()=>{
   }
   return out;
 })();
-const SR_MAX=SR_LEVELS.length, SR_BUILT=SR_LEVELS.filter(l=>l.ph==='A'||l.ph==='B').length;
+const SR_MAX=SR_LEVELS.length, SR_BUILT=SR_MAX;   // all three phases are built
 // A level's starting tempo: 12 BPM under its limit, and never under 52
 function srStartBpm(L){ return Math.max(52, srLevel(L).st.cap-12); }
 function srLevel(L){ return SR_LEVELS[Math.max(1,Math.min(SR_MAX,L|0))-1]; }
@@ -5278,19 +5304,25 @@ function srLevelText(lv){
 }
 
 const SR_D=12;   // divisions per quarter note
-const SR_VAL={w:[48,'whole'], h:[24,'half'], dh:[36,'half',1], q:[12,'quarter'], dq:[18,'quarter',1], e:[6,'eighth']};
+// [length, type, dotted, triplet]: t is a triplet eighth (three in a beat)
+const SR_VAL={w:[48,'whole'], h:[24,'half'], dh:[36,'half',1], q:[12,'quarter'], dq:[18,'quarter',1], e:[6,'eighth'], de:[9,'eighth',1], s:[3,'16th'], t:[4,'eighth',0,1]};
 // Rhythm cells: a beat or more each, [the thing it belongs to, its notes, how often]. A value with r after it is a
 // rest; ~ ties the note into the next one.
-const SR_CELLS=[['start','w',1],['start','h',3],['q','q',4],['rest','qr',2],['rest','hr',1],['m34','dh',2],
-  ['e','e e',4],['tie','q~',2],['tie','h~',1],['er','er e',3],['er','e er',1],['dq','dq e',4]].map(([id,spec,w])=>{
+const srCell=([id,spec,w])=>{
   const notes=spec.split(' ').map(tok=>{
     const tieOut=tok.endsWith('~'); let k=tok.replace('~','');
     const rest=!SR_VAL[k] && k.endsWith('r'); if(rest) k=k.slice(0,-1);
     const v=SR_VAL[k];
-    return {d:v[0], type:v[1], dot:v[2]?1:0, rest:rest?1:0, tieOut};
+    return {d:v[0], type:v[1], dot:v[2]?1:0, rest:rest?1:0, tieOut, tri:v[3]?1:0};
   });
   return {id, spec, w, notes, len:notes.reduce((a,n)=>a+n.d,0)};
-});
+};
+// (Phase C's rhythms come last, so the earlier levels draw exactly as before)
+const SR_CELLS=[['start','w',1],['start','h',3],['q','q',4],['rest','qr',2],['rest','hr',1],['m34','dh',2],
+  ['e','e e',4],['tie','q~',2],['tie','h~',1],['er','er e',3],['er','e er',1],['dq','dq e',4],
+  ['sync','e q e',3],['s16','s s s s',3],['e16','e s s',3],['e16','s s e',2],['des','de s',4],['trip','t t t',4]].map(srCell);
+// 6/8: two beats of three eighths; every cell is a dotted-quarter beat or the whole bar
+const SR_CELLS68=[['m68','dh',1],['m68','dq',4],['m68','q e',4],['m68','e e e',4],['m68','dqr',1],['m68','e q',1]].map(srCell);
 // Hand positions: the five notes under the fingers (MIDI), from the thumb up (right hand) or the little finger up (left)
 const SR_POS={'R-C':[60,62,64,65,67], 'R-G':[67,69,71,72,74], 'L-C':[48,50,52,53,55], 'L-G':[43,45,47,48,50]};
 const SR_STEP_NAMES=['C','C','D','D','E','F','F','G','G','A','A','B'];
@@ -5310,10 +5342,23 @@ const SR_KEYS={
   A:{f:3, R:[[5,4],[2,4]], L:[[5,2],[2,3]], name:'A major'},
   Eb:{f:-3, R:[[2,4],[6,3]], L:[[2,3],[6,2]], name:'E♭ major'},
   Fsm:{f:3, R:[[3,4],[0,4]], L:[[3,2],[0,3]], name:'F♯ minor', minor:1},
-  Cm:{f:-3, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C minor', minor:1}
+  Cm:{f:-3, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C minor', minor:1},
+  E:{f:4, R:[[2,4],[6,3]], L:[[2,3],[6,2]], name:'E major'},
+  Ab:{f:-4, R:[[5,4],[2,4]], L:[[5,2],[2,3]], name:'A♭ major'},
+  B:{f:5, R:[[6,4],[3,4]], L:[[6,2],[3,2]], name:'B major'},
+  Db:{f:-5, R:[[1,4],[5,4]], L:[[1,3],[5,2]], name:'D♭ major'},
+  Fs:{f:6, R:[[3,4],[0,4]], L:[[3,2],[0,3]], name:'F♯ major'},
+  Gb:{f:-6, R:[[4,4],[1,4]], L:[[4,2],[1,3]], name:'G♭ major'},
+  Cs:{f:7, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C♯ major'},
+  Cb:{f:-7, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C♭ major'},
+  Csm:{f:4, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C♯ minor', minor:1},
+  Fm:{f:-4, R:[[3,4],[0,4]], L:[[3,2],[0,3]], name:'F minor', minor:1},
+  Gsm:{f:5, R:[[4,4],[1,4]], L:[[4,2],[1,3]], name:'G♯ minor', minor:1},
+  Bbm:{f:-5, R:[[6,4],[3,4]], L:[[6,2],[3,2]], name:'B♭ minor', minor:1}
 };
 // The levels that bring keys in, newest last, and the keys each brings
-const SR_KEY_FAMS=[['kG',['G']], ['kF',['F']], ['kD',['D','Bb']], ['minor',['Am','Em','Dm']], ['k3',['A','Eb','Fsm','Cm']]];
+const SR_KEY_FAMS=[['kG',['G']], ['kF',['F']], ['kD',['D','Bb']], ['minor',['Am','Em','Dm']], ['k3',['A','Eb','Fsm','Cm']],
+  ['kAll',['E','Ab','B','Db','Fs','Gb','Cs','Cb','Csm','Fm','Gsm','Bbm']]];
 // Ledger-line positions (C major): above and below each staff
 const SR_LEDGER={'R-hi':[3,5], 'R-lo':[4,3], 'L-hi':[5,3], 'L-lo':[0,2]};
 const SR_DYN_ORDER=['pp','p','mp','mf','f','ff'];
@@ -5335,6 +5380,7 @@ const srPosName=(p,f)=>[0,1,2,3,4].map(d=>srNoteName(srSpell(p,d,f))).join(' ');
 // anything longer than half a 4/4 bar starts on beat 1
 function srFits(c, pos, room, meter){
   if(pos+c.len>room) return false;
+  if(meter==='6/8') return pos%18===0 && (c.len<=18 || pos===0);   // on a dotted-quarter beat
   if(c.len<=SR_D) return true;
   if(meter==='3/4') return c.len<=24 || pos===0;
   return pos%24===0 && (c.len<=24 || pos===0);
@@ -5375,6 +5421,19 @@ function srFillBar(R, pool, o){
   }
   return {cells:out, tieOut:false};
 }
+// Where a slur, staccato, accent or tenuto can go in a bar's cells: a slur over the longest run of notes without a
+// rest ([its first and last struck notes], 2 or more); staccato on short notes not tied (2 or more); an accent or
+// tenuto on any struck note. Null when the bar has no room for it.
+function srArtSpots(kind, cells){
+  const ns=[].concat(...cells.map(c=>c.notes)), hit=n=>!n.rest && n.tie!=='stop' && n.tie!=='both';
+  if(kind==='slur'){
+    let best=[], cur=[];
+    for(const n of ns){ if(n.rest){ cur=[]; continue; } if(hit(n)) cur.push(n); if(cur.length>best.length) best=cur.slice(); }
+    return best.length>=2 ? [best[0], best[best.length-1]] : null;
+  }
+  if(kind==='stacc'){ const c=ns.filter(n=>hit(n) && !n.tie && n.d<=12); return c.length>=2 ? c : null; }
+  const c=ns.filter(hit); return c.length ? c : null;
+}
 const srIdHash=s=>{ let h=7; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return h>>>0; };
 // Whether a piece uses a thing that belongs to a whole piece: 1 piece in 4 while it's new, then 2 in 4, then
 // (free) often. The same seed always gives the same answer.
@@ -5392,7 +5451,7 @@ function srNoteIntro(midi, intro){
 // {xml, meter, hand, pos, newBars (bars showing the level's new thing), uses (the new thing is in this piece), ...}
 function srPiece(o){
   o=Object.assign({level:1, seed:1, bars:4, bpm:null, warm:null}, o||{});
-  const lv=srLevel(o.level), L=lv.L, st=lv.st, it=st.it, intro=lv.intro, warm=o.warm, seed=o.seed|0, bars=o.bars;
+  const lv=srLevel(o.level), L=lv.L, st=lv.st, it=st.it, intro=lv.intro, warm=o.warm, seed=o.seed|0;
   const R=rgRng(((seed*7919)+L*131+(warm?{rhythm:1,notes:2,level:3}[warm]*17:0))>>>0);
   // Phase B's choices draw from their own stream, so levels 1-53 give the same pieces as before
   const R2=rgRng(((seed*104729)+L*197+(warm?{rhythm:1,notes:2,level:3}[warm]*29:0)+11)>>>0);
@@ -5404,11 +5463,23 @@ function srPiece(o){
   // How often a known thing comes back in a bar: more on the level where it's coming in "anywhere"
   const often=id=>lv.kind==='new' && lv.id===id ? 0.35 : 0.15;
   const plain=warm==='rhythm' || warm==='notes';
+  // Phase C's choices draw from a third stream
+  const R3=rgRng(((seed*15485863)+L*263+(warm?{rhythm:1,notes:2,level:3}[warm]*37:0)+23)>>>0);
+  let bars=o.bars;
+  if(bars===4 && !warm && per('bars8',0.4)) bars=8;
   // The piece as a whole: time signature, hands, key, hand position
-  let meter='4/4', hand='R', pos='C', lhq=false, key='C', ledger=null, word=null;
-  if(per('m24',0.3)) meter='2/4'; else if(per('m34',0.35)) meter='3/4';
-  if(per('ht2',0.35)){ hand='both'; lhq=true; } else if(per('ht1',0.35)) hand='both'; else if(per('lh',0.4)) hand='L';
+  let meter='4/4', hand='R', pos='C', lhq=false, key='C', ledger=null, word=null, ht3=false, ped=false, form=null;
+  const silent=[];
+  // (a new rhythm coming in bar by bar needs simple time)
+  const rampRhythm=!!ramp && lv.per!=='piece' && SR_CELLS.some(c=>c.id===ramp);
+  if(!rampRhythm && per('m68',0.3)) meter='6/8';
+  else if(per('m24',0.3)) meter='2/4'; else if(per('m34',0.35)) meter='3/4';
+  if(per('ht3',0.35)){ hand='both'; ht3=true; }
+  else if(per('ht2',0.35)){ hand='both'; lhq=true; } else if(per('ht1',0.35)) hand='both'; else if(per('lh',0.4)) hand='L';
   if(per('gpos',0.4)) pos='G';
+  // Pedal: both hands, the left holding the harmony and the pedal changing with it
+  if(!plain && !(ht3 && ramp==='ht3') && per('ped',0.3)){ ped=true; hand='both'; ht3=false; lhq=false; }
+  if(meter==='6/8') lhq=false;
   if(!plain){
     // A key: the newest family first (its own ramp while it comes in), older ones now and then
     for(let i=SR_KEY_FAMS.length-1;i>=0;i--){ const [id,keys]=SR_KEY_FAMS[i]; if(per(id,0.3)){ key=pickOf('key'+id,keys); break; } }
@@ -5417,6 +5488,13 @@ function srPiece(o){
     if(led('ledT','R')){ hand='R'; key='C'; ledger=pickOf('ledT',['R-hi','R-lo']); }
     else if(led('ledB','L')){ hand='L'; key='C'; ledger=pickOf('ledB',['L-hi','L-lo']); }
     if(per('tword',0.4)) word=pickOf('tword',Object.keys(SR_TEMPO_WORDS));
+    // The road map: a repeat, 1st and 2nd endings, D.C. al Fine or D.S. al Coda (pieces of 4 bars or more)
+    if(bars>=4){
+      if(per('ds',0.25)) form='ds'; else if(per('dc',0.25)) form='dc';
+      else if(per('rep',0.3)) form=lv.id==='rep' && lv.ramp===1 ? 'rep' : pickOf('form',['rep','end']);
+      // Silent bars: the click drops out for a bar or two (never the first or the last)
+      if(per('silent',0.3)){ const n=lv.id==='silent' && lv.ramp===1 ? 1 : 1+Math.floor(R3()*2), s0=1+Math.floor(R3()*(bars-1-n)); for(let k=0;k<n;k++) silent.push(s0+k); }
+    }
     // a hand that moves (or plays an octave up) while it comes in: one hand, from a normal position
     if(['shift','wide','ova'].includes(ramp) && lv.per!=='piece'){ if(hand==='both'){ hand='R'; lhq=false; } ledger=null; }
   }
@@ -5427,9 +5505,26 @@ function srPiece(o){
   }
   const K=SR_KEYS[key], keyF=K.f, keyFam=(SR_KEY_FAMS.find(x=>x[1].includes(key))||[null])[0];
   const [nb,bt]=meter.split('/').map(Number), barLen=nb*SR_D*4/bt;
-  // Bars that have to show the new thing (1 or 2 of them, never the last; a move of the hand never the first)
+  // The road map's bars (F) and the order they're played in. A bar that goes two ways (back, or on) never ties
+  // over; the piece ends at Fine in a D.C. al Fine piece, so that's where it comes home.
+  const F={};
+  if(form==='rep') F.back=bars===8?3:bars-1;
+  if(form==='end'){ F.e1=bars-2; F.e2=bars-1; }
+  if(form==='dc') F.fine=bars/2-1;
+  if(form==='ds'){ F.segno=bars>=8?2:1; F.tocoda=bars-3; F.ds=bars-2; }
+  const order=[], run=(a,b)=>{ for(let k=a;k<=b;k++) order.push(k); };
+  if(form==='rep'){ run(0,F.back); run(0,bars-1); }
+  else if(form==='end'){ run(0,bars-2); run(0,bars-3); order.push(bars-1); }
+  else if(form==='dc'){ run(0,bars-1); run(0,F.fine); }
+  else if(form==='ds'){ run(0,bars-2); run(F.segno,F.tocoda); order.push(bars-1); }
+  else run(0,bars-1);
+  const tieFree=new Set(form==='rep'?[F.back]:form==='end'?[bars-3,bars-2]:form==='dc'?[F.fine,bars-1]:form==='ds'?[F.tocoda,F.ds]:[]);
+  const jumpBars=new Set(form==='rep'?[F.back]:form==='end'?[F.e1]:form==='dc'?[bars-1]:form==='ds'?[F.ds]:[]);
+  const endBar=form==='dc' ? F.fine : bars-1;
+  // Bars that have to show the new thing (1 or 2 of them, never the last; a move of the hand never the first;
+  // nor the bar a D.C. piece ends on at Fine, which ends on a long note)
   const perBar=ramp && lv.per!=='piece';
-  const cand=[]; for(let b=(ramp==='shift'||ramp==='wide')?1:0;b<bars-1;b++) cand.push(b);
+  const cand=[]; for(let b=(ramp==='shift'||ramp==='wide')?1:0;b<bars-1;b++) if(b!==endBar) cand.push(b);
   for(let i=cand.length-1;i>0;i--){ const j=Math.floor(R()*(i+1)); [cand[i],cand[j]]=[cand[j],cand[i]]; }
   // (a rit. is followed by "a tempo" in the next bar, so two rit. bars are never side by side)
   const pickBars=ramp==='rit' && lv.ramp>=2 ? [0,2] : cand;
@@ -5449,14 +5544,16 @@ function srPiece(o){
   };
   const home=keyPos(mainHand);
   const other=key==='C' && !ledger ? {p:SR_KEYS.C[mainHand][pos==='G'?0:1], since:0} : key!=='C' ? {p:K[mainHand][pos==='G'?0:1], since:0} : null;
-  const octave={p:[home.p[0], home.p[1]+(mainHand==='R'?1:-1)], since:intro.wide||1};
+  // (from a position already high, or low for the left hand, the octave move goes back toward the middle)
+  const farOut=ledger===(mainHand==='R'?'R-hi':'L-lo'), edge=mainHand==='R' ? home.p[1]>=5 : home.p[1]<=2;
+  const octave={p:[home.p[0], home.p[1]+(mainHand==='R'?1:-1)*(edge?-1:1)], since:intro.wide||1};
   const barPos=[], moveBars=[], ovaBars=[];
   let cur=home;
   for(let b=0;b<bars;b++){
-    if(b>0 && hand!=='both' && !plain){
+    if(b>0 && hand!=='both' && !plain && !form){
       const sh=other && (pRamp==='shift' ? must.has(b) : has('shift') && R2()<often('shift'));
       const wd=pRamp==='wide' ? must.has(b) : has('wide') && R2()<often('wide')*0.6;
-      if(wd) cur=cur===octave ? home : octave;
+      if(wd && pRamp!=='ova') cur=cur===octave ? home : octave;   // (not while 8va comes in: its bars stay in the staff)
       else if(sh) cur=cur===other ? home : other;
       if(b===bars-1) cur=home;   // the last bar is back home, so the piece ends on its key note
       if(barPos.length && cur!==barPos[b-1]) moveBars.push(b);
@@ -5470,16 +5567,17 @@ function srPiece(o){
   };
   const fresh=id=>(L-(intro[id]||1)<12 ? 3 : 1)*(lv.kind==='new' && lv.id===id ? 2 : 1);
   // The rhythm, then the notes; if the notes can't do what the level asks on that rhythm, try another rhythm
-  let rh=null, heads=null, seq=null;
+  let rh=null, heads=null, seq=null, pedSpans=null, pedChord=null;
   const held=n=>n.tie==='stop'||n.tie==='both';
   const tied=n=>!!n.tie;
   for(let attempt=0;attempt<30 && !seq;attempt++){
     const rbars=[]; let tieIn=false;
     for(let b=0;b<bars;b++){
       const isMust=!!rRamp && must.has(b);
-      const pool=SR_CELLS.filter(c=>usable(c) && (c.id!==rRamp || isMust));
+      const pool=meter==='6/8' ? SR_CELLS68 : SR_CELLS.filter(c=>usable(c) && (c.id!==rRamp || isMust) && !(ped && c.id==='tie'));
       const r=srFillBar(R, pool, {barLen, meter, wt:c=>c.w*fresh(c.id), must:isMust?rRamp:null, mustLast:isMust && rRamp==='tie',
-        first:b===0, tieIn, endLong:b===bars-1, noTieOut:b<bars-1 && barPos[b+1]!==barPos[b]});   // no holding a key while the hand moves
+        first:b===0, tieIn, endLong:b===endBar || (pRamp==='ferm' && must.has(b)),
+        noTieOut:(b<bars-1 && barPos[b+1]!==barPos[b]) || tieFree.has(b)});   // no holding a key while the hand moves
       rbars.push(r.cells); tieIn=r.tieOut;
     }
     // Cells -> notes, with ties and where each starts
@@ -5507,10 +5605,41 @@ function srPiece(o){
     heads=[]; rh.forEach(bar=>bar.forEach(c=>c.notes.forEach(n=>{ if(!n.rest) heads.push(n); })));
     // 8va bars and naturals need bars without ties across the bar line; a natural needs a note heard twice
     if(pRamp==='ova' && attempt<29 && [...must].some(b=>heads.some(n=>n.bar===b && tied(n)))) continue;
+    // slurs, staccato, accents and tenuto need notes to go on in the bars that show them
+    if(['slur','stacc','acc','ten'].includes(pRamp) && attempt<29 && [...must].some(b=>!srArtSpots(pRamp, rh[b]))) continue;
     const IW=[0.5,4,3,1.6,1.2];
+    // the note the piece comes home on (in a D.C. al Fine piece, the last one before Fine)
+    let endAt=heads.length-1; while(endAt>0 && heads[endAt].bar>endBar) endAt--;
     if(warm==='rhythm') seq=heads.map(()=>0);
+    else if(ped){
+      // Pedal: for each pedal the left hand holds the key note's chord or the fifth's, and the tune keeps to its
+      // notes, so each pedal rings clean. A 4/4 bar has two pedals unless a note crosses the middle.
+      pedSpans=rh.map((bar,b)=>{
+        const ns=[].concat(...bar.map(c=>c.notes));
+        const half=meter==='4/4' && b<bars-1 && b!==endBar && !ns.some(n=>n.t<24 && n.t+n.d>24) && R3()<0.6;
+        return half ? [[0,24],[24,48]] : [[0,barLen]];
+      });
+      pedChord=pedSpans.map((sp,b)=>sp.map((_,k)=>(b===0 && k===0) || (b===endBar && k===sp.length-1) || (b===bars-1 && form!=='dc') ? 0 : R3()<0.5 ? 4 : 0));
+      const T={0:[0,2,4], 4:[1,3,4]};
+      const chordAt=n=>{ const sp=pedSpans[n.bar]; let k=0; while(k+1<sp.length && n.t>=sp[k+1][0]) k++; return T[pedChord[n.bar][k]]; };
+      for(let t=0;t<200 && !seq;t++){
+        const s=[]; let d=0, ok=true, same=1;
+        for(let i=0;i<heads.length;i++){
+          if(i>0 && !held(heads[i])){
+            const opts=(i===endAt ? [0] : chordAt(heads[i])).filter(nd=>Math.abs(nd-d)<=maxAll && !(nd===d && same>=2));
+            if(!opts.length){ ok=false; break; }
+            const ws=opts.map(nd=>IW[Math.abs(nd-d)]); let r=R3()*ws.reduce((a,x)=>a+x,0), pick=opts[opts.length-1];
+            for(let k=0;k<opts.length;k++){ r-=ws[k]; if(r<=0){ pick=opts[k]; break; } }
+            same=pick===d?same+1:1; d=pick;
+          }
+          s.push(d);
+        }
+        if(ok && s[endAt]===0 && new Set(s).size>=2) seq=s;
+      }
+      if(!seq && attempt===29) seq=heads.map(()=>0);
+    }
     else {
-      const remain=heads.map((_,i)=>heads.slice(i+1).filter(n=>!held(n)).length);
+      const remain=heads.map((_,i)=>i<=endAt ? heads.slice(i+1,endAt+1).filter(n=>!held(n)).length : 99);
       let fallback=null;
       for(let t=0;t<150 && !seq;t++){
         const s=[]; let d=0, okWalk=true;
@@ -5527,7 +5656,7 @@ function srPiece(o){
           }
           s.push(d);
         }
-        if(!okWalk || s[s.length-1]!==0) continue;
+        if(!okWalk || s[endAt]!==0) continue;
         if(!fallback) fallback=s;
         if(heads.length>=3 && new Set(s).size<2) continue;
         let run=1, tooSame=false; for(let i=1;i<s.length;i++){ if(s[i]===s[i-1] && !held(heads[i])){ if(++run>3) tooSame=true; } else run=1; }
@@ -5564,9 +5693,10 @@ function srPiece(o){
     }
   }
   // 8va (an octave higher than written; 8vb for the left hand): whole bars, never tied across the bar line
-  for(let b=0;b<bars && hand!=='both' && !plain;b++){
+  for(let b=0;b<bars && hand!=='both' && !plain && !form;b++){
     const clean=!heads.some(n=>n.bar===b && tied(n));
-    if(clean && (pRamp==='ova' ? must.has(b) : has('ova') && R2()<often('ova')*0.6)) ovaBars.push(b);
+    // (never over a bar that's already high or low: an octave up, or on far ledger lines)
+    if(clean && (pRamp==='ova' ? must.has(b) : has('ova') && R2()<often('ova')*0.6) && barPos[b]!==octave && !farOut) ovaBars.push(b);
   }
   heads.forEach((n,i)=>{
     n.deg=seq[i]; n.hand=mainHand;
@@ -5585,7 +5715,7 @@ function srPiece(o){
   for(let b=0;b<bars && accKinds.length && !plain;b++){
     let kind=['sharp','flat','nat'].includes(pRamp) ? (must.has(b)?pRamp:null) : null;
     if(!kind && b<bars-1 && R2()<0.15) kind=accKinds[Math.floor(R2()*accKinds.length)];
-    if(!kind) continue;
+    if(!kind || ped) continue;   // (not under the pedal: the tune keeps to the harmony the left hand holds)
     const inBar=heads.filter(n=>n.bar===b && !tied(n));
     const groups={}; inBar.forEach(n=>{ const k=n.letter+'/'+n.oct; (groups[k]=groups[k]||[]).push(n); });
     const gap=(n,dir)=>{ const nl=(n.letter+(dir>0?1:6))%7, no=n.oct+(dir>0 && n.letter===6?1:dir<0 && n.letter===0?-1:0);
@@ -5611,8 +5741,33 @@ function srPiece(o){
     });
     accBars[b]=kind;
   }
+  // Slurs, staccato, accents and tenuto: one kind in a bar (the one coming in only in its bars), on the tune
+  const artKinds=['slur','stacc','acc','ten'].filter(has), artBars={}, fermBars=[];
+  for(let b=0;b<bars && !plain && artKinds.length;b++){
+    let kind=artKinds.includes(pRamp) ? (must.has(b)?pRamp:null) : null;
+    const known=artKinds.filter(k=>k!==ramp);
+    if(!kind && known.length && R3()<0.3){
+      const ws=known.map(k=>k===lv.id?3:1); let r=R3()*ws.reduce((a,x)=>a+x,0); kind=known[known.length-1];
+      for(let k=0;k<known.length;k++){ r-=ws[k]; if(r<=0){ kind=known[k]; break; } }
+    }
+    const sp=kind && srArtSpots(kind, rh[b]); if(!sp) continue;
+    if(kind==='slur'){ sp[0].slur='start'; sp[1].slur='stop'; }
+    else if(kind==='stacc'){ const k0=Math.floor(R3()*Math.max(1,sp.length-1)); sp.slice(k0, k0+2+Math.floor(R3()*3)).forEach(n=>{ n.art='staccato'; }); }
+    else if(kind==='acc') sp[Math.floor(R3()*sp.length)].art='accent';
+    else sp.slice().sort((a,b)=>b.d-a.d).slice(0, R3()<0.4?2:1).forEach(n=>{ n.art='tenuto'; });
+    artBars[b]=kind;
+  }
+  // Fermatas: on the last note of a bar that ends on a long note (the end of the piece, or half-way)
+  const fermOn=b=>{ const ns=[].concat(...rh[b].map(c=>c.notes)), n=ns[ns.length-1];
+    if(n && !n.rest && n.tie!=='start' && n.tie!=='both' && !n.ferm){ n.ferm=true; fermBars.push(b); } };
+  if(!plain && pRamp==='ferm') [...must].sort((a,b)=>a-b).forEach(fermOn);
+  else if(!plain && has('ferm') && form!=='rep'){
+    if(R3()<(lv.id==='ferm'?0.6:0.25)) fermOn(endBar);
+    const mid=Math.floor(bars/2)-1, ns=[].concat(...rh[mid].map(c=>c.notes)), lastN=ns[ns.length-1];
+    if(mid!==endBar && lastN && lastN.d>=24 && R3()<(lv.id==='ferm'?0.4:0.1)) fermOn(mid);
+  }
   // Hands together: the left hand holds the key note or the fifth (1), or plays them in quarter notes (2),
-  // whichever suits the tune above it
+  // whichever suits the tune above it; or (3) a tune of its own; or (pedal) a chord for each pedal
   let lh=null;
   if(hand==='both'){
     const lp=key==='C' ? SR_KEYS.C.L[pos==='G'?1:0] : K.L[0];
@@ -5622,7 +5777,39 @@ function srPiece(o){
       const dom=above.filter(n=>n.deg===1||n.deg===3||n.deg===4).length, ton=above.filter(n=>n.deg===0||n.deg===2).length;
       return (b===0 || b===bars-1 || dom<=ton) ? 0 : 4;
     };
-    lh=rh.map((bar,b)=>{
+    if(ped) lh=pedSpans.map((sp,b)=>sp.map(([a,z],k)=>{
+      const v=z-a===48?SR_VAL.w:z-a===36?SR_VAL.dh:SR_VAL.h, n=lnote(pedChord[b][k], v[0], v[1], v[2]?1:0, b, a);
+      n.ped=b===0 && k===0 ? 'start' : 'change'; if(k===sp.length-1 && (jumpBars.has(b) || b===bars-1)) n.pedEnd=true;
+      return {id:'lh', notes:[n]};
+    }));
+    // Hands together 3: the left hand's own tune, in its own (slower) rhythm. Where the hands meet (the left hand's
+    // notes, and the right hand's on the beat) they make a unison, 3rd, 4th, 5th or 6th, give or take octaves.
+    if(ht3 && !ped){
+      const pool=meter==='6/8' ? SR_CELLS68.filter(c=>['dh','dq','q e'].includes(c.spec)) : SR_CELLS.filter(c=>['w','h','q'].includes(c.spec) || (c.spec==='dh' && meter==='3/4'));
+      const beat=meter==='6/8'?18:12, CONS=[0,3,4,5,7,8,9], LW=[1,4,3,1.5];
+      for(let tr=0; tr<40 && !lh; tr++){
+        const lbars=[]; for(let b=0;b<bars;b++) lbars.push(srFillBar(R3, pool, {barLen, meter, wt:c=>c.w, first:true, tieIn:false, endLong:b===bars-1 || b===endBar, noTieOut:true}).cells);
+        const lns=[]; lbars.forEach((cells,b)=>{ let t=0; cells.forEach(c=>c.notes.forEach(n=>{ lns.push({b, t, n}); t+=n.d; })); });
+        const need=lns.map(x=>heads.filter(h=>h.bar===x.b && ((h.t>x.t && h.t<x.t+x.n.d && h.t%beat===0) || (h.t<=x.t && x.t<h.t+h.d))).map(h=>h.midi));
+        const isEnd=i=>lns[i].b===endBar && (i===lns.length-1 || lns[i+1].b!==endBar);
+        for(let w=0; w<60 && !lh; w++){
+          const s=[]; let d=0, ok=true;
+          for(let i=0;i<lns.length && ok;i++){
+            const opts=[0,1,2,3,4].filter(nd=>(i===0 ? nd===0 : Math.abs(nd-d)<=3) && (!isEnd(i) || nd===0)
+              && need[i].every(m=>CONS.includes(((m-srSpell(lp,nd,keyF).midi)%12+12)%12)));
+            if(!opts.length){ ok=false; break; }
+            const ws=opts.map(nd=>LW[Math.abs(nd-d)]); let r=R3()*ws.reduce((a,x)=>a+x,0); d=opts[opts.length-1];
+            for(let k=0;k<opts.length;k++){ r-=ws[k]; if(r<=0){ d=opts[k]; break; } }
+            s.push(d);
+          }
+          if(!ok || new Set(s).size<3) continue;
+          let k=0;
+          lh=lbars.map((cells,b)=>{ let t=0; return cells.map(c=>({id:'lh', notes:c.notes.map(n=>{ const x=lnote(s[k++], n.d, n.type, n.dot, b, t); t+=n.d; return x; })})); });
+        }
+      }
+      if(!lh) ht3=false;   // (it couldn't find one: the left hand holds long notes instead)
+    }
+    if(!lh) lh=rh.map((bar,b)=>{
       if(lhq && b<bars-1){
         const pats=[[[0,2,4,2],[0,4,2,4],[0,4,0,4]], [[4,1,3,1],[4,3,4,3],[4,1,4,1]]];
         const cells=[];
@@ -5632,7 +5819,7 @@ function srPiece(o){
         }
         return cells;
       }
-      const spans=meter==='4/4' ? (b<bars-1 && R()<0.5 ? [24,24] : [48]) : meter==='3/4' ? [36] : [24];
+      const spans=meter==='4/4' ? (b<bars-1 && R()<0.5 ? [24,24] : [48]) : meter==='3/4' || meter==='6/8' ? [36] : [24];
       let t=0;
       return spans.map(len=>{
         const deg=harmony(b,t,len), v=len===48?SR_VAL.w:len===36?SR_VAL.dh:SR_VAL.h;
@@ -5699,18 +5886,21 @@ function srPiece(o){
   const bpm=word ? Math.max(40, Math.min(st.cap, Math.round(bpm0*SR_TEMPO_WORDS[word]))) : bpm0;
   const staves=hand==='both' ? [{clef:'G', bars:rh, nameLine:counted?2:1}, {clef:'F', bars:lh, nameLine:1}]
     : [{clef:hand==='L'?'F':'G', bars:rh, nameLine:counted?2:1}];
-  const xml=srXml({meter:[nb,bt], bpm, staves, fifths:keyF, minor:!!K.minor, word, marks});
+  const xml=srXml({meter:[nb,bt], bpm, staves, fifths:keyF, minor:!!K.minor, word, marks, form:form?Object.assign({type:form, bars},F):null});
   // Whether this piece shows the level's new thing, and in which bars
   const inPiece={m34:meter==='3/4', m24:meter==='2/4', lh:hand==='L', ht1:hand==='both' && !lhq, ht2:hand==='both' && lhq, gpos:pos==='G',
-    ledT:!!ledger && ledger[0]==='R', ledB:!!ledger && ledger[0]==='L', tword:!!word};
+    ledT:!!ledger && ledger[0]==='R', ledB:!!ledger && ledger[0]==='L', tword:!!word,
+    m68:meter==='6/8', ht3:hand==='both' && ht3, ped, rep:form==='rep'||form==='end', dc:form==='dc', ds:form==='ds', silent:silent.length>0, bars8:bars===8};
   SR_KEY_FAMS.forEach(([id,keys])=>{ inPiece[id]=keys.includes(key); });
   const uses=lv.kind==='new' && !warm ? (lv.per==='piece' ? !!inPiece[lv.id] : true) : false;
-  const newBars=!uses ? [] : perBar ? [...must].sort((a,b)=>a-b) : rh.map((_,b)=>b);
+  const newBars=!uses ? [] : perBar ? [...must].sort((a,b)=>a-b) : lv.id==='silent' ? silent.slice() : rh.map((_,b)=>b);
   // What each bar is made of (the tests check the ramps with it): its rhythm cells, its notes and its marks
-  const barIds=rh.map(bar=>bar.map(c=>c.id)), barNotes=rh.map(bar=>[].concat(...bar.map(c=>c.notes.filter(n=>!n.rest).map(n=>({midi:n.midi, held:held(n), name:n.name||null, f:n.f||null, count:n.count||null, alter:n.alter, letter:n.letter})))));
+  const barIds=rh.map(bar=>bar.map(c=>c.id)), barNotes=rh.map(bar=>[].concat(...bar.map(c=>c.notes.filter(n=>!n.rest).map(n=>({midi:n.midi, held:held(n), name:n.name||null, f:n.f||null, count:n.count||null, alter:n.alter, letter:n.letter,
+    art:n.art||null, slur:n.slur||null, ferm:!!n.ferm})))));
   return {xml, level:L, seed, meter, hand, pos, bpm, bars, newBars, uses, warm, barIds, barNotes,
     key, keyName:K.name, fifths:keyF, ledger, word, marks, moveBars, ovaBars, accBars,
-    handPos:srPosName(home.p, keyF), lhq};
+    handPos:srPosName(home.p, keyF), lhq, ht3:hand==='both' && ht3, ped, form, order, silent, artBars, fermBars,
+    lhNotes:lh ? [].concat(...lh.map(bar=>[].concat(...bar.map(c=>c.notes.filter(n=>!n.rest).map(n=>n.midi))))) : []};
 }
 // Bars of cells, on one or two staves, as MusicXML. o: meter [beats, beat type], bpm, staves [{clef 'G'/'F', bars,
 // nameLine}]. A note: d, type, dot, rest, tie, midi, f (finger), name, count (the counting under it).
@@ -5756,10 +5946,15 @@ function srXml(o){
     if(n.tie==='start'||n.tie==='both') x+='<tie type="start"/>';
     if(n.tie==='stop'||n.tie==='both') x+='<tie type="stop"/>';
     x+='<voice>'+(si*4+1)+'</voice><type>'+n.type+'</type>'+(n.dot?'<dot/>':'')
-      +(n.acc?'<accidental'+(n.caut?' cautionary="yes" parentheses="yes"':'')+'>'+n.acc+'</accidental>':'')+(two?'<staff>'+(si+1)+'</staff>':'')+bl.join('');
+      +(n.acc?'<accidental'+(n.caut?' cautionary="yes" parentheses="yes"':'')+'>'+n.acc+'</accidental>':'')
+      +(n.tri?'<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>':'')+(two?'<staff>'+(si+1)+'</staff>':'')+bl.join('');
     const nt=[];
     if(n.tie==='start'||n.tie==='both') nt.push('<tied type="start"/>');
     if(n.tie==='stop'||n.tie==='both') nt.push('<tied type="stop"/>');
+    if(n.slur) nt.push('<slur type="'+n.slur+'" number="1"/>');
+    if(n.tup) nt.push(n.tup==='start' ? '<tuplet type="start" bracket="no" show-number="actual"/>' : '<tuplet type="stop"/>');
+    if(n.art) nt.push('<articulations><'+n.art+'/></articulations>');
+    if(n.ferm) nt.push('<fermata type="upright"/>');
     if(n.f) nt.push('<technical><fingering>'+n.f+'</fingering></technical>');
     if(nt.length) x+='<notations>'+nt.join('')+'</notations>';
     if(n.count) x+=lyric(1,n.count,'count');
@@ -5767,8 +5962,22 @@ function srXml(o){
     return x+'</note>';
   };
   const clef=(c,num)=>'<clef'+(two?' number="'+num+'"':'')+'>'+(c==='G'?'<sign>G</sign><line>2</line>':'<sign>F</sign><line>4</line>')+'</clef>';
+  // Pedal marks go under the left hand: down, up-and-down again (a change), up
+  const pedDir=(types,si)=>types.map(t=>'<direction placement="below"><direction-type><pedal type="'+t+'" line="yes"/></direction-type>'+(two?'<staff>'+(si+1)+'</staff>':'')+'</direction>').join('');
+  // The road map (o.form): repeats, endings, Fine and D.C., the sign and the Coda
+  const fm=o.form, compound=o.meter[1]===8 && o.meter[0]%3===0;
   const nBars=o.staves[0].bars.length;
   const measures=[];
+  // A pedal change right at a line break is drawn as two stubs: there it lifts at the end of the line and goes
+  // down again at the start of the next (it sounds the same). So do the bars the road map can come to from
+  // somewhere else: the 1st and 2nd endings, and in a D.S. piece the bar after To Coda and the Coda.
+  const pedLift=new Set(), pedDown=new Set();
+  const pedFresh=new Set(); for(let i=2;i<nBars;i+=2) pedFresh.add(i);
+  if(fm && fm.type==='end'){ pedFresh.add(fm.e1); pedFresh.add(fm.e2); }
+  if(fm && fm.type==='ds'){ pedFresh.add(fm.ds); pedFresh.add(nBars-1); }
+  o.staves.forEach(s=>{ for(const i of pedFresh){
+    const first=[].concat(...s.bars[i].map(c=>c.notes)).find(n=>n.ped), prev=[].concat(...s.bars[i-1].map(c=>c.notes));
+    if(first && first.ped==='change' && !first.t && prev.length){ pedDown.add(first); pedLift.add(prev[prev.length-1]); } } });
   for(let i=0;i<nBars;i++){
     let x='<measure number="'+(i+1)+'">';
     if(i>0 && i%2===0) x+='<print new-system="yes"/>';   // a phone shows two bars a line (renderPages' perLine)
@@ -5776,17 +5985,41 @@ function srXml(o){
       x+='<attributes><divisions>'+SR_D+'</divisions><key><fifths>'+f+'</fifths>'+(o.minor?'<mode>minor</mode>':'')+'</key><time><beats>'+o.meter[0]+'</beats><beat-type>'+o.meter[1]+'</beat-type></time>'+
         (two?'<staves>2</staves>':'')+o.staves.map((s,k)=>clef(s.clef,k+1)).join('')+'</attributes>';
       if(o.word) x+=dir(dt('<words font-weight="bold">'+xmlEsc(o.word)+'</words>'),'above');
-      x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+o.bpm+'</per-minute></metronome></direction-type>'+(two?'<staff>1</staff>':'')+'<sound tempo="'+o.bpm+'"/></direction>';
+      // (6/8 is beaten in dotted quarters; the sound's tempo is always in quarter notes)
+      x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>'+(compound?'<beat-unit-dot/><per-minute>'+Math.round(o.bpm/1.5):'<per-minute>'+o.bpm)+'</per-minute></metronome></direction-type>'+(two?'<staff>1</staff>':'')+'<sound tempo="'+o.bpm+'"/></direction>';
     }
+    if(fm && (i===fm.e1 || i===fm.e2)){ const k=i===fm.e1?1:2; x+='<barline location="left"><ending number="'+k+'" type="start">'+k+'.</ending></barline>'; }
+    if(fm && fm.type==='ds' && i===fm.segno) x+=dir(dt('<segno/>')+'<sound segno="s1"/>','above');
+    if(fm && fm.type==='ds' && i===nBars-1) x+=dir(dt('<coda/>')+'<sound coda="c1"/>','above');
     o.staves.forEach((s,si)=>{
       if(si>0) x+='<backup><duration>'+barLen+'</duration></backup>';
       if(si===0 && marks[i]) x+=marksBefore(marks[i]);
       const rit=si===0 && marks[i] && (marks[i].words||[]).includes('rit.');
       if(rit) x+=tempoAt(o.bpm*0.94);
-      for(const c of s.bars[i]){ const bl=rgBeams(c.notes); c.notes.forEach((n,k)=>{ if(rit && n.t>0) x+=tempoAt(o.bpm*(0.94-0.26*n.t/barLen)); x+=noteXml(n,bl[k],s,si); }); }
+      for(const c of s.bars[i]){ const bl=rgBeams(c.notes); c.notes.forEach((n,k)=>{
+        if(rit && n.t>0) x+=tempoAt(o.bpm*(0.94-0.26*n.t/barLen));
+        if(n.tri) n.tup=k===0 ? 'start' : k===c.notes.length-1 ? 'stop' : null;
+        if(n.ped) x+=pedDir(n.ped==='change' && !pedDown.has(n)?['stop','start']:['start'], si);
+        x+=noteXml(n,bl[k],s,si);
+        if(n.pedEnd || pedLift.has(n)) x+=pedDir(['stop'], si);
+      }); }
       if(si===0 && marks[i]) x+=marksAfter(marks[i]);
     });
-    if(i===nBars-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';
+    // at the end of the bar: Fine, D.C. al Fine, To Coda, D.S. al Coda
+    const words=(w,snd)=>dir(dt('<words font-weight="bold">'+w+'</words>')+snd,'above');
+    if(fm && fm.type==='dc' && i===fm.fine) x+=words('Fine','<sound fine="yes"/>');
+    if(fm && fm.type==='dc' && i===nBars-1) x+=words('D.C. al Fine','<sound dacapo="yes"/>');
+    if(fm && fm.type==='ds' && i===fm.tocoda) x+=words('To Coda','<sound tocoda="c1"/>');
+    if(fm && fm.type==='ds' && i===fm.ds) x+=words('D.S. al Coda','<sound dalsegno="s1"/>');
+    let style=i===nBars-1 ? 'light-heavy' : null, ending='', back=false;
+    if(fm){
+      if(fm.type==='rep' && i===fm.back){ style='light-heavy'; back=true; }
+      if(fm.type==='end' && i===fm.e1){ style='light-heavy'; ending='<ending number="1" type="stop"/>'; back=true; }
+      if(fm.type==='end' && i===fm.e2) ending='<ending number="2" type="discontinue"/>';
+      if(fm.type==='dc' && i===fm.fine) style='light-light';   // (a final bar line here would bring the time signature back on the next line)
+      if(fm.type==='ds' && i===fm.ds) style='light-light';
+    }
+    if(style || ending || back) x+='<barline location="right"><bar-style>'+(style||'regular')+'</bar-style>'+ending+(back?'<repeat direction="backward"/>':'')+'</barline>';
     measures.push(x+'</measure>');
   }
   return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><identification><creator type="composer">Fermata</creator></identification>'+
@@ -5905,7 +6138,7 @@ function srMini(o){
             if(n.ferm) nt.push('<fermata type="upright"/>');
           }
           if(nt.length) s+='<notations>'+nt.join('')+'</notations>';
-          if(!chord && si===0 && o.counting && p && !tieStop){ const lab=countLabel(n.t/SR_D, nb, bt); if(lab) s+='<lyric number="1" name="count" placement="below"><syllabic>single</syllabic><text>'+lab+'</text></lyric>'; }
+          if(!chord && si===0 && o.counting && p && !tieStop){ const lab=countLabel(n.t/SR_D, nb, bt); if(lab) s+='<lyric number="1" name="count" placement="below"><syllabic>single</syllabic><text>'+xmlEsc(lab)+'</text></lyric>'; }
           if(!chord && o.names && p && !tieStop && n.pitches.length===1) s+='<lyric number="'+(o.counting&&si===0?2:1)+'" placement="below"><syllabic>single</syllabic><text>'+p.step+(p.alt===1?'♯':p.alt===-1?'♭':'')+'</text></lyric>';
           return s+'</note>';
         };
@@ -7091,16 +7324,26 @@ function srKeyText(p){
     return 'No sharps or flats. '+hands+' Hand in '+where+'.'+moves;
   }
   const n=Math.abs(p.fifths), list=(p.fifths>0?'FCGDAEB':'BEADGCF').slice(0,n).split('').map(c=>c+(p.fifths>0?'♯':'♭')).join(' ');
-  return p.keyName+': '+['','one','two','three'][n]+' '+(p.fifths>0?'sharp':'flat')+(n>1?'s':'')+' ('+list+'), on every one of those notes in the piece. '+hands+' Hand on '+p.handPos+'.'+moves;
+  return p.keyName+': '+['','one','two','three','four','five','six','seven'][n]+' '+(p.fifths>0?'sharp':'flat')+(n>1?'s':'')+' ('+list+'), on every one of those notes in the piece. '+hands+' Hand on '+p.handPos+'.'+moves;
 }
 const SR_WORD_TEXT={Andante:'Andante: at a walking pace, a little slower.', Moderato:'Moderato: at a moderate speed.', Allegro:'Allegro: quick and bright, a little faster.'};
 function srTimeText(m){
-  return {'4/4':'4/4: four quarter-note beats in a bar. Count “1 2 3 4”.', '3/4':'3/4: three quarter-note beats in a bar. Count “1 2 3”.', '2/4':'2/4: two quarter-note beats in a bar. Count “1 2”.'}[m]||m;
+  return {'4/4':'4/4: four quarter-note beats in a bar. Count “1 2 3 4”.', '3/4':'3/4: three quarter-note beats in a bar. Count “1 2 3”.', '2/4':'2/4: two quarter-note beats in a bar. Count “1 2”.',
+    '6/8':'6/8: six eighth notes in a bar, felt as two beats of three. Count “1 & a 2 & a”. The metronome clicks the two beats.'}[m]||m;
+}
+// The road map in words: the order the bars are played in
+function srRoadText(p){
+  const ord=p.order.map(b=>b+1).join(' '), F={rep:'The repeat sign sends you back to the start once.', end:'Play the 1st ending the first time; on the way back, skip it and play the 2nd.',
+    dc:'At D.C. al Fine go back to the start and stop at Fine.', ds:'At D.S. al Coda go back to the sign (𝄋), play to To Coda, then jump to the Coda (𝄌).'}[p.form];
+  return F+' The bars in order: '+ord+'.';
 }
 function srChips(){
   const p=SR.piece, lv=srLevel(SR.level), box=$('srChips');
   const chips=[{id:'key', label:'Key and hands', note:srKeyText(p)}, {id:'time', label:'Time '+p.meter, note:srTimeText(p.meter)},
     ...(p.word ? [{id:'tempo', label:p.word, note:SR_WORD_TEXT[p.word]+' The metronome mark says exactly how fast.'}] : []),
+    ...(p.form ? [{id:'road', label:'Road map', note:srRoadText(p)}] : []),
+    ...(p.silent && p.silent.length ? [{id:'silent', label:'Silent bar'+(p.silent.length>1?'s':''), note:'The click drops out in bar '+p.silent.map(b=>b+1).join(' and ')+'. Keep the beat going inside and land with it when it comes back.'}] : []),
+    ...(p.ped ? [{id:'ped', label:'Pedal', note:'Pedal down at the start; change it (up and straight down again) with each new left-hand note, and up at the end.'}] : []),
     {id:'hard', label:'Hardest bar', note:'Tap the bar on the music that looks hardest, and read it twice.'}];
   if(!SR.warm){
     if(lv.kind==='start') chips.push({id:'new', label:'How to sight-read', card:'howto'});
@@ -7156,7 +7399,9 @@ async function srBeginRun(){
   loopOn=false; Player.loop=null; drawLoopBoxes();
   if(Player.playing) Player.pause();
   if(Midi.wait) Midi.stop();
-  Player.silent=true; Player.takeClicks=SR.opts.clicks?'all':'none';
+  // (silent bars need the clicks, so a piece with them has them on)
+  const quiet=SR.piece.silent||[];
+  Player.silent=true; Player.takeClicks=SR.opts.clicks || quiet.length ? 'all' : 'none'; Player.muteBars=quiet.length ? new Set(quiet) : null;
   Player.pos=0;
   $('rhMsg').textContent='Get ready…';
   let rec=false;
@@ -7185,6 +7430,8 @@ function srTick(){
     }
     const f=current&&current.follow, pb=barAt(now); bar=f&&f.pd&&f.pd[pb]!=null?f.pd[pb]:pb;
     msg='Bar '+Math.min(bar+1,SR.piece.bars)+' of '+SR.piece.bars+(SR.practice?' · practice':'');
+    // a silent bar: no click and no beat shown; it's up to you
+    if((SR.piece.silent||[]).includes(bar)){ k=-1; down=false; msg+=' · silent: keep the beat'; }
   }
   if($('rhMsg').textContent!==msg) $('rhMsg').textContent=msg;
   const box=$('rhBeats');
@@ -7208,7 +7455,7 @@ function srCover(bar){
 function srStopRun(){
   cancelAnimationFrame(SR.raf); SR.raf=0;
   if(Player.playing) Player.pause();
-  Player.silent=false; Player.takeClicks=null;
+  Player.silent=false; Player.takeClicks=null; Player.muteBars=null;
   if(Player.data) Player.seek(0);
   document.body.classList.remove('sr-run','sr-noline');
   srClearBoxes(); $('rhBeats').innerHTML=''; $('rhPanel').classList.remove('flash','down');
@@ -7216,7 +7463,7 @@ function srStopRun(){
 function srRunDone(){
   srStopRun();
   if(Rec.mr) recStop();
-  SR.phase='check'; SR.ans=[null,null,null];
+  SR.phase='check'; SR.ans=srCheckList(SR.piece).map(()=>null);
   srCheckUi(); srUi();
 }
 function srEndRun(){
@@ -7227,10 +7474,19 @@ function srEndRun(){
 }
 
 /* --- check and result --- */
+// The self-check: notes (and marks, when there are any), steady, never stopped; and clean pedalling, and landing
+// with the click after silent bars
+function srCheckList(p){
+  const m=p.marks||[], marks=m.some(x=>x.dyn||x.wedge||x.words) || Object.keys(p.artBars||{}).length || (p.fermBars||[]).length || p.ped;
+  const qs=['All the notes'+(marks?' and marks':'')+' right'+(p.hand==='both'?', in both hands':'')+'?', 'Steady: no rushing or dragging?', 'Never stopped or went back?'];
+  if(p.ped) qs.push('Pedal clean, not blurry?');
+  if(p.silent && p.silent.length) qs.push('Right with the click when it came back?');
+  return qs;
+}
 function srCheckUi(){
-  const p=SR.piece;
-  const qs=[p.hand==='both' ? 'All the notes right, in both hands?' : 'All the notes right?', 'Steady: no rushing or dragging?', 'Never stopped or went back?'];
+  const p=SR.piece, qs=srCheckList(p);
   $('srCheckQs').querySelectorAll('.srq').forEach((row,i)=>{
+    row.hidden=i>=qs.length; if(i>=qs.length) return;
     row.querySelector('span').textContent=qs[i];
     row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(SR.ans[i]!==null && SR.ans[i]===(b.dataset.a==='1'))));
   });
@@ -7264,7 +7520,7 @@ function srResult(){
       if(lp.streak>=3){
         lp.done=1;
         if(L<SR_BUILT) srSuggestUp(L, '3 passes in a row. ');
-        else { $('rhSuggestMsg').textContent='3 passes in a row at the last level so far. More levels arrive with the next update.'; $('rhUp').hidden=true; $('rhKc').hidden=true; $('rhSuggest').hidden=false; }
+        else { $('rhSuggestMsg').textContent='3 passes in a row at level '+L+', the top of the ladder. Keep reading new pieces here, a little faster each time.'; $('rhUp').hidden=true; $('rhKc').hidden=true; $('rhSuggest').hidden=false; }
       }
     } else msg='Not yet. Keep going: steady beats fast.';
     if(pass && P.passes%5===0) $('srReality').hidden=false;
@@ -7275,6 +7531,7 @@ function srResult(){
   $('srVerdict').textContent=msg;
   $('srVerdict').className='srverdict '+(pass?'pass':'notyet');
   $('srFaster').hidden=!faster; $('srFaster').textContent='Faster: '+(SR.bpm+4)+' BPM';
+  $('srHearNoPed').hidden=!(SR.piece && SR.piece.ped); $('srHearNoPed').textContent='Hear it without pedal';
   $('srNext').textContent=w ? (w.i<2 ? 'Next warm-up' : 'Back to level '+L) : 'Next piece';
   $('srAgain').hidden=!!w;
   SR.practice=false;
@@ -7301,7 +7558,9 @@ function srHearPiece(){
   if(SR.hearing){ srHearPieceStop(); return; }
   if(!Player.data) return;
   srHearStop();
-  Player.silent=false; Player.takeClicks=SR.opts.clicks?'all':'none'; loopOn=false; Player.loop=null; Player.pos=0;
+  const quiet=SR.piece&&SR.piece.silent||[];
+  Player.silent=false; Player.takeClicks=SR.opts.clicks || quiet.length ? 'all' : 'none'; Player.muteBars=quiet.length ? new Set(quiet) : null;
+  loopOn=false; Player.loop=null; Player.pos=0;
   SR.hearing=true; $('srHearIt').textContent='Stop';
   Player.play(true).then(()=>{
     const f=()=>{ if(!SR.hearing) return; if(!Player.playing && !Player.starting){ srHearPieceStop(); return; } SR.hearRaf=requestAnimationFrame(f); };
@@ -7311,8 +7570,17 @@ function srHearPiece(){
 function srHearPieceStop(){
   SR.hearing=false; cancelAnimationFrame(SR.hearRaf);
   if(Player.playing) Player.pause();
-  Player.takeClicks=null; if(Player.data) Player.seek(0);
+  Player.takeClicks=null; Player.muteBars=null; if(Player.data) Player.seek(0);
   $('srHearIt').textContent='Hear it';
+}
+// The same piece with the pedal marks taken out, to hear what the pedal does
+function srHearNoPedal(){
+  const b=$('srHearNoPed');
+  if(b.textContent==='Stop'){ srHearStop(); b.textContent='Hear it without pedal'; return; }
+  if(SR.hearing) srHearPieceStop();
+  const xml=SR.piece.xml.replace(/<direction placement="below"><direction-type><pedal [^>]*\/><\/direction-type>(<staff>\d<\/staff>)?<\/direction>/g,'');
+  b.textContent='Stop';
+  srHear([xml]).then(()=>{ b.textContent='Hear it without pedal'; });
 }
 // Leaving the page (back to the library)
 function rhLeave(){
@@ -7323,9 +7591,9 @@ function rhLeave(){
 /* --- the levels list --- */
 function srLevelsOpen(){
   const box=$('srLvList'), P=srProg(); box.textContent='';
-  const nA=SR_LEVELS.filter(l=>l.ph==='A').length;
-  const heads={A:'Levels 1–'+nA, B:'Levels '+(nA+1)+'–'+SR_BUILT+': notes beyond the hand position, sharps and flats, keys, dynamics',
-    C:'Levels '+(SR_BUILT+1)+'–'+SR_MAX+': articulation, pedal, repeats, harder rhythms. They arrive with the next update.'};
+  const nA=SR_LEVELS.filter(l=>l.ph==='A').length, nB=nA+SR_LEVELS.filter(l=>l.ph==='B').length;
+  const heads={A:'Levels 1–'+nA, B:'Levels '+(nA+1)+'–'+nB+': notes beyond the hand position, sharps and flats, keys, dynamics',
+    C:'Levels '+(nB+1)+'–'+SR_MAX+': articulation, pedal, repeats and road maps, harder rhythms, all the keys'};
   let ph=null;
   for(const lv of SR_LEVELS){
     if(lv.ph!==ph){ ph=lv.ph; const h=document.createElement('h3'); h.textContent=heads[ph]; box.appendChild(h); }
@@ -7521,7 +7789,9 @@ const SR_LETTER_NAMES='CDEFGAB';
 const SR_KC_TOPIC={start:'note', q:'value', fg:'note', rest:'value', skip:'interval', m34:'time', lh:'note', leap:'interval', e:'value',
   tie:'tie', m24:'time', gpos:'note', ht1:'note', er:'value', dq:'value', dyn1:'dyn', ledT:'ledger', hair:'hair', ledB:'ledger',
   dyn2:'dyn', shift:'note', sharp:'acc', flat:'acc', nat:'acc', kG:'key', kF:'key', dyn3:'dyn', tword:'tword', rit:'rit', kD:'key',
-  minor:'key', wide:'note', ova:'ova', k3:'key', ht2:'note'};
+  minor:'key', wide:'note', ova:'ova', k3:'key', ht2:'note',
+  slur:'slur', stacc:'stacc', acc:'acc', ten:'ten', sync:'sync', ped:'ped', s16:'s16', rep:'rep', ferm:'ferm', silent:'silent',
+  e16:'e16', dc:'dc', ds:'ds', m68:'time68', ht3:'note', des:'des', trip:'trip', kAll:'key', bars8:'look'};
 const SR_DYN_MEAN={pp:'Very soft', p:'Soft', mp:'Fairly soft', mf:'Fairly loud', f:'Loud', ff:'Very loud'};
 // Up to n options: the answer and others from the list (kept in the list's order)
 function srKcOpts(R, list, ans, n, must){
@@ -7559,8 +7829,8 @@ function srKcMakers(L){
     const led=all.filter(p=>p.clef==='G' ? (p.oct*7+p.letter>36 || p.oct*7+p.letter<28) : (p.oct*7+p.letter>25 || p.oct*7+p.letter<18));
     return noteQ(R, led.length?led:all); };
   const vals=[['C4w','4 beats','start'],['C4h','2 beats','start'],['C4q','1 beat','q'],['rq','1 beat','rest'],['rh','2 beats','rest'],['rw','4 beats','rest'],
-    ['C4h.','3 beats','m34'],['C4e','½ beat','e'],['re','½ beat','er'],['C4q.','1½ beats','dq']].filter(v=>has(v[2]));
-  const beatList=['½ beat','1 beat','1½ beats','2 beats','3 beats','4 beats'].filter(b=>vals.some(v=>v[1]===b));
+    ['C4h.','3 beats','m34'],['C4e','½ beat','e'],['re','½ beat','er'],['C4q.','1½ beats','dq'],['C4s','¼ beat','s16'],['C4e.','¾ beat','des']].filter(v=>has(v[2]));
+  const beatList=['¼ beat','½ beat','¾ beat','1 beat','1½ beats','2 beats','3 beats','4 beats'].filter(b=>vals.some(v=>v[1]===b));
   if(vals.length>1 && beatList.length>1) M.value=R=>{ const v=srPick(R,vals), o=srKcOpts(R, beatList, v[1], 4);
     return {q:'In 4/4, how long does this '+(v[0][0]==='r'?'rest':'note')+' last?', show:[srMini({music:v[0]})], opts:o.opts, ans:o.ans}; };
   const meters=['2/4','3/4','4/4'].filter(m=>m==='4/4'||has(m==='3/4'?'m34':'m24'));
@@ -7602,6 +7872,52 @@ function srKcMakers(L){
     return {q:'What does '+w+' mean?', show:null, opts:o.opts, ans:o.ans}; };
   if(has('ova')) M.ova=R=>{ const up=R()<0.5, o=srKcOpts(R, ['Play an octave higher','Play an octave lower','Play eight notes'], up?'Play an octave higher':'Play an octave lower', 3);
     return {q:(up?'8va over the notes':'8vb under the notes')+' means…', show:null, opts:o.opts, ans:o.ans}; };
+
+  // --- Phase C: articulation, pedal, road maps, harder rhythms ---
+  // Each topic is a few fixed questions: [question, options (in order), answer, music shown (or null), srMini options]
+  const qOf=(R,a)=>{ const o=srKcOpts(R, a[1], a[2], 4);
+    return {q:a[0], show:a[3] ? [srMini(Object.assign({music:a[3]}, a[4]||{}))] : null, opts:o.opts, ans:o.ans}; };
+  const ART={slur:['How do you play the notes under a slur (the curve)?','Smooth and joined, no gaps',['C4q( D4q E4q F4q) | G4w','E4q( D4q C4q D4q) | E4w']],
+    stacc:['What do the dots over or under the notes mean?','Short and detached',['C4q* E4q* G4q* E4q* | C4w','G4q* F4q* E4q* D4q* | C4w']],
+    acc:['What does the > over a note mean?','Play it louder than the notes around it',['C4q> D4q E4q F4q | G4w','E4q D4q> C4q D4q> | E4w']],
+    ten:['What does the short line over a note mean?','Hold it its full length, leaning in a little',['C4q_ D4q_ E4h | C4w','G4q_ F4q_ E4h | D4w']],
+    ferm:['What does the sign over the last note mean?','Hold it longer than written',['C4q E4q G4h^ | C4w','E4q D4q C4h | G4w^']]};
+  const artMeans=Object.values(ART).map(a=>a[1]);
+  Object.keys(ART).filter(has).forEach(k=>{ const a=ART[k]; M[k]=R=>qOf(R, [a[0], artMeans, a[1], srPick(R,a[2])]); });
+  const QS={
+    s16:[['How many sixteenth notes fit in one beat?',['2','3','4'],'4','C4s D4s E4s F4s G4q E4q C4q'],
+      ['How do you count four sixteenths in one beat?',['1 & 2 &','1 e & a','1 trip let'],'1 e & a','C4s D4s E4s F4s G4h.'],
+      ['In 4/4, how long does this note last?',['¼ beat','½ beat','1 beat','2 beats'],'¼ beat','C4s']],
+    e16:[['How do you count an eighth and two sixteenths in one beat?',['1 & a','1 e &','1 e & a'],'1 & a','C4e D4s E4s F4q G4h'],
+      ['How do you count two sixteenths and an eighth in one beat?',['1 & a','1 e &','1 e & a'],'1 e &','C4s D4s E4e F4q G4h']],
+    des:[['How long does a dotted eighth note last?',['¼ beat','½ beat','¾ beat','1 beat'],'¾ beat','C4e. D4s E4q F4h'],
+      ['A dotted eighth and a sixteenth: where does the sixteenth fall?',['On the “e”','On the “&”','On the “a”'],'On the “a”','C4e. D4s E4e. F4s G4h']],
+    trip:[['How many triplet eighths fit in one beat?',['2','3','4'],'3','3:C4e 3:D4e 3:E4e F4q G4h'],
+      ['A 3 over three eighth notes means…',['Three in the time of two','Play them three times','Use finger 3'],'Three in the time of two','3:C4e 3:D4e 3:E4e C4q 3:E4e 3:D4e 3:C4e C4q'],
+      ['How do you count a triplet?',['1 & a','1 trip let','1 e & a'],'1 trip let','3:C4e 3:D4e 3:E4e G4h.']],
+    sync:[['Eighth, quarter, eighth: where does the quarter note start?',['On beat 1','On the & of 1','On beat 2'],'On the & of 1','C4e D4q E4e F4h'],
+      ['Where does the third note start?',['On beat 2','On the & of 2','On beat 3'],'On the & of 2','C4q D4e E4q F4e G4q'],
+      ['A strong note that comes off the beat is called…',['Syncopation','A triplet','A fermata'],'Syncopation','C4e D4q E4e F4h']],
+    ped:[['What does the line under the music mean?',['Hold the sustain pedal down','Play smoothly','Get gradually softer'],'Hold the sustain pedal down','!ped C4q E4q G4q C5q !pedup | C4w'],
+      ['Where the pedal line breaks, you…',['Lift the pedal and put it straight back down','Keep holding it down','Leave it up to the end'],'Lift the pedal and put it straight back down','!ped C4q E4q G4q E4q !pedup | !ped F4q A4q C5q A4q !pedup'],
+      ['When do you change the pedal?',['When the harmony (chord) changes','On every note','Only at the end'],'When the harmony (chord) changes',null]],
+    rep:[['In what order are the bars played?',['1 2 3','1 2 1 2 3','1 2 3 1 2 3'],'1 2 1 2 3','|: C4q D4q E4q F4q | G4w :| C5w'],
+      ['In what order are the bars played?',['1 2 3 4','1 2 1 3 4','1 2 1 2 3 4'],'1 2 1 3 4','C4q D4q E4q F4q | {1 G4w 1} :| {2 E4w 2} | C4w'],
+      ['What do two dots before a thick double bar mean?',['Go back and play again','Hold the last note','Stop here'],'Go back and play again',null]],
+    dc:[['In what order are the bars played?',['1 2 3 4','1 2 3 4 1 2','1 2 3 4 1 2 3 4'],'1 2 3 4 1 2','C4q D4q E4q F4q | G4w !fine | A4q G4q F4q E4q | D4w !dcfine'],
+      ['D.C. al Fine means…',['Go back to the start and stop at Fine','Go back to the sign and stop at Fine','Play the last bar again'],'Go back to the start and stop at Fine',null]],
+    ds:[['In what order are the bars played?',['1 2 3 4 5','1 2 3 4 2 3 5','1 2 3 4 1 2 3 5'],'1 2 3 4 2 3 5','C4w | !segno D4w | E4w !tocoda | F4w !dscoda | !coda C4w'],
+      ['D.S. al Coda means…',['Go back to the sign, then at To Coda jump to the Coda','Go back to the start and stop at Fine','Skip to the last bar'],'Go back to the sign, then at To Coda jump to the Coda',null]],
+    silent:[['The click stops for a bar or two. What do you do?',['Keep playing at the same speed','Stop and wait for the click','Slow down until it comes back'],'Keep playing at the same speed',null],
+      ['Why does the click drop out for a bar?',['To check you keep the beat on your own','Because those bars are rests','Because the music gets softer'],'To check you keep the beat on your own',null]],
+    time68:[['How do you feel a bar of 6/8?',['Two beats, each of three eighths','Six quick beats','Three beats of two eighths'],'Two beats, each of three eighths','C4e D4e E4e F4q. | G4q. E4q.',{time:'6/8'}],
+      ['In 6/8, how long does a dotted quarter note last?',['Half a beat','One beat','Two beats'],'One beat','C4q. E4q. | G4h.',{time:'6/8'}],
+      ['In 6/8, how long does a dotted half note last?',['One beat','Two beats: the whole bar','Six beats'],'Two beats: the whole bar','G4h.',{time:'6/8'}]],
+    look:[['Before you start a longer piece, what do you check first?',['The key, the time, and any repeats or jumps','The hardest bar, many times','Nothing: just start'],'The key, the time, and any repeats or jumps',null],
+      ['While you play, where are your eyes?',['A little ahead of where you’re playing','On the note you’re playing','On your hands'],'A little ahead of where you’re playing',null],
+      ['You play a wrong note. What do you do?',['Keep going, in time','Stop and fix it','Start again from the top'],'Keep going, in time',null]]};
+  const QID={s16:'s16', e16:'e16', des:'des', trip:'trip', sync:'sync', ped:'ped', rep:'rep', dc:'dc', ds:'ds', silent:'silent', time68:'m68', look:'bars8'};
+  Object.keys(QS).filter(t=>has(QID[t])).forEach(t=>{ M[t]=R=>qOf(R, srPick(R, QS[t])); });
   return M;
 }
 // The questions for level L: two on what the level brought in, one listening question from its Learn card
@@ -7678,12 +7994,13 @@ function srKcEnd(){
 function srKcClose(){ srHearStop(); KC.tok++; $('srKcScrim').classList.remove('open'); $('srKcResult').hidden=true; }
 
 // --- Find my level: a big knowledge check across the whole ladder ---
-// It goes up the levels in parts (the placement check's 13 steps). Each part asks 3 questions on what its levels
+// It goes up the levels in parts (the placement check's 18 steps). Each part asks 3 questions on what its levels
 // bring in, then shows 2 bars from the part's top level: "could you play this confidently at sight?". A part
 // passes with a confident yes and at least 2 of its 3 questions right; the first part that doesn't pass ends
 // it. You start just after the last part you passed (or at that part's top level, if you'd play it with a few
-// slips and got all 3 questions). Up to 52 questions; then you can start there, or check it by playing.
-const SR_FIND_NOTES={start:[28,30], fg:[28,32], lh:'F', ht1:'F', ht2:'F', gpos:[32,36,18,22]};
+// slips and got all 3 questions). Up to 72 questions; then you can start there, or check it by playing.
+// From level 140 on (repeats, D.C., D.S.) the excerpt is 4 bars, so a road map fits.
+const SR_FIND_NOTES={start:[28,30], fg:[28,32], lh:'F', ht1:'F', ht2:'F', ht3:'F', gpos:[32,36,18,22]};
 function srFindPart(k, R){
   const Lk=SR_PLACE_LEVELS[k], prev=k ? SR_PLACE_LEVELS[k-1] : 0, M=srKcMakers(Lk), items=[], seen=new Set();
   const ids=[...new Set(SR_LEVELS.slice(prev, Lk).filter(l=>(l.kind==='new'||l.kind==='start') && l.id).map(l=>l.id))];
@@ -7704,16 +8021,19 @@ function srFindPart(k, R){
   // the 2 bars: of 40 pieces, the one that shows the most of what this part brings in
   const fam=id=>(SR_KEY_FAMS.find(f=>f[0]===id)||[0,[]])[1];
   const shows=(p,id)=>{
-    const cells=[].concat(...p.barIds), m=p.marks||[];
+    const cells=[].concat(...p.barIds), m=p.marks||[], arts=Object.values(p.artBars||{});
     if(cells.includes(id)) return 1;
     return +!!({ht1:p.hand==='both', ht2:p.lhq, gpos:p.pos==='G', m34:p.meter==='3/4', m24:p.meter==='2/4', lh:p.hand==='L', ledT:/^R/.test(p.ledger||''),
       ledB:/^L/.test(p.ledger||''), tword:!!p.word, rit:m.some(x=>x.words), ova:p.ovaBars.length>0, wide:p.moveBars.length>0, shift:p.moveBars.length>0,
       sharp:Object.values(p.accBars).includes('sharp'), flat:Object.values(p.accBars).includes('flat'), nat:Object.values(p.accBars).includes('nat'),
-      dyn1:m.some(x=>x.dyn), dyn2:m.some(x=>x.dyn==='mp'||x.dyn==='mf'), dyn3:m.some(x=>x.dyn==='pp'||x.dyn==='ff'), hair:m.some(x=>x.wedge)}[id]
+      dyn1:m.some(x=>x.dyn), dyn2:m.some(x=>x.dyn==='mp'||x.dyn==='mf'), dyn3:m.some(x=>x.dyn==='pp'||x.dyn==='ff'), hair:m.some(x=>x.wedge),
+      slur:arts.includes('slur'), stacc:arts.includes('stacc'), acc:arts.includes('acc'), ten:arts.includes('ten'), ferm:(p.fermBars||[]).length>0,
+      ped:!!p.ped, ht3:!!p.ht3, m68:p.meter==='6/8', rep:p.form==='rep'||p.form==='end', dc:p.form==='dc', ds:p.form==='ds'}[id]
       || fam(id).includes(p.key));
   };
-  let p=null, best=-1;
-  for(let t=0;t<40;t++){ const c=srPiece({level:Lk, seed:1+Math.floor(R()*9999), bars:2}), sc=ids.reduce((a,id)=>a+shows(c,id),0); if(sc>best){ best=sc; p=c; } }
+  let p=null, best=-Infinity;
+  const nb=Lk>=140 ? 4 : 2;
+  for(let t=0;t<40;t++){ const c=srPiece({level:Lk, seed:1+Math.floor(R()*9999), bars:nb}), sc=ids.reduce((a,id)=>a+shows(c,id),0)-(c.bars>nb?2:0); if(sc>best){ best=sc; p=c; } }
   items.push({kind:'play', q:'Could you play this confidently at sight, at '+p.bpm+' BPM, without stopping?', show:[p.xml],
     opts:['Yes, confidently','With a few slips','Not yet'], ans:-1});
   return items;
@@ -7812,7 +8132,7 @@ function srRushClose(){ RUSH.on=false; clearInterval(RUSH.timer); $('srRushScrim
 
 // --- The placement check: pieces from across the levels, each a step harder, test-out style. The first one
 // you don't pass sets where you start (just after the last one you passed). ---
-const SR_PLACE_LEVELS=[4, 11, 18, 26, 34, 44, 51, 59, 69, 79, 92, 105, 117];
+const SR_PLACE_LEVELS=[4, 11, 18, 26, 34, 44, 51, 59, 69, 79, 92, 105, 117, 129, 139, 151, 163, 175];
 function srPlaceStart(i0){
   i0=typeof i0==='number' ? i0 : 0;
   $('srPlace').hidden=true; srLevelsClose();
@@ -7881,6 +8201,7 @@ $('srDone').onclick=srResult;
 $('srNext').onclick=()=>{ if(SR.place){ if(SR.place.over) srPlaceFinish(); else srPlaceLoad(); return; } srNext(false); };
 $('srFaster').onclick=()=>srNext(true);
 $('srHearIt').onclick=srHearPiece;
+$('srHearNoPed').onclick=srHearNoPedal;
 $('srAgain').onclick=()=>srStart({practice:true});
 $('srBack').onclick=()=>{ if(SR.hearing) srHearPieceStop(); if(SR.place){ srPlaceFinish(); return; } if(SR.warm){ $('srWarmStop').click(); return; } SR.phase='ready'; srUi(); };
 $('rhUp').onclick=()=>{ $('rhSuggest').hidden=true; srSetLevel(SR.level+1); };
@@ -7956,7 +8277,8 @@ document.addEventListener('click',e=>{
 },true);
 window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel, levelText:srLevelText, piece:srPiece, startBpm:srStartBpm, kcQuestions:srKcQuestions, notePool:srNotePool, placeLevels:SR_PLACE_LEVELS,
   kc:()=>KC.qs ? {i:KC.i, n:KC.qs.length, ans:KC.qs[KC.i].ans, topic:KC.qs[KC.i].topic, kind:KC.qs[KC.i].kind||null, mode:KC.mode, k:KC.k} : null, findPart:srFindPart, rush:()=>RUSH.cur, rushTime:ms=>{ RUSH.len=ms; },
-  fromOld:srFromOld, cards:SR_CARDS, mini:srMini, state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
+  fromOld:srFromOld, cards:SR_CARDS, mini:srMini, timeline:x=>{ const t=xmlTimeline(x); return {order:t.pd, beats:t.data.beats.map(b=>({t:b.t, wi:b.wi})), duration:t.data.duration, notes:t.data.notes.length}; },
+  muted:()=>Player.muteBars ? [...Player.muteBars] : null, check:()=>srCheckList(SR.piece), state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
   layout:current&&current.follow ? current.follow.layout : null})};
 
 /* ---------- room sound ---------- */
