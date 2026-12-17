@@ -156,6 +156,8 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.92rem;z-index:50;max-width:calc(100% - 32px);display:none}
 .toast.show{display:block}
+.emptybtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.scrim [role=dialog]:focus,.scrim [role=alertdialog]:focus{outline:none}
 
 /* Player */
 .btn.small{min-height:36px;padding:6px 12px;font-size:.88rem}
@@ -263,6 +265,16 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .rhpanel.flash.down{animation:rhflashdown .25s ease-out}
 @keyframes rhflash{from{background:var(--accent-soft)}to{background:transparent}}
 @keyframes rhflashdown{from{background:var(--accent)}to{background:transparent}}
+/* With Reduce Motion on (an iPhone accessibility setting), the beat shows as a thin outline that fades instead
+   of the whole panel flashing; the first beat of the bar is a little thicker */
+@keyframes rhflashquiet{from{box-shadow:inset 0 0 0 3px var(--accent)}to{box-shadow:inset 0 0 0 3px transparent}}
+@keyframes rhflashquietdown{from{box-shadow:inset 0 0 0 5px var(--accent)}to{box-shadow:inset 0 0 0 5px transparent}}
+@keyframes rgflashquiet{from{box-shadow:inset 0 0 0 3px var(--accent)}to{box-shadow:inset 0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){
+  .rhpanel.flash{animation-name:rhflashquiet}
+  .rhpanel.flash.down{animation-name:rhflashquietdown}
+  .rgrow.flash{animation-name:rgflashquiet}
+}
 /* ---------- Sight-read page ---------- */
 .rhythm-on #pbar .popts{display:none!important}
 .srstep{display:flex;flex-direction:column;gap:8px}
@@ -343,7 +355,15 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .top .btn.hbtn:hover{background:rgba(255,255,255,.1)}
 .addshort{display:none}
 /* A phone: room in the header for both buttons */
-@media (max-width:479.98px){ .top .mark{display:none} .top .bar{gap:8px} .addlong{display:none} .addshort{display:inline} .top .hlbl{display:none} .top .hbtn{padding-left:12px;padding-right:12px} }
+@media (max-width:479.98px){ .top .mark{display:none} .top .bar{gap:8px} .addlong{display:none} .addshort{display:inline} .top .hlbl{display:none} .top .hbtn{padding-left:12px;padding-right:12px}
+  /* Each header button shows its icon with a short word under it, so none of them is a guess (drawn by CSS,
+     so the buttons' own text and spoken names stay as they are) */
+  .top .hbtn,.top #addBtn{flex-direction:column;justify-content:center;gap:2px;padding:4px 9px;min-height:44px}
+  .top .hbtn[data-short]::after{content:attr(data-short);display:block}
+  .top .hbtn[data-short]::after,.top .addshort{font-size:.72rem;line-height:1}
+}
+/* A narrow phone: the subtitle makes way for the buttons */
+@media (max-width:379.98px){ .top .brand small{display:none} .top .bar{gap:6px} }
 .rglegend{font-size:.8rem;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:4px}
 .rglegend .wrong,.rglegend .miss{color:var(--danger)}
 .rgbox{position:absolute;pointer-events:none;border-radius:3px}
@@ -539,8 +559,18 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   .popts{flex:0 1 auto;margin:0;max-width:none;flex-wrap:nowrap}
   .looprow{flex:1 1 100%;margin-top:0}
   #mbar .mrow{flex:1 1 220px;margin:0}
-  .kbd{height:clamp(48px,15vh,140px)}
+  .kbd{height:clamp(40px,11vh,140px)}
   .vbody{padding-top:4px}
+}
+/* Sight-read, turned sideways: its panel goes beside the music instead of under it, so the whole piece stays in
+   view (under it, the panel left room for about one line of music) */
+@media (max-height:500px) and (min-width:600px){
+  .rhythm-on .viewer.open{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,40vw,380px);grid-template-rows:auto minmax(0,1fr) auto}
+  .rhythm-on .viewer.open>.vhead{grid-column:1/-1;grid-row:1}
+  .rhythm-on .viewer.open>.vbody{grid-column:1;grid-row:2}
+  .rhythm-on .viewer.open>.inkbar{grid-column:1;grid-row:3}
+  .rhythm-on .viewer.open>#pbar{grid-column:2;grid-row:2/4;display:block;overflow-y:auto;overscroll-behavior:contain;border-top:0;border-left:1px solid var(--line);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  .rhythm-on .viewer.open>#pbar .rhpanel{margin:0;border-bottom:0}
 }
 
 /* ---------- Compact view (the shrink button in the title bar) ---------- */
@@ -599,11 +629,11 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div>
     <h1 class="brand">Fermata<small>Your piano library</small></h1>
     <div class="spacer"></div>
-    <button class="btn hbtn" id="scBtn" type="button" aria-label="Scales and chords" title="Scales and chords in every key">
+    <button class="btn hbtn" id="scBtn" data-short="Scales" type="button" aria-label="Scales and chords" title="Scales and chords in every key">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h4v-4h4v-4h4V8h4V4"/></svg>
       <span class="hlbl">Scales &amp; Chords</span>
     </button>
-    <button class="btn hbtn" id="rhBtn" type="button" aria-label="Sight-reading" title="Read and play short new pieces, level by level">
+    <button class="btn hbtn" id="rhBtn" data-short="Sight-read" type="button" aria-label="Sight-reading" title="Read and play short new pieces, level by level">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 4v11.2A3 3 0 1 0 11 18V8h6v5.2A3 3 0 1 0 19 16V4z"/></svg>
       <span class="hlbl">Sight-read</span>
     </button>
@@ -649,7 +679,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <span id="backupText">Save a copy of your whole library (scores, sections and settings) as one file, or restore one.</span>
     <button class="btn small" id="exportBtn" type="button">Export library</button>
     <button class="btn small" id="importBtn" type="button">Import library</button>
-    <input type="file" id="importFile" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+    <input type="file" id="importFile" aria-label="Choose a library backup to import" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
   </section>
 </main>
 
@@ -985,7 +1015,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       <strong id="bulkMain">Choose files</strong>
       <span>Pick as many MusicXML (.mxl, .musicxml) or MIDI (.mid) files as you like. Each becomes its own piece.</span>
     </div>
-    <input id="bulkFile" type="file" hidden multiple accept=".mxl,.musicxml,.xml,.mid,.midi,audio/midi,audio/x-midi">
+    <input id="bulkFile" type="file" aria-label="Choose scores and MIDI files to add" hidden multiple accept=".mxl,.musicxml,.xml,.mid,.midi,audio/midi,audio/x-midi">
     <ul class="blist" id="bulkList" aria-label="Pieces to add"></ul>
     <div class="field">
       <label for="bComposer">Composer</label>
@@ -1252,7 +1282,12 @@ async function getPdfjs(){
 }
 let toastTimer;
 function toast(msg){
-  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  const t=$('toast'); t.textContent=msg;
+  // Above the play bar and the keyboard when they're on screen, so the message never covers the controls
+  let top=innerHeight;
+  for(const id of ['pbar','kbd']){ const el=$(id); if(el && !el.hidden && el.offsetParent){ const r=el.getBoundingClientRect(); if(r.height && r.top>innerHeight*0.35) top=Math.min(top,r.top); } }
+  t.style.bottom = top<innerHeight ? (innerHeight-top+12)+'px' : '';
+  t.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),3800);
 }
 function loadImg(src){
@@ -1381,6 +1416,7 @@ const Store = {
   async add(meta, file, thumb, midi){
     if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     meta.createdAt = meta.createdAt || Date.now(); meta.hasMidi = !!midi;
+    if(thumb && thumb.cropped) meta.thumbV=2;   // a thumbnail cropped to the music (see makeThumb)
     if(this.mode==='cloud'){
       if(!this._col) throw new Error('Your library isn\u2019t connected. Reload the page and try again.');
       const fileId = file ? (await this._assets.upload(file.blob, {type:file.type})).id : null;
@@ -1435,11 +1471,11 @@ const Store = {
     if(this.mode==='unavailable') throw new Error(this.problem||'Your library isn’t connected. Reload the page and try again.');
     if(this.mode==='cloud'){
       const up=await this._assets.upload(blob,{type:'image/jpeg'});
-      await this._col.doc(item.id).update({thumbId:up.id, sheetThumb:true});
+      await this._col.doc(item.id).update({thumbId:up.id, sheetThumb:true, thumbV:2});
       if(item.thumbId){ try{ await this._assets.delete(item.thumbId); }catch(e){} }
       return;
     }
-    const patch={thumb:blob,sheetThumb:true};
+    const patch={thumb:blob,sheetThumb:true,thumbV:2};
     const rec = this.mode==='local' ? await this._merge(item.id, patch, this.items.find(x=>x.id===item.id)||item) : null;
     const u=this._urls.get(item.id); if(u){ URL.revokeObjectURL(u); this._urls.delete(item.id); }
     this._applyLocal(item.id, patch, rec);
@@ -2819,6 +2855,7 @@ const Piano={
     src.connect(head); src.start(t); src.stop(stopAt);
     const v={src,g,t,end}; this.voices.add(v);
     src.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
+    if(keyUp===false && set) this._pedalRes(t,end);   // held by the pedal: the other strings ring along
     const R=this.sets.rel;
     // In fast passages the damper noise is lost under the next notes anyway, so skip it there to save work
     if(keyUp && set && R && !undamped && dur>=0.15) this._release(R,n,amp,end,n,route);
@@ -2884,7 +2921,58 @@ const Piano={
     const now=this.ctx.currentTime;
     for(const v of this.voices){ try{ v.g.gain.cancelScheduledValues(now); v.g.gain.setTargetAtTime(0,now,0.03); v.src.stop(now+0.2); }catch(e){} }
     this.voices.clear();
-  }
+    this._dampStrings(now);
+  },
+
+  /* ----- Pedal resonance: the other strings ringing while the sustain pedal is down ----- */
+  // With the dampers off, every string is free to ring in sympathy with what's played, so a pedalled chord
+  // blooms and leaves a soft halo of its own notes. Here the piano's sound goes through a short, slowly
+  // swelling echo, and what comes back is let through only while the pedal is down: lifting it drops the
+  // dampers, so the halo stops with the notes. (Tuned resonators, one per string, came out too quiet: the
+  // recorded piano is stretch-tuned, so its notes miss such narrow pitches.) A note the pedal holds on (it
+  // doesn't end with its key) opens the way from its start to its end, which is when the pedal lifts. Built
+  // the first time a pedal is used, so pieces without one cost nothing.
+  _pedalRes(a,b){
+    const c=this.ctx;
+    if(this.resGate===undefined){
+      try{
+        const conv=c.createConvolver(); conv.normalize=false; conv.buffer=this._strings();
+        this.resGate=c.createGain(); this.resGate.gain.value=0; this.resClose=0;
+        this.out.connect(conv); conv.connect(this.resGate); this.resGate.connect(this.dry); this.resGate.connect(this.verb);
+      }catch(e){ console.warn('pedal resonance', e); this.resGate=null; }
+    }
+    if(!this.resGate) return;
+    const g=this.resGate.gain;
+    if(a>this.resClose+0.005){ g.setTargetAtTime(1,a,0.04); g.setTargetAtTime(0,b,0.08); this.resClose=b; }
+    else if(b>this.resClose+0.005){ try{ g.cancelScheduledValues(this.resClose); }catch(e){} g.setTargetAtTime(0,b,0.08); this.resClose=b; }
+  },
+  _dampStrings(now){
+    if(!this.resGate) return;
+    const g=this.resGate.gain;
+    try{
+      if(g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now); else { const val=g.value; g.cancelScheduledValues(now); g.setValueAtTime(val,now); }
+      g.setTargetAtTime(0,now,0.03);
+    }catch(e){}
+    this.resClose=0;
+  },
+  // The halo: noise that swells over about a tenth of a second and dies away over 2.4 s, without the rumble
+  // or the hiss (about 150 Hz to 3.3 kHz), left and right different so it sounds wide. Its energy sets how
+  // loud it comes back: RES_DB below the notes themselves.
+  _strings(){
+    const c=this.ctx, sr=c.sampleRate, sec=2.4, len=Math.floor(sec*sr), ir=c.createBuffer(2,len,sr), want=Math.pow(10,this.RES_DB/10);
+    const kl=1-Math.exp(-2*Math.PI*3300/sr), kh=1-Math.exp(-2*Math.PI*150/sr);
+    for(let ch=0;ch<2;ch++){
+      const d=ir.getChannelData(ch); let lp=0, hp=0, e=0;
+      for(let i=0;i<len;i++){
+        const t=i/sr, env=(1-Math.exp(-t/0.07))*Math.pow(10,-3*t/sec);
+        lp+=kl*((Math.random()*2-1)-lp); hp+=kh*(lp-hp);
+        d[i]=(lp-hp)*env; e+=d[i]*d[i];
+      }
+      const k=e>0?Math.sqrt(want/e):0; for(let i=0;i<len;i++) d[i]*=k;
+    }
+    return ir;
+  },
+  RES_DB:-19
 };
 
 /* ---------- player ---------- */
@@ -3380,14 +3468,43 @@ async function pageToCanvas(p, width){
   ctx.drawImage(img,0,0,c.width,c.height);
   return c;
 }
+/* ---------- Library thumbnails: the music, not the paper ---------- */
+// A score's card shows the start of its music. The title the file gives itself isn't drawn (the card's own
+// title, yours, is right under it), and the empty paper is cut away: the margins and the space below the last
+// line. Photos are kept as they are. Scores added before this get a new thumbnail the next time they're
+// opened (see showSheet).
 async function makeThumb(prep){
   try{
-    const pages=await renderPages(prep.kind, prep.blob, {maxPages:1, width:520});
+    const pages=await renderPages(prep.kind, prep.blob, {maxPages:1, width:520, noTitle:prep.kind==='musicxml', zoom:prep.kind==='musicxml'?1.6:1});
     if(!pages.length) return null;
-    const c=await pageToCanvas(pages[0],420);
+    let c=await pageToCanvas(pages[0],420);
     pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src));
-    return await canvasToBlob(c,'image/jpeg',0.85);
+    if(prep.kind!=='image') c=cropThumb(c);
+    const b=await canvasToBlob(c,'image/jpeg',0.85);
+    if(b) b.cropped=true;
+    return b;
   }catch(e){ console.warn('thumbnail',e); return null; }
+}
+// Trim to the music, then fill the card's shape (1 : 1.32). (MusicXML is drawn large, so its first page holds
+// fewer bars on more lines.) A short piece is drawn a little larger (up to 1.2 times the fit, cutting off the
+// ends of its lines rather than leaving the card mostly blank) and centred.
+function cropThumb(src){
+  const w=src.width, h=src.height, W=420, H=Math.round(W*1.32);
+  let d; try{ d=src.getContext('2d').getImageData(0,0,w,h).data; }catch(e){ return src; }
+  let x0=w, x1=-1, y0=h, y1=-1;
+  for(let y=0;y<h;y++){
+    let n=0, a=w, z=-1;
+    for(let x=0;x<w;x++){ const i=(y*w+x)*4; if(d[i]+d[i+1]+d[i+2]<600){ n++; if(a===w) a=x; z=x; } }
+    if(n>=2){ if(y<y0) y0=y; y1=y; if(a<x0) x0=a; if(z>x1) x1=z; }   // (a lone speck doesn't count)
+  }
+  if(y1<0) return src;
+  const m=12, cx=Math.max(0,x0-m), cy=Math.max(0,y0-m), cw=Math.min(w,x1+m+1)-cx, ch=Math.min(h,y1+m+1)-cy;
+  const fit=W/cw, s=Math.min(2.4, Math.max(fit, Math.min(H/ch, 1.2*fit)));
+  const dw=cw*s, dh=ch*s;
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+  g.drawImage(src, cx, cy, cw, ch, dw<W?(W-dw)/2:0, dh<H?(H-dh)/2:0, dw, dh);
+  return c;
 }
 
 /* ---------- sample piece ---------- */
@@ -3458,6 +3575,58 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 
 /* ---------- library view ---------- */
 let filter='all', query='', sortBy='new';
+/* ---------- Dialogs and focus ---------- */
+// For keyboards and screen readers: when a dialog (a .scrim) opens, focus moves into it (onto the dialog
+// itself, so a phone's keyboard doesn't pop up for a text box, and a screen reader reads its title), Tab and
+// Shift+Tab stay inside it, and when it closes, focus goes back to whatever opened it. Dialogs that already
+// put focus somewhere inside are left alone.
+(function(){
+  const opener=new Map();
+  const panelOf=sc=>sc.querySelector('[role=dialog],[role=alertdialog]')||sc;
+  const focusables=p=>[...p.querySelectorAll('button,[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')]
+    .filter(el=>!el.disabled && el.offsetParent && !el.closest('[hidden],[aria-hidden="true"]'));
+  const watch=new MutationObserver(list=>{
+    for(const m of list){
+      const sc=m.target, open=sc.classList.contains('open'), was=/(^|\s)open(\s|$)/.test(m.oldValue||'');
+      if(open===was) continue;
+      if(open){
+        opener.set(sc, document.activeElement);
+        const p=panelOf(sc);
+        requestAnimationFrame(()=>{
+          if(!sc.classList.contains('open') || p.contains(document.activeElement)) return;
+          if(!p.hasAttribute('tabindex')) p.setAttribute('tabindex','-1');
+          try{ p.focus({preventScroll:true}); }catch(e){}
+        });
+      } else {
+        const back=opener.get(sc), a=document.activeElement; opener.delete(sc);
+        if(back && back.isConnected && back.offsetParent && (!a || a===document.body || sc.contains(a)) && !/^(INPUT|TEXTAREA|SELECT)$/.test(back.tagName)){
+          try{ back.focus({preventScroll:true}); }catch(e){}
+        }
+      }
+    }
+  });
+  document.querySelectorAll('.scrim').forEach(sc=>watch.observe(sc,{attributes:true, attributeFilter:['class'], attributeOldValue:true}));
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Tab') return;
+    const open=[...document.querySelectorAll('.scrim.open')], sc=open[open.length-1]; if(!sc) return;
+    const f=focusables(panelOf(sc)); if(!f.length){ e.preventDefault(); return; }
+    const i=f.indexOf(document.activeElement);
+    if(e.shiftKey && i<=0){ e.preventDefault(); f[f.length-1].focus(); }
+    else if(!e.shiftKey && (i<0 || i===f.length-1)){ e.preventDefault(); f[0].focus(); }
+  });
+})();
+
+/* ---------- Getting ready in the background ---------- */
+// Once the library shows scores, load the music engine (about 1.2 MB) and fetch the piano's medium touch
+// (3.2 MB) quietly, so the first score opens and plays without the wait. The piano is only downloaded here:
+// no sound is set up until you press play. Skipped when the phone asks to save data or the connection is slow.
+let warmedUp=false;
+function warmUp(){
+  if(warmedUp) return; warmedUp=true;
+  const c=navigator.connection; if(c && (c.saveData || /2g/.test(c.effectiveType||''))) return;
+  const go=()=>{ loadScript(LIB.osmd).catch(()=>{}); fetch(SAMPLE_SETS.mf[0]).then(r=>r.ok&&r.blob()).catch(()=>{}); };
+  if(window.requestIdleCallback) requestIdleCallback(go,{timeout:4000}); else setTimeout(go,2500);
+}
 function renderLibrary(){
   const lib=$('lib'); lib.textContent='';
   const items=Store.items;
@@ -3484,12 +3653,14 @@ function renderLibrary(){
     const e=document.createElement('div'); e.className='empty';
     e.innerHTML='<div class="emark" aria-hidden="true"><svg viewBox="0 0 48 30"><path d="M4 25C4 9 44 9 44 25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="21" r="3.8" fill="currentColor"/></svg></div><h2>Nothing on the stand yet</h2><p>Add a score you’ve downloaded. MusicXML looks best and plays along with you. PDFs, photos and MIDI files work too.</p>';
     const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.textContent='Add your first score';
-    b.onclick=()=>openForm(null); e.appendChild(b);
+    b.onclick=()=>openForm(null);
+    const row=document.createElement('div'); row.className='emptybtns'; row.appendChild(b); e.appendChild(row);
     // Or start with a short piece built in, to hear what Fermata does before finding a score
-    const s=document.createElement('button'); s.className='btn'; s.type='button'; s.id='sampleBtn'; s.textContent='Try a sample piece'; s.style.marginLeft='10px';
-    s.onclick=()=>addSamplePiece(s); e.appendChild(s);
+    const s=document.createElement('button'); s.className='btn'; s.type='button'; s.id='sampleBtn'; s.textContent='Try a sample piece';
+    s.onclick=()=>addSamplePiece(s); row.appendChild(s);
     lib.appendChild(e); return;
   }
+  warmUp();
   const q=query.trim().toLowerCase();
   let list=items.filter(it=>(filter==='all'||it.status===filter) &&
     (!q || (it.title||'').toLowerCase().includes(q) || (it.composer||'').toLowerCase().includes(q)));
@@ -3896,9 +4067,18 @@ async function showSheet(token, generated){
     setToolsEnabled(true);
     pg.classList.toggle('tappable', !!token.follow);
     updateFollow(); drawLoopBoxes(); drawRgBoxes(); Ink.render();
-    if(generated && !token.hasFile && !it.sheetThumb && pages[0]){
-      it.sheetThumb=true;
-      (async ()=>{ try{ const c=await pageToCanvas(pages[0],420); const b=await canvasToBlob(c,'image/jpeg',0.85); if(b) await Store.setThumb(it,b); }catch(e){ console.warn(e); } })();
+    // A short screen (a phone turned sideways): open at the first line of music rather than the title above it,
+    // which would fill the view. The title is still there to scroll back to, and printed as usual.
+    if(innerHeight<=500 && !it.rhythm && kind==='musicxml' && !single && $('vBody').scrollTop<10){
+      const st=pg.querySelector('.pg svg .vf-measure');   // the first bar (its box takes in notes and fingering above the staff)
+      if(st){ const b=$('vBody'), y=st.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop-14; if(y>20) b.scrollTop=y; }
+    }
+    // A library score whose thumbnail is the older kind (the whole first page, with the file's own title), or a
+    // MIDI file's piano roll, gets a new one cropped to the music, once, a moment after it opens
+    if(it.thumbV!==2 && token.blob && (kind==='musicxml' || kind==='pdf') && Store.items.some(x=>x.id===it.id)){
+      it.thumbV=2;
+      const tb=token.blob;
+      setTimeout(async ()=>{ try{ const b=await makeThumb({kind, blob:tb}); if(b) await Store.setThumb(it,b); }catch(e){ console.warn(e); } }, 1500);
     }
   }catch(err){
     console.error(err);
@@ -4035,6 +4215,40 @@ syncGroups();
 const onSheetMode=()=>{ PANELS.forEach(([b,p,k])=>applyPanel(b,p,panelOpen(k))); };
 if(sheetMq.addEventListener) sheetMq.addEventListener('change',onSheetMode); else if(sheetMq.addListener) sheetMq.addListener(onSheetMode);
 $('vSize').addEventListener('change',()=>{ writePref('md-size',$('vSize').value); if(current) showSheet(current, current.generated); });
+/* ---------- Pinch to resize the music ---------- */
+// On a touch screen, pinching the music steps the Size setting: spread two fingers for larger, pinch them
+// together for smaller (a big spread goes two steps). While the fingers move, the music scales as a preview;
+// on release it's redrawn sharp at the new size. Only for music Fermata draws itself (MusicXML, MIDI and
+// scales); PDFs and photos keep the browser's own zoom. Not on the Sight-read page, which sizes its music to
+// fit the screen.
+(function(){
+  const body=$('vBody'), pages=$('pages'), ORDER=['s','m','l'];
+  let pinch=null;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
+  const can=()=>!$('vSizeWrap').hidden && !$('vSize').disabled && !(current && current.item && current.item.sight);
+  body.addEventListener('touchstart',e=>{
+    if(e.touches.length===2 && can()){ const d=dist(e.touches); if(d>20) pinch={d, r:1}; }
+  },{passive:true});
+  body.addEventListener('touchmove',e=>{
+    if(!pinch || e.touches.length!==2) return;
+    e.preventDefault();   // the music resizes instead of the whole page zooming
+    pinch.r=dist(e.touches)/pinch.d;
+    pages.style.transformOrigin='50% 0'; pages.style.transform='scale('+Math.max(0.7,Math.min(1.5,pinch.r)).toFixed(3)+')';
+  },{passive:false});
+  const end=()=>{
+    if(!pinch) return;
+    const r=pinch.r; pinch=null; pages.style.transform=''; pages.style.transformOrigin='';
+    const i=ORDER.indexOf($('vSize').value); if(i<0) return;
+    const j=Math.max(0, Math.min(2, i + (r>1.5?2:r>1.15?1:r<0.67?-2:r<0.87?-1:0)));
+    if(j===i){ if(r>1.15||r<0.87) toast(j===2?'That’s the largest size.':'That’s the smallest size.'); return; }
+    $('vSize').value=ORDER[j]; $('vSize').dispatchEvent(new Event('change'));
+    toast('Size: '+$('vSize').selectedOptions[0].textContent);
+  };
+  body.addEventListener('touchend',e=>{ if(e.touches.length<2) end(); });
+  body.addEventListener('touchcancel',()=>{ pinch=null; pages.style.transform=''; pages.style.transformOrigin=''; });
+  // iPhone Safari zooms the page on its own gesture events: hold that back while the music is being pinched
+  document.addEventListener('gesturestart',e=>{ if(can() && e.target && e.target.closest && e.target.closest('#vBody')) e.preventDefault(); });
+})();
 $('vPaper').addEventListener('change',()=>{ paper=$('vPaper').value; writePref('md-paper',paper); applyPaper(); });
 applyPaper();
 // Colour each hand's notes (blue right, orange left). Styling only, so it switches instantly.
@@ -7135,7 +7349,12 @@ $('scOpen').onclick=async ()=>{
     file:new Blob([xml],{type:'text/plain'}), fileName:'scale.musicxml', createdAt:Date.now(), hasMidi:false, notes:''};
   scHide();
   await openViewer(it);
+  // 5 and 6 octaves are crowded on an upright phone: suggest turning it (once per visit)
+  if(o.what!=='chords' && o.octaves>=5 && innerWidth<600 && innerHeight>innerWidth && !SC_HINT.shown){
+    SC_HINT.shown=true; toast('Turn your phone sideways to see more of each line.');
+  }
 };
+const SC_HINT={shown:false};
 
 /* ===================== SIGHT-READING: the page ===================== */
 // The Sight-read button in the library header opens it: the viewer showing a made-up piece (item.rhythm and
@@ -8278,7 +8497,8 @@ document.addEventListener('click',e=>{
 window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel, levelText:srLevelText, piece:srPiece, startBpm:srStartBpm, kcQuestions:srKcQuestions, notePool:srNotePool, placeLevels:SR_PLACE_LEVELS,
   kc:()=>KC.qs ? {i:KC.i, n:KC.qs.length, ans:KC.qs[KC.i].ans, topic:KC.qs[KC.i].topic, kind:KC.qs[KC.i].kind||null, mode:KC.mode, k:KC.k} : null, findPart:srFindPart, rush:()=>RUSH.cur, rushTime:ms=>{ RUSH.len=ms; },
   fromOld:srFromOld, cards:SR_CARDS, mini:srMini, timeline:x=>{ const t=xmlTimeline(x); return {order:t.pd, beats:t.data.beats.map(b=>({t:b.t, wi:b.wi})), duration:t.data.duration, notes:t.data.notes.length}; },
-  muted:()=>Player.muteBars ? [...Player.muteBars] : null, check:()=>srCheckList(SR.piece), state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
+  muted:()=>Player.muteBars ? [...Player.muteBars] : null,
+  pedalHalo:()=>({built:!!Piano.resGate, until:Piano.resClose||0, now:Piano.ctx?Piano.ctx.currentTime:0}), check:()=>srCheckList(SR.piece), state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
   layout:current&&current.follow ? current.follow.layout : null})};
 
 /* ---------- room sound ---------- */
@@ -8435,7 +8655,8 @@ $('pBg').onclick=()=>{
 window.FermataPlay={
   lead(){ const c=Piano.ctx; if(!c) return 0; let m=0; for(const v of Piano.voices) if(v.t!=null) m=Math.max(m, v.t-c.currentTime); return Math.round(m*100)/100; },
   bg(){ const ms=navigator.mediaSession; return {playing:!!(Bg.el && !Bg.el.paused), meta:ms && ms.metadata ? ms.metadata.title : null}; },
-  metro(on){ return on ? Metro.start() : Metro.stop(); }
+  metro(on){ return on ? Metro.start() : Metro.stop(); },
+  toast:msg=>toast(msg)
 };
 
 /* ---------- bulk add MIDI ---------- */
