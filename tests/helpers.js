@@ -84,11 +84,16 @@ async function serveWith(py, port, root) {
   throw new Error('Local server did not start within 10 s.' + (stderr ? '\n' + stderr.trim().split('\n').slice(-3).join('\n') : ''));
 }
 
-// Headless Firefox whose new contexts serve CDN files from the cache above
+// Headless Firefox whose new contexts serve CDN files from the cache above. The app's offline worker (sw.js)
+// is blocked unless a test asks for it ({serviceWorkers:'allow'}): files it fetched would skip that cache.
 async function launch() {
   const browser = await firefox.launch({ headless: process.env.HEADED ? false : true });
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (...args) => { const context = await newContext(...args); await cacheCdn(context); return context; };
+  browser.newContext = async (opts = {}, ...rest) => {
+    const context = await newContext({ serviceWorkers: 'block', ...opts }, ...rest);
+    await cacheCdn(context);
+    return context;
+  };
   return browser;
 }
 

@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fermata</title>
+<!-- Home-screen app: its name, icons and offline files (manifest.webmanifest, icons/, sw.js) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fermata">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -519,10 +527,41 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   .vbody{padding-top:4px}
 }
 
+/* ---------- Compact view (the shrink button in the title bar) ---------- */
+/* The music gets most of the screen: a slim title bar (Back, the title, and the button back out), no keyboard,
+   notes, Display, Pencil, Print or extra play buttons, and small play controls on one row. */
+#vCompact{justify-content:center}
+#vCompact svg{width:18px;height:18px}
+#vCompact .ic-out,.viewer.compact #vCompact .ic-in{display:none}
+.viewer.compact #vCompact .ic-out{display:block}
+.viewer.compact .vbar{padding-top:2px;padding-bottom:2px;gap:4px}
+.viewer.compact .vtitle p,.viewer.compact #vToolsBtn,.viewer.compact .vtools,.viewer.compact #vInk,.viewer.compact #vPrint{display:none!important}
+.rhythm-on .viewer.compact .vtitle p{display:block!important;font-size:.8rem}
+.viewer.compact .vtitle h2{font-size:1rem}
+.viewer.compact .vbar .btn{min-height:34px;min-width:34px;padding:4px 7px}
+.viewer.compact .vnote,.viewer.compact .gennote,.viewer.compact #kbd{display:none!important}
+.viewer.compact .vbody{padding-top:4px}
+.viewer.compact .pbar:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:4px;padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+.viewer.compact .pbar>*{flex:1 1 100%;margin-top:0}
+.viewer.compact .pbar>.pin{flex:1 1 150px;min-width:0;max-width:none;margin:0;gap:8px}
+.viewer.compact .pbar>.popts{flex:0 0 auto;margin:0;max-width:none;flex-wrap:nowrap;gap:4px}
+.viewer.compact #pRH,.viewer.compact #pLH,.viewer.compact #pMoreBtn,.viewer.compact #pMore{display:none!important}
+.viewer.compact .playbtn{width:38px;height:38px}
+.viewer.compact .playbtn svg{width:18px;height:18px}
+.viewer.compact .ptrack input{height:30px}
+.viewer.compact .popts .stepbtn,.viewer.compact .rhpanel .stepbtn{width:34px;height:34px}
+.viewer.compact .popts .bpmval,.viewer.compact .rhpanel .btn,.viewer.compact .rhpanel .tog{min-height:34px}
+/* The Sight-read page keeps its buttons; the level slider, description, progress and Options go */
+.viewer.compact .rhpanel{gap:4px;padding-top:2px;padding-bottom:2px;margin-bottom:2px}
+.viewer.compact #rhLevel,.viewer.compact .rhlvname,.viewer.compact #srProg,.viewer.compact .sropts{display:none!important}
+/* "A newer version is ready" (from the offline worker) */
+.updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;width:max-content;max-width:calc(100% - 24px);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:.92rem}
+.updbar[hidden]{display:none}
+
 @media print{
   @page{margin:10mm}
   body{background:#fff}
-  body::before,.top,main,.scrim,.toast,.vhead,.vnote,.pbar,.roll,.kbd,.gennote,.loopbox,.rgbox,.barhi{display:none!important}
+  body::before,.top,main,.scrim,.toast,.updbar,.vhead,.vnote,.pbar,.roll,.kbd,.gennote,.loopbox,.rgbox,.barhi{display:none!important}
   .viewer{position:static;display:block!important;padding:0;background:#fff}
   .vbody{overflow:visible;padding:0}
   .pages{max-width:none;gap:0}
@@ -565,6 +604,10 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <p id="remindText"></p>
     <div class="acts"><button class="btn small primary" id="remindExport" type="button">Export library</button><button class="btn small ghost" id="remindLater" type="button">Not now</button></div>
   </div>
+  <div class="remind" id="moveNote" role="status" hidden>
+    <p id="moveText"></p>
+    <div class="acts"><button class="btn small primary" id="moveAct" type="button"></button><button class="btn small ghost" id="moveOk" type="button">Got it</button></div>
+  </div>
   <div class="controls" id="controls" hidden>
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -606,6 +649,10 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="vtitle"><h2 id="vTitle"></h2><p id="vBy"></p></div>
+      <button class="btn" id="vCompact" type="button" aria-pressed="false" aria-label="Compact view" title="Compact view: give the music most of the screen">
+        <svg class="ic-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+        <svg class="ic-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      </button>
       <button class="btn" id="vToolsBtn" type="button" aria-expanded="true" aria-controls="vTools" aria-label="Display">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         <span class="lbl">Display</span>
@@ -771,6 +818,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
           <div class="gbody" id="gPlayback">
             <button class="tog" id="pMetro" type="button" aria-pressed="false">Metronome</button>
             <button class="tog" id="pCount" type="button" aria-pressed="false">Count-in</button>
+            <button class="tog" id="pBg" type="button" aria-pressed="true" title="Keep the music going when you switch to another app or lock the screen (iPhone and iPad may still stop it)">Play in background</button>
             <label>Sound <select id="pRoom" aria-label="Room sound"><option value="dry">Dry</option><option value="room">Room</option><option value="hall">Concert hall</option></select></label>
             <label id="pExprWrap" hidden>Expression <select id="pExpr" aria-label="How dynamics are played"><option value="expressive">Expressive</option><option value="written">As written</option><option value="even">Even</option></select></label>
           </div>
@@ -1106,6 +1154,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="updbar" id="updBar" role="status" hidden><span>A newer version of Fermata is ready.</span><button class="btn small primary" id="updGo" type="button">Reload</button><button class="btn small ghost" id="updNo" type="button">Later</button></div>
 
 <script>
 (function(){
@@ -2602,8 +2651,9 @@ const Piano={
       g.gain.setValueCurveAtTime(curve,t,0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
     } else { g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(accent?1:0.6,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05); }
     o.connect(g); g.connect(this.clickOut); o.start(t); o.stop(t+0.06);
-    const v={src:o,g,click:true}; this.voices.add(v);   // clicks don't count towards the note limit
+    const v={src:o,g,click:true,t}; this.voices.add(v);   // clicks don't count towards the note limit
     o.onended=()=>{ this.voices.delete(v); try{ g.disconnect(); }catch(e){} };
+    return v;
   },
   async start(){
     await this.ensureCtx();
@@ -2739,6 +2789,7 @@ const Piano={
       const now=c.currentTime; let count=0, best=null;
       for(const v of this.voices){
         if(v.click) continue;
+        if(v.t>now+1) continue;   // scheduled far ahead (while the page is hidden): not sounding yet, so not counted
         count++;
         if(v.t>now) continue;
         const done=v.end<=now;
@@ -2755,6 +2806,12 @@ const Piano={
       // Even if stop() was refused (older Safari), cut the note's sound chain so it does no more work
       setTimeout(()=>{ try{ best.g.disconnect(); }catch(e){} }, 120);
     }
+  },
+  // Cancel sounds scheduled for later that pass the test (the metronome's clicks when it stops)
+  cancelFuture(test){
+    if(!this.ctx) return;
+    const now=this.ctx.currentTime;
+    for(const v of this.voices) if(v.t>now && test(v)){ try{ v.src.stop(); }catch(e){} try{ v.g.disconnect(); }catch(e){} this.voices.delete(v); }
   },
   stopAll(){
     if(!this.ctx) return;
@@ -2808,6 +2865,7 @@ const Player={
   async play(countIn){
     if(!this.data || this.playing || this.starting) return;
     this.starting=true;
+    if(!this.silent && !Piano.rgClicks) Bg.start();   // now, while the tap still counts (iPhone needs one to start sound)
     const data=this.data;
     if(Piano.bufs===null && !this.silent){ $('pPlay').disabled=true; setRollMsg('Loading piano sound…'); if($('kbd').hidden) toast('Loading piano sound…'); }
     // A rhythm game take makes no piano sound, so it only needs the sound engine (for the clock and clicks)
@@ -2836,7 +2894,7 @@ const Player={
   },
   tick(){
     if(!this.playing) return;
-    const now=this.time(), horizon=now+(0.3+Piano.lag())*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
+    const now=this.time(), horizon=now+(0.3+Piano.lag()+Bg.ahead())*this.rate, ns=this.data.notes, lim=this.loop?this.loop.b:Infinity;
     if(this.loop && now>=this.loop.b-0.005){ this.wrapLoop(); return; }
     while(this.idx<ns.length && ns[this.idx].t<horizon && ns[this.idx].t<lim){ const x=ns[this.idx++]; this.sound(x, this.ctxStart+(x.t-this.posStart)/this.rate); }
     const bs=this.data.beats||[];
@@ -2883,9 +2941,9 @@ const Player={
   pause(){
     if(!this.playing) return;
     this.pos=Math.min(this.time(), this.data.duration);
-    this.halt(); setPlayIcon(false); this.updateUi(); this.draw();
+    this.halt(); setPlayIcon(false); this.updateUi(); this.draw(); Bg.check();
   },
-  stop(){ if(this.playing) this.halt(); setPlayIcon(false); },
+  stop(){ if(this.playing) this.halt(); setPlayIcon(false); Bg.check(); },
   seek(t){
     if(!this.data) return;
     const was=this.playing; if(was) this.halt();
@@ -3061,6 +3119,8 @@ async function renderPages(kind, blob, opts){
       // A sight-reading piece: two bars a line on a phone (the piece marks where its lines break), so all four
       // show at once; both lines run the full width
       if(opts.perLine && !single){ try{ if(opts.perLine<=2) osmd.EngravingRules.NewSystemAtXMLNewSystemAttribute=true; osmd.EngravingRules.StretchLastSystemLine=true; }catch(e){} }
+      // The compact view: narrow side margins, so the music can be drawn larger
+      if(opts.zoomBase && !single){ try{ osmd.EngravingRules.PageLeftMargin=1.5; osmd.EngravingRules.PageRightMargin=1.5; }catch(e){} }
       // Note names are drawn as lyrics: make them larger for reading at the piano
       if(opts.bigLyrics || (opts.decorate && (opts.decorate.names==='all' || opts.decorate.counting))){ try{ osmd.EngravingRules.LyricsHeight=2.6; }catch(e){} }
       let xmlShow=xml;
@@ -3140,7 +3200,9 @@ async function renderPages(kind, blob, opts){
       if(opts.perLine && !single){
         const lines=()=>{ try{ return osmd.GraphicSheet.MusicPages.reduce((n,mp)=>n+mp.MusicSystems.length,0); }catch(e){ return 0; } };
         const want=Math.ceil((osmd.Sheet.SourceMeasures||[]).length/opts.perLine);
-        for(let z=opts.zoom||1, lo=opts.perLine<=2?0.5:0.7; lines()>want && z>lo; ){ z=Math.round((z-0.05)*100)/100; try{ osmd.Zoom=z; osmd.render(); }catch(e){ break; } }
+        // The compact view starts it larger (opts.zoomBase is the usual size): shrink while it spills onto a second page
+        const spill=()=>{ try{ return osmd.GraphicSheet.MusicPages.length>1; }catch(e){ return false; } };
+        for(let z=opts.zoom||1, lo=opts.perLine<=2?0.5:0.7; (lines()>want && z>lo) || (opts.zoomBase && spill() && z>opts.zoomBase); ){ z=Math.round((z-0.05)*100)/100; try{ osmd.Zoom=z; osmd.render(); }catch(e){ break; } }
       }
       // Bar numbers use the same font as fingering numbers; make them teal italic so they can't be confused.
       // Set as attributes (not page CSS) so it also shows on pages drawn as images, and before any measuring.
@@ -3705,7 +3767,11 @@ async function showSheet(token, generated){
     // Lay the music out for the width it's shown at (a phone gets fewer bars per line at full size rather
     // than a shrunken desktop page), at the chosen size
     token.layoutW=sheetWidth();
-    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:it.sight && token.layoutW<600 ? Math.min(0.85,SHEET_SIZES[sheetSize()]) : SHEET_SIZES[sheetSize()], barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noTitle:!!it.rhythm || (!!it.scale && token.layoutW<600), noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:it.sight||namesMode()==='off'?null:namesMode(), counting:!it.sight&&(!!it.rhythm||readPref('md-counting')==='1'), hideFingering:!generated&&!it.sight&&readPref('md-finger')==='0'}:null, perLine:it.sight?(token.layoutW<600?2:4):0, bigLyrics:!!it.sight, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
+    // A sight-reading piece is drawn a little smaller on a phone so two bars fit a line; in the compact view it
+    // starts larger and renderPages shrinks it to fit (two bars a line, one page)
+    const sightZ=token.layoutW<600 ? Math.min(0.85,SHEET_SIZES[sheetSize()]) : SHEET_SIZES[sheetSize()];
+    const sightBig=!!it.sight && $('viewer').classList.contains('compact');
+    const pages=await renderPages(kind, blob, {width:1600, hostWidth:token.layoutW, zoom:it.sight ? (sightBig ? Math.round(sightZ*1.7*100)/100 : sightZ) : SHEET_SIZES[sheetSize()], zoomBase:sightBig?sightZ:0, barNumbers:barNums, layout:generated||kind==='musicxml', singleLine:single, title:it.title, noTitle:!!it.rhythm || (!!it.scale && token.layoutW<600), noteMap:!generated&&kind==='musicxml', decorate:kind==='musicxml'?{names:it.sight||namesMode()==='off'?null:namesMode(), counting:!it.sight&&(!!it.rhythm||readPref('md-counting')==='1'), hideFingering:!generated&&!it.sight&&readPref('md-finger')==='0'}:null, perLine:it.sight?(token.layoutW<600?2:4):0, bigLyrics:!!it.sight, onProgress:(i,n)=>{ if(!stale()) st.textContent='Opening page '+i+' of '+n+'…'; }});
     if(stale()){ pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); return; }
     token.pages=pages; pg.textContent='';
     if(generated && !single){
@@ -4284,6 +4350,23 @@ $('vFull').onclick=()=>setFocus(true);
 $('fExit').onclick=()=>setFocus(false);
 $('fPlay').onclick=()=>{ if(!$('pPlay').disabled) $('pPlay').click(); };
 document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement && $('viewer').classList.contains('focus')) setFocus(false); });
+
+/* ===================== COMPACT VIEW ===================== */
+// One tap on the shrink button gives the music most of the screen, on pieces and the Sight-read page alike:
+// a slim title bar, no keyboard, notes or extra buttons, small play controls (the CSS is under "Compact view").
+// The same button brings it all back. The choice is remembered for every piece.
+function setCompact(on, save){
+  const v=$('viewer'), b=$('vCompact');
+  v.classList.toggle('compact', on);
+  b.setAttribute('aria-pressed', on?'true':'false');
+  b.setAttribute('aria-label', on?'Show all the controls':'Compact view');
+  b.title=on?'Show all the controls again':'Compact view: give the music most of the screen';
+  if(save){ writePref('md-compact', on?'1':'0'); closeSheets(); }
+  if(save && current && current.item && current.item.sight && typeof SR!=='undefined' && SR.phase==='ready'){ showSheet(current, current.generated); return; }
+  setTimeout(()=>{ sizeSingle(); Player.draw(); lastFollowKey=null; if(current&&current.follow){ updateFollow(); scrollToCursor(); } },60);
+}
+setCompact(readPref('md-compact')==='1', false);
+$('vCompact').onclick=()=>setCompact(!$('viewer').classList.contains('compact'), true);
 
 /* ---------- step mode ---------- */
 let stepOn=false, stepCache=null;
@@ -7192,6 +7275,7 @@ const Metro={
   },
   async start(){
     if(this.on) return;
+    Bg.start();
     await Piano.ensureCtx();
     this.on=true; this.count=0; this.marks=[]; this.next=Piano.ctx.currentTime+0.08;
     this.tick(); this.timer=setInterval(()=>this.tick(),25);
@@ -7201,9 +7285,10 @@ const Metro={
   },
   tick(){
     const c=Piano.ctx;
-    while(this.next<c.currentTime+0.15){
+    while(this.next<c.currentTime+0.15+Bg.ahead()){
       const b=this.count%this.beats;
-      Piano.click(this.next,b===0); this.marks.push({t:this.next,b});
+      const v=Piano.click(this.next,b===0); if(v) v.metro=true;
+      this.marks.push({t:this.next,b});
       this.next+=60/this.bpm; this.count++;
     }
   },
@@ -7215,6 +7300,7 @@ const Metro={
   stop(){
     if(!this.on) return;
     this.on=false; clearInterval(this.timer); cancelAnimationFrame(this.raf);
+    Piano.cancelFuture(v=>v.metro); Bg.check();
     for(const el of $('mDots').children) el.classList.remove('on');
     $('mIcon').setAttribute('d',PLAY_D); $('mPlay').setAttribute('aria-label','Start metronome');
   }
@@ -7224,6 +7310,85 @@ $('mDown').onclick=()=>Metro.set(Metro.bpm-1,null,true);
 $('mUp').onclick=()=>Metro.set(Metro.bpm+1,null,true);
 $('mSlider').addEventListener('input',e=>Metro.set(+e.target.value,null,true));
 $('mBeats').addEventListener('change',e=>Metro.set(Metro.bpm,+e.target.value,true));
+
+/* ===================== PLAYING ON IN THE BACKGROUND ===================== */
+// Fermata schedules notes and clicks a moment ahead (0.3 s) on a timer. When you switch to another app or lock
+// the screen the browser slows its timers right down (to about once a second, or stops them), so that short
+// lead runs dry and the music stumbles. With "Play in background" on (the default):
+//  - While the page is hidden, notes and clicks are scheduled 6 seconds ahead instead, starting the moment it
+//    hides. (Pause and tempo changes still cut them off: they stop every scheduled sound.)
+//  - A silent sound plays alongside the music, so iOS treats Fermata like a music app and keeps its sound
+//    running; the lock screen and Control Center show the piece with play and pause.
+// iOS still has the last word: it may stop a web page's sound when the screen locks or after some time in the
+// background. The piece then pauses where it was (see Piano._stateChanged) and Play carries on.
+const Bg={
+  on: readPref('md-bgplay')!=='0',
+  el:null,
+  ahead(){ return this.on && document.hidden ? 6 : 0; },
+  // One second of silence as a WAV file, played on a loop
+  silence(){
+    const rate=8000, n=rate, b=new ArrayBuffer(44+n*2), v=new DataView(b);
+    const w=(o,t)=>{ for(let i=0;i<t.length;i++) v.setUint8(o+i,t.charCodeAt(i)); };
+    w(0,'RIFF'); v.setUint32(4,36+n*2,true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+    v.setUint16(22,1,true); v.setUint32(24,rate,true); v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+    w(36,'data'); v.setUint32(40,n*2,true);
+    return new Blob([b],{type:'audio/wav'});
+  },
+  // Called straight from a tap on Play (or the metronome's play), before anything is awaited
+  start(){
+    if(!this.on) return;
+    try{
+      if(!this.el){
+        const el=document.createElement('audio');
+        el.loop=true; el.preload='auto'; el.setAttribute('playsinline',''); el.src=URL.createObjectURL(this.silence());
+        this.el=el;
+      }
+      const pr=this.el.play(); if(pr && pr.catch) pr.catch(()=>{});
+    }catch(e){}
+    this.meta();
+  },
+  // The silent sound runs only while something plays
+  check(){
+    const busy=Player.playing || Player.starting || Metro.on;
+    if(!busy || !this.on){ try{ if(this.el && !this.el.paused) this.el.pause(); }catch(e){} }
+    if('mediaSession' in navigator){ try{ navigator.mediaSession.playbackState=busy && this.on ? 'playing' : 'paused'; }catch(e){} }
+  },
+  meta(){
+    if(!('mediaSession' in navigator) || typeof MediaMetadata==='undefined') return;
+    try{
+      const title=(current && $('vTitle').textContent) || 'Fermata', by=(current && $('vBy').textContent) || '';
+      navigator.mediaSession.metadata=new MediaMetadata({title, artist:by||'Fermata', album:'Fermata',
+        artwork:[{src:'icons/icon-192.png',sizes:'192x192',type:'image/png'},{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]});
+      navigator.mediaSession.playbackState='playing';
+    }catch(e){}
+  }
+};
+if('mediaSession' in navigator){
+  // Play and pause from the lock screen, Control Center or headphones (not during a sight-reading run)
+  const act=(a,f)=>{ try{ navigator.mediaSession.setActionHandler(a,f); }catch(e){} };
+  const busyRun=()=>document.body.classList.contains('sr-run');
+  act('play',()=>{ if(busyRun()) return; if(Player.data && !Player.playing) Player.play(Player.countIn); else if(!Player.data && !Metro.on && !$('mbar').hidden) Metro.start(); });
+  act('pause',()=>{ if(busyRun()) return; if(Player.playing) Player.pause(); if(Metro.on) Metro.stop(); });
+  act('stop',()=>{ if(busyRun()) return; if(Player.playing) Player.pause(); if(Metro.on) Metro.stop(); });
+}
+// Fill the longer lead the moment the page hides, before the timers slow down
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden || !Bg.on) return;
+  if(Player.playing) Player.tick();
+  if(Metro.on) Metro.tick();
+});
+$('pBg').setAttribute('aria-pressed',Bg.on?'true':'false');
+$('pBg').onclick=()=>{
+  Bg.on=!Bg.on; writePref('md-bgplay',Bg.on?'1':'0');
+  $('pBg').setAttribute('aria-pressed',Bg.on?'true':'false');
+  if(Bg.on && (Player.playing || Metro.on)) Bg.start(); else Bg.check();
+};
+// For the tests: how far ahead sound is scheduled (seconds past the sound engine's clock), and the silent sound
+window.FermataPlay={
+  lead(){ const c=Piano.ctx; if(!c) return 0; let m=0; for(const v of Piano.voices) if(v.t!=null) m=Math.max(m, v.t-c.currentTime); return Math.round(m*100)/100; },
+  bg(){ const ms=navigator.mediaSession; return {playing:!!(Bg.el && !Bg.el.paused), meta:ms && ms.metadata ? ms.metadata.title : null}; },
+  metro(on){ return on ? Metro.start() : Metro.stop(); }
+};
 
 /* ---------- bulk add MIDI ---------- */
 let bulkItems=[], bulkBusy=false;
@@ -7504,6 +7669,7 @@ function updateBackupUI(){
   $('importBtn').disabled=backupBusy;
   const msg=ok && !backupBusy ? backupDue() : null;
   $('remind').hidden=!msg; if(msg) $('remindText').textContent=msg;
+  if(typeof moveNote==='function') moveNote();
 }
 $('exportBtn').onclick=exportLibrary;
 $('remindExport').onclick=exportLibrary;
@@ -7529,6 +7695,42 @@ $('cYes').onclick=async ()=>{
 /* ---------- start ---------- */
 Store.onChange=renderLibrary;
 Store.init().then(renderLibrary).catch(e=>{ console.error(e); renderLibrary(); });
+
+/* ===================== HOME-SCREEN APP AND OFFLINE FILES ===================== */
+// sw.js keeps the app and the files it uses on this device (its notes say what and how). Service workers need
+// https or this computer (localhost); opened straight from a file, Fermata runs online as before.
+function isHomeApp(){ return navigator.standalone===true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+function isIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+$('updGo').onclick=()=>location.reload();
+$('updNo').onclick=()=>{ $('updBar').hidden=true; };
+if('serviceWorker' in navigator && (location.protocol==='https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))){
+  try{
+    navigator.serviceWorker.addEventListener('message', e=>{ if(e.data && e.data.type==='fermata-update') $('updBar').hidden=false; });
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('sw.js').then(()=>{
+        const w=navigator.serviceWorker.controller; if(w) w.postMessage({type:'hello'});
+        // The home-screen app fetches the main files now, so it works offline from the start
+        if(isHomeApp()) navigator.serviceWorker.ready.then(r=>{ if(r.active) r.active.postMessage({type:'warm'}); });
+      }).catch(e=>console.warn('Offline files unavailable:', e));
+    });
+  }catch(e){ console.warn(e); }
+}
+// On iPhone and iPad the home-screen app keeps its own storage, apart from Safari's, so it starts with an empty
+// library. Say so once in each: in Safari, before you add it; in the app, with the way across (Export library in
+// Safari, then Import library in the app).
+function moveNote(){
+  const el=$('moveNote'), home=isHomeApp(), key=home?'md-movenote-app':'md-movenote-safari';
+  const ready=(Store.mode==='local'||Store.mode==='cloud'||Store.mode==='memory') && !Store.loading;
+  if(!isIOS() || !ready || backupBusy || readPref(key)){ el.hidden=true; return; }
+  $('moveText').textContent=home
+    ? 'This home-screen Fermata keeps its own library, separate from Safari’s. To bring your scores across: open Fermata in Safari, tap Export library at the bottom of your library, then come back here and tap Import library.'
+    : 'Tip: add Fermata to your Home Screen (Share, then Add to Home Screen) to open it like an app and use it offline. The home-screen app starts with its own empty library, so export yours here first, then import it there.';
+  $('moveAct').textContent=home?'Import library':'Export library';
+  el.hidden=false;
+  const done=()=>{ writePref(key,'1'); el.hidden=true; };
+  $('moveAct').onclick=()=>{ done(); if(home) $('importBtn').click(); else exportLibrary(); };
+  $('moveOk').onclick=done;
+}
 })();
 </script>
 </body>
