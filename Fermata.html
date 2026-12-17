@@ -274,6 +274,8 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .srtempo{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;margin-left:auto}
 .srtempo output{font-weight:600;min-width:2ch;text-align:right}
 .srtempo small{color:var(--muted)}
+/* on a phone the second row (Learn, Check me, Note rush and the tempo) still fits on one line */
+@media (max-width:430px){ .srbtns .btn.small{padding-left:8px;padding-right:8px} .srtempo{gap:4px} }
 .sropts summary{cursor:pointer;font-size:.9rem;color:var(--muted);padding:4px 0}
 .sropts .rhrow{margin-top:6px}
 .sropts label{display:inline-flex;align-items:center;gap:6px;font-size:.9rem}
@@ -295,6 +297,8 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 /* During a run: nothing to pause, seek or leave with but End run */
 .sr-run .vbar>.btn,.sr-run #recRow,.sr-run #rgRow{visibility:hidden!important}
 .sr-run #recRow,.sr-run #rgRow{display:none!important}
+/* "Play line off" (a training wheel that comes off at level 70): your eyes lead during a run */
+.sr-noline .cursor{display:none!important}
 .srhint{color:var(--muted);font-size:.92rem;margin:0 0 10px}
 .srlearn h3,.srlvpanel h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 6px;color:var(--muted);font-weight:600}
 .srcarditem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;margin:0 0 6px;cursor:pointer;color:inherit;font:inherit}
@@ -312,6 +316,17 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .srquizopts .btn.wrong{background:var(--danger);border-color:var(--danger);color:#fff}
 .srquizmsg{min-height:1.3em}
 .srquizex{display:flex;align-items:center;gap:8px}
+/* Knowledge check and Note rush */
+.srkcq{font-weight:600;margin:4px 0 6px}
+.srkcstaff,.srrushstaff{display:flex;justify-content:center;align-items:center}
+.srkcstaff svg{max-width:100%;height:auto}
+.srrushstaff{min-height:180px}
+.srrushstaff svg{max-width:100%;height:auto;max-height:260px}
+.srrushstat{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.srrushkeys{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
+.srrushkeys .btn{min-height:48px;padding:0;font-size:1.2rem;font-weight:700;justify-content:center}
+.srrushkeys .btn.right{background:#2F8A4E;border-color:#2F8A4E;color:#fff}
+.srrushkeys .btn.wrong{background:var(--danger);border-color:var(--danger);color:#fff}
 .srquizex .srex{flex:1;margin:4px 0}
 .srlvlist{display:flex;flex-direction:column;gap:2px}
 .srlv{display:grid;grid-template-columns:2.6em 1fr auto;gap:8px;align-items:baseline;text-align:left;border:0;background:transparent;padding:8px 6px;border-radius:8px;cursor:pointer;color:inherit;font:inherit;font-size:.92rem}
@@ -737,7 +752,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
           <span class="rhlvname" id="rhLevelName"></span>
         </div>
         <p class="srprog" id="srProg" aria-live="polite"></p>
-        <div class="rhrow rhsuggest" id="srPlace" hidden><span id="srPlaceMsg"></span><button class="btn primary small" id="srPlaceGo" type="button">Start there</button><button class="btn small" id="srPlaceNo" type="button">Start at level 1</button></div>
+        <div class="rhrow rhsuggest" id="srPlace" hidden><span id="srPlaceMsg"></span><button class="btn primary small" id="srPlaceCheck" type="button">Find my level</button><button class="btn small" id="srPlaceGo" type="button">Start there</button><button class="btn small" id="srPlaceNo" type="button">Start at level 1</button></div>
         <div class="rhrow srbtns">
           <button class="btn primary small" id="srStart" type="button">Start</button>
           <button class="btn small" id="srTest" type="button" title="One pass skips this level">Test out</button>
@@ -748,6 +763,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
         <div class="rhrow srbtns">
           <button class="btn small" id="srLearn" type="button">Learn</button>
           <button class="btn small" id="rhCheck" type="button" title="Play it while the microphone listens, then see how steady your timing was">Check me</button>
+          <button class="btn small" id="srRush" type="button" title="Name notes against the clock">Note rush</button>
           <span class="srtempo"><button class="stepbtn sm" id="srSlower" type="button" aria-label="Slower">−</button><output id="srBpm">52</output> BPM <small id="srCap"></small></span>
         </div>
         <details class="sropts"><summary>Options</summary>
@@ -783,7 +799,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       </div>
       <div class="srstep" id="srResult" hidden>
         <p class="srverdict" id="srVerdict" aria-live="polite"></p>
-        <div class="rhrow rhsuggest" id="rhSuggest" hidden aria-live="polite"><span id="rhSuggestMsg"></span><button class="btn primary small" id="rhUp" type="button">Go up a level</button><button class="btn small" id="rhStay" type="button">Stay</button></div>
+        <div class="rhrow rhsuggest" id="rhSuggest" hidden aria-live="polite"><span id="rhSuggestMsg"></span><button class="btn primary small" id="rhKc" type="button" hidden>Knowledge check</button><button class="btn primary small" id="rhUp" type="button">Go up a level</button><button class="btn small" id="rhStay" type="button">Stay</button></div>
         <div class="rhrow rhsuggest" id="srReality" hidden><span>Reality check: let the microphone listen to one take, to hear whether you rush.</span><button class="btn primary small" id="srRealityGo" type="button">Check me</button><button class="btn small" id="srRealityNo" type="button">Not now</button></div>
         <div class="rhrow">
           <button class="btn primary" id="srNext" type="button">Next piece</button>
@@ -1049,6 +1065,7 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <div id="srLearnList">
       <h2 id="srLearnTitle">Learn</h2>
       <p class="srhint">Every sign the levels teach, with an example to hear and a listening quiz where it helps. They’re all open, whatever your level.</p>
+      <div class="rhrow"><button class="btn small" id="srKcOpen" type="button">Knowledge check</button><button class="btn small" id="srRushOpen" type="button">Note rush</button></div>
       <div id="srLearnItems"></div>
     </div>
     <div id="srCardView" hidden>
@@ -1073,8 +1090,34 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   <div class="panel rgpanel srlvpanel" role="dialog" aria-modal="true" aria-labelledby="srLvTitle">
     <h2 id="srLvTitle">Levels</h2>
     <p class="srhint">Each level changes one thing. Tap any open level to jump to it, or use Test out to skip one with a single pass.</p>
+    <div class="rhrow"><button class="btn small" id="srPlaceOpen" type="button">Find my level (placement check)</button></div>
     <div class="srlvlist" id="srLvList"></div>
     <div class="actions"><button class="btn" id="srLvClose" type="button">Close</button></div>
+  </div>
+</div>
+<div class="scrim" id="srKcScrim">
+  <div class="panel rgpanel srlearn" role="dialog" aria-modal="true" aria-labelledby="srKcTitle">
+    <p class="srcardtag" id="srKcTag"></p>
+    <h2 id="srKcTitle">Knowledge check</h2>
+    <div id="srKcBody">
+      <p class="srkcq" id="srKcQ"></p>
+      <div id="srKcShow"></div>
+      <div class="rhrow"><button class="btn primary small" id="srKcPlay" type="button" hidden>Play</button><span class="srquizopts" id="srKcOpts"></span></div>
+      <p class="srquizmsg" id="srKcMsg" aria-live="polite"></p>
+    </div>
+    <p class="srverdict" id="srKcResult" hidden aria-live="polite"></p>
+    <div class="actions"><button class="btn primary" id="srKcUp" type="button" hidden>Go up a level</button><button class="btn" id="srKcNext" type="button" hidden>Next question</button><button class="btn" id="srKcClose" type="button">Close</button></div>
+  </div>
+</div>
+<div class="scrim" id="srRushScrim">
+  <div class="panel rgpanel srlearn srrush" role="dialog" aria-modal="true" aria-labelledby="srRushTitle">
+    <h2 id="srRushTitle">Note rush</h2>
+    <p class="srhint" id="srRushHint"></p>
+    <div class="rhrow"><label>Notes <select id="srRushRange"><option value="level">Up to my level</option><option value="all">All, with ledger lines</option></select></label><span class="srrushstat" id="srRushStat" aria-live="off"></span></div>
+    <div class="srex srrushstaff" id="srRushStaff"></div>
+    <div class="srrushkeys" id="srRushKeys"><button class="btn" type="button" disabled>C</button><button class="btn" type="button" disabled>D</button><button class="btn" type="button" disabled>E</button><button class="btn" type="button" disabled>F</button><button class="btn" type="button" disabled>G</button><button class="btn" type="button" disabled>A</button><button class="btn" type="button" disabled>B</button></div>
+    <p class="srquizmsg" id="srRushMsg" aria-live="polite"></p>
+    <div class="actions"><button class="btn primary" id="srRushGo" type="button">Start</button><button class="btn" id="srRushClose" type="button">Close</button></div>
   </div>
 </div>
 <div class="scrim" id="rgScrim">
@@ -3018,7 +3061,7 @@ window.addEventListener('resize',()=>{ sizeSingle(); Player.draw(); });
 // ones. If anything fails, the music keeps its standard engraved look.
 const JAZZ_GLYPHS='https://cdn.jsdelivr.net/npm/vexflow@3.0.9/src/fonts/petaluma_glyphs.js';
 const JAZZ_CODES={"v0":"timeSig0","v1":"timeSig1","v2":"timeSig2","v3":"timeSig3","v4":"timeSig4","v5":"timeSig5","v6":"timeSig6","v7":"timeSig7","v8":"timeSig8","v9":"timeSig9","va":"articMarcatoAbove","vb":"noteheadBlack","vc":"restHalf","v10":"bracketBottom","v18":"accidentalSharp","v1b":"bracketTop","v1d":"noteheadWhole","v1e":"ornamentShortTrill","v1f":"ornamentTrill","v20":"ornamentPrecompAppoggTrill","v22":"noteheadDiamondBlack","v23":"augmentationDot","v25":"articTenutoAbove","v26":"accidentalDoubleFlat","v28":"articStaccatissimoAbove","v29":"ornamentPrecompSlideTrillBach","v2a":"flag32ndDown","v2c":"ornamentPrecompTrillLowerSuffix","v2d":"noteheadDiamondHalf","v30":"flag128thDown","v31":"restDoubleWhole","v33":"ornamentTurnSlash","v34":"caesura","v36":"keyboardPedalPed","v38":"rest64th","v3b":"noteheadCircleX","v3c":"rest16th","v3e":"noteheadXBlack","v3f":"flag16thUp","v40":"noteheadTriangleUpBlack","v41":"timeSigCommon","v42":"articAccentAbove","v43":"fermataAbove","v44":"accidentalFlat","v45":"ornamentMordent","v46":"noteheadDiamondWhole","v47":"flag32ndUp","v49":"noteheadTriangleUpWhole","v4a":"dynamicSforzando","v4b":"caesuraCurved","v4d":"coda","v4e":"accidentalNatural","v52":"arrowheadBlackDown","v53":"noteheadDoubleWhole","v54":"flag8thUp","v55":"rest32nd","v58":"flag64thDown","v5b":"fermataBelow","v5c":"restWhole","v5d":"keyboardPedalUp","v60":"ornamentPrecompSlideTrillDAnglebert","v62":"dynamicMezzo","v68":"ornamentPrecompDoubleCadenceUpperPrefixTurn","v6c":"breathMarkComma","v6d":"ornamentPrecompTrillSuffixDandrieu","v72":"ornamentTurn","v74":"tremolo1","v79":"fClef","v7c":"restQuarter","v7f":"accidentalDoubleSharp","v80":"dynamicZ","v81":"noteheadHalf","v83":"gClef","v84":"accidentalParensRight","v86":"ornamentTremblement","v8c":"segno","v8f":"flag16thDown","v92":"noteheadXWhole","v93":"noteheadTriangleUpHalf","v95":"noteheadXHalf","v9a":"flag8thDown","v9b":"flag128thUp","v9c":"accidentalParensLeft","va3":"wiggleArpeggiatoUp","va5":"rest8th","va9":"flag64thUp","vaa":"rest128th","vad":"cClef","vb1":"dynamicRinforzando","vb4":"ornamentPrecompDoubleCadenceUpperPrefix","vb6":"timeSigCutCommon","vba":"dynamicForte","vbf":"dynamicPiano","vd2":"noteheadSquareBlack","vd3":"noteheadSquareWhite"};
-let jazzReady=null;
+let jazzReady=null, jazzFont=null;
 function jazzOutline(o, k, dy){
   const t=o.split(' '), out=[];
   for(let i=0;i<t.length;){
@@ -3053,6 +3096,7 @@ function jazzGlyphs(){
     let src; try{ src=await (await fetch(JAZZ_GLYPHS,{signal:ctl.signal})).text(); } finally { clearTimeout(timer); }
     const P=JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}')+1).replace(/'/g,'"')).glyphs;
     const font=await jazzFindFont(); if(!font) throw new Error('the renderer\'s font wasn\'t found');
+    jazzFont=font;
     let n=0;
     for(const code in JAZZ_CODES){
       const g=P[JAZZ_CODES[code]]; if(!g || !g.o || !font.glyphs[code]) continue;
@@ -5130,7 +5174,7 @@ function rgScoreXml(bars, o){
 //   'wheel' a training wheel comes off: note names (N), fingering (F) or counting (C) shown on fewer notes, or the
 //           play line (L) turned off.
 // What's already known keeps coming back, less often, so it stays fresh. Levels after SR_BUILT are listed but
-// locked: their music arrives with a later update (phases B and C of the plan).
+// locked: their music arrives with a later update (phase C of the plan).
 const SR_STEPS=[
   // Phase A: rhythm, the first notes, both clefs, hands together, tempo, help coming off
   {ph:'A', kind:'start', name:'Right hand, C D E by step · whole and half notes · 4/4', card:'staff'},
@@ -5160,10 +5204,10 @@ const SR_STEPS=[
   {ph:'A', kind:'tempo', bpm:80},
   // Phase B: notes beyond the position, accidentals, keys, dynamics, tempo words, more hands together
   {ph:'B', kind:'new', id:'dyn1', name:'Dynamics: p and f', strand:'Symbols', card:'dynamics'},
-  {ph:'B', kind:'new', id:'ledT', name:'Ledger lines in the treble', strand:'Notes', card:'ledger'},
+  {ph:'B', kind:'new', id:'ledT', name:'Ledger lines in the treble', strand:'Notes', per:'piece', card:'ledger'},
   {ph:'B', kind:'new', id:'hair', name:'Hairpins: crescendo and diminuendo', strand:'Symbols', card:'hairpins'},
   {ph:'B', kind:'tempo', bpm:84},
-  {ph:'B', kind:'new', id:'ledB', name:'Ledger lines in the bass', strand:'Notes', card:'ledger'},
+  {ph:'B', kind:'new', id:'ledB', name:'Ledger lines in the bass', strand:'Notes', per:'piece', card:'ledger'},
   {ph:'B', kind:'new', id:'dyn2', name:'Dynamics: mp and mf', strand:'Symbols', card:'dynamics'},
   {ph:'B', kind:'new', id:'shift', name:'Hand position shifts', strand:'Notes', card:'shifts'},
   {ph:'B', kind:'wheel', w:'L', v:1, name:'Play line off: your eyes lead'},
@@ -5221,7 +5265,7 @@ const SR_LEVELS=(()=>{
   }
   return out;
 })();
-const SR_MAX=SR_LEVELS.length, SR_BUILT=SR_LEVELS.filter(l=>l.ph==='A').length;
+const SR_MAX=SR_LEVELS.length, SR_BUILT=SR_LEVELS.filter(l=>l.ph==='A'||l.ph==='B').length;
 // A level's starting tempo: 12 BPM under its limit, and never under 52
 function srStartBpm(L){ return Math.max(52, srLevel(L).st.cap-12); }
 function srLevel(L){ return SR_LEVELS[Math.max(1,Math.min(SR_MAX,L|0))-1]; }
@@ -5249,6 +5293,43 @@ const SR_CELLS=[['start','w',1],['start','h',3],['q','q',4],['rest','qr',2],['re
 // Hand positions: the five notes under the fingers (MIDI), from the thumb up (right hand) or the little finger up (left)
 const SR_POS={'R-C':[60,62,64,65,67], 'R-G':[67,69,71,72,74], 'L-C':[48,50,52,53,55], 'L-G':[43,45,47,48,50]};
 const SR_STEP_NAMES=['C','C','D','D','E','F','F','G','G','A','A','B'];
+// Keys and hand positions. A position is its lowest note: [letter (C=0 … B=6), octave]; the five notes are the
+// next five letters up, spelled in the key. Each key gives each hand two positions: on the key note, and on
+// another note of the key (the "G position" of C major).
+const SR_LET=[0,2,4,5,7,9,11], SR_LETTERS='CDEFGAB';
+const SR_KEYS={
+  C:{f:0, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C major'},
+  G:{f:1, R:[[4,4],[1,4]], L:[[4,2],[1,3]], name:'G major'},
+  F:{f:-1, R:[[3,4],[0,4]], L:[[3,2],[0,3]], name:'F major'},
+  D:{f:2, R:[[1,4],[5,4]], L:[[1,3],[5,2]], name:'D major'},
+  Bb:{f:-2, R:[[6,4],[3,4]], L:[[6,2],[3,2]], name:'B♭ major'},
+  Am:{f:0, R:[[5,4],[2,4]], L:[[5,2],[2,3]], name:'A minor', minor:1},
+  Em:{f:1, R:[[2,4],[6,3]], L:[[2,3],[6,2]], name:'E minor', minor:1},
+  Dm:{f:-1, R:[[1,4],[5,4]], L:[[1,3],[5,2]], name:'D minor', minor:1},
+  A:{f:3, R:[[5,4],[2,4]], L:[[5,2],[2,3]], name:'A major'},
+  Eb:{f:-3, R:[[2,4],[6,3]], L:[[2,3],[6,2]], name:'E♭ major'},
+  Fsm:{f:3, R:[[3,4],[0,4]], L:[[3,2],[0,3]], name:'F♯ minor', minor:1},
+  Cm:{f:-3, R:[[0,4],[4,4]], L:[[0,3],[4,2]], name:'C minor', minor:1}
+};
+// The levels that bring keys in, newest last, and the keys each brings
+const SR_KEY_FAMS=[['kG',['G']], ['kF',['F']], ['kD',['D','Bb']], ['minor',['Am','Em','Dm']], ['k3',['A','Eb','Fsm','Cm']]];
+// Ledger-line positions (C major): above and below each staff
+const SR_LEDGER={'R-hi':[3,5], 'R-lo':[4,3], 'L-hi':[5,3], 'L-lo':[0,2]};
+const SR_DYN_ORDER=['pp','p','mp','mf','f','ff'];
+const SR_TEMPO_WORDS={Andante:0.85, Moderato:1, Allegro:1.1};
+// A letter's sharp (+1) or flat (−1) from the key signature (fifths: sharps +, flats −)
+function srKeyAlt(f, letter){
+  if(f>0) return [3,0,4,1,5,2,6].slice(0,f).includes(letter) ? 1 : 0;
+  if(f<0) return [6,2,5,1,4,0,3].slice(0,-f).includes(letter) ? -1 : 0;
+  return 0;
+}
+// Degree d (0-4) of the position at [letter, octave], spelled in the key
+function srSpell(p, d, f){
+  const abs=p[1]*7+p[0]+d, letter=abs%7, oct=Math.floor(abs/7), alter=srKeyAlt(f, letter);
+  return {letter, oct, alter, midi:(oct+1)*12+SR_LET[letter]+alter};
+}
+const srNoteName=n=>SR_LETTERS[n.letter]+(n.alter>0?'♯':n.alter<0?'♭':'');
+const srPosName=(p,f)=>[0,1,2,3,4].map(d=>srNoteName(srSpell(p,d,f))).join(' ');
 // Where a cell may start in the bar: anything longer than a beat starts on beat 1 or 3 (beat 1 or 2 in 3/4), and
 // anything longer than half a 4/4 bar starts on beat 1
 function srFits(c, pos, room, meter){
@@ -5282,7 +5363,7 @@ function srFillBar(R, pool, o){
     if(last){ out.push(last); tie=false; }
     if(o.must && !had) continue;
     if(o.mustLast && out[out.length-1].id!==o.must) continue;
-    if(o.endLong && tie) continue;
+    if((o.endLong || o.noTieOut) && tie) continue;
     return {cells:out, tieOut:tie};
   }
   // Nothing fitted the rules (it shouldn't happen): the longest notes that fit
@@ -5312,29 +5393,75 @@ function srPiece(o){
   o=Object.assign({level:1, seed:1, bars:4, bpm:null, warm:null}, o||{});
   const lv=srLevel(o.level), L=lv.L, st=lv.st, it=st.it, intro=lv.intro, warm=o.warm, seed=o.seed|0, bars=o.bars;
   const R=rgRng(((seed*7919)+L*131+(warm?{rhythm:1,notes:2,level:3}[warm]*17:0))>>>0);
+  // Phase B's choices draw from their own stream, so levels 1-53 give the same pieces as before
+  const R2=rgRng(((seed*104729)+L*197+(warm?{rhythm:1,notes:2,level:3}[warm]*29:0)+11)>>>0);
   // The thing still coming in (in some bars or pieces only); warm-ups other than 'level' leave it out
   const ramp=lv.kind==='new' && lv.ramp<3 && (!warm || warm==='level') ? lv.id : null;
   const has=id=>it[id]===3 || id===ramp;
   const per=(id,free)=>has(id) && srPer(seed, id, it[id], free);
-  // The piece as a whole: time signature, hand, hand position
-  let meter='4/4', hand='R', pos='C';
+  const pickOf=(tag,list)=>list[Math.floor(rgRng(((seed|0)*131+srIdHash(tag)+L)>>>0)()*list.length)];
+  // How often a known thing comes back in a bar: more on the level where it's coming in "anywhere"
+  const often=id=>lv.kind==='new' && lv.id===id ? 0.35 : 0.15;
+  const plain=warm==='rhythm' || warm==='notes';
+  // The piece as a whole: time signature, hands, key, hand position
+  let meter='4/4', hand='R', pos='C', lhq=false, key='C', ledger=null, word=null;
   if(per('m24',0.3)) meter='2/4'; else if(per('m34',0.35)) meter='3/4';
-  if(per('ht1',0.35)) hand='both'; else if(per('lh',0.4)) hand='L';
+  if(per('ht2',0.35)){ hand='both'; lhq=true; } else if(per('ht1',0.35)) hand='both'; else if(per('lh',0.4)) hand='L';
   if(per('gpos',0.4)) pos='G';
+  if(!plain){
+    // A key: the newest family first (its own ramp while it comes in), older ones now and then
+    for(let i=SR_KEY_FAMS.length-1;i>=0;i--){ const [id,keys]=SR_KEY_FAMS[i]; if(per(id,0.3)){ key=pickOf('key'+id,keys); break; } }
+    // Ledger-line positions, in C major: the level bringing them in picks the hand
+    const led=(id,h)=>(ramp===id ? per(id) : per(id,0.3) && (hand===h)) && (ramp===id || key==='C');
+    if(led('ledT','R')){ hand='R'; key='C'; ledger=pickOf('ledT',['R-hi','R-lo']); }
+    else if(led('ledB','L')){ hand='L'; key='C'; ledger=pickOf('ledB',['L-hi','L-lo']); }
+    if(per('tword',0.4)) word=pickOf('tword',Object.keys(SR_TEMPO_WORDS));
+    // a hand that moves (or plays an octave up) while it comes in: one hand, from a normal position
+    if(['shift','wide','ova'].includes(ramp) && lv.per!=='piece'){ if(hand==='both'){ hand='R'; lhq=false; } ledger=null; }
+  }
   if(warm==='rhythm'){ hand='R'; pos='C'; }
   if(warm==='notes'){
     const opts=['R-C']; if(has('lh')) opts.push('L-C'); if(has('gpos')) opts.push('R-G','L-G');
     [hand,pos]=opts[Math.floor(R()*opts.length)].split('-'); meter='4/4';
   }
+  const K=SR_KEYS[key], keyF=K.f, keyFam=(SR_KEY_FAMS.find(x=>x[1].includes(key))||[null])[0];
   const [nb,bt]=meter.split('/').map(Number), barLen=nb*SR_D*4/bt;
-  // Bars that have to show the new thing (1 or 2 of them, never the last); the others leave it out
+  // Bars that have to show the new thing (1 or 2 of them, never the last; a move of the hand never the first)
   const perBar=ramp && lv.per!=='piece';
-  const cand=[]; for(let b=0;b<bars-1;b++) cand.push(b);
+  const cand=[]; for(let b=(ramp==='shift'||ramp==='wide')?1:0;b<bars-1;b++) cand.push(b);
   for(let i=cand.length-1;i>0;i--){ const j=Math.floor(R()*(i+1)); [cand[i],cand[j]]=[cand[j],cand[i]]; }
-  const must=new Set(perBar ? cand.slice(0,Math.min(lv.ramp,cand.length)) : []);
+  // (a rit. is followed by "a tempo" in the next bar, so two rit. bars are never side by side)
+  const pickBars=ramp==='rit' && lv.ramp>=2 ? [0,2] : cand;
+  const must=new Set(perBar ? pickBars.slice(0,Math.min(lv.ramp,pickBars.length)) : []);
   // The rhythm
   const rhythmIds=new Set(SR_CELLS.map(c=>c.id));
   const rRamp=perBar && rhythmIds.has(ramp) ? ramp : null;
+  const pRamp=perBar && !rRamp ? ramp : null;   // a new thing in some bars that isn't a rhythm
+  const mainHand=hand==='both'?'R':hand;
+  const fingerOf=(h,d)=>h==='R'?d+1:5-d;
+  // Where each bar's hand is. In C major the C or G position (or a ledger-line one); in a key, its own positions.
+  // A shift moves the hand to the key's other position for a bar on; beyond an octave moves it an octave.
+  const keyPos=h=>{
+    if(key==='C' && ledger && ledger[0]===h) return {p:SR_LEDGER[ledger], since:intro[h==='R'?'ledT':'ledB']||1};
+    if(key==='C') return {p:SR_KEYS.C[h][pos==='G'?1:0], since:0};
+    return {p:K[h][hand==='both'?0:(pos==='G'?1:0)], since:0};
+  };
+  const home=keyPos(mainHand);
+  const other=key==='C' && !ledger ? {p:SR_KEYS.C[mainHand][pos==='G'?0:1], since:0} : key!=='C' ? {p:K[mainHand][pos==='G'?0:1], since:0} : null;
+  const octave={p:[home.p[0], home.p[1]+(mainHand==='R'?1:-1)], since:intro.wide||1};
+  const barPos=[], moveBars=[], ovaBars=[];
+  let cur=home;
+  for(let b=0;b<bars;b++){
+    if(b>0 && hand!=='both' && !plain){
+      const sh=other && (pRamp==='shift' ? must.has(b) : has('shift') && R2()<often('shift'));
+      const wd=pRamp==='wide' ? must.has(b) : has('wide') && R2()<often('wide')*0.6;
+      if(wd) cur=cur===octave ? home : octave;
+      else if(sh) cur=cur===other ? home : other;
+      if(b===bars-1) cur=home;   // the last bar is back home, so the piece ends on its key note
+      if(barPos.length && cur!==barPos[b-1]) moveBars.push(b);
+    }
+    barPos.push(cur);
+  }
   const usable=c=>{
     if(warm==='notes') return c.id==='start' || (c.id==='q' && has('q'));
     if(!has(c.id)) return false;
@@ -5344,13 +5471,14 @@ function srPiece(o){
   // The rhythm, then the notes; if the notes can't do what the level asks on that rhythm, try another rhythm
   let rh=null, heads=null, seq=null;
   const held=n=>n.tie==='stop'||n.tie==='both';
+  const tied=n=>!!n.tie;
   for(let attempt=0;attempt<30 && !seq;attempt++){
     const rbars=[]; let tieIn=false;
     for(let b=0;b<bars;b++){
       const isMust=!!rRamp && must.has(b);
       const pool=SR_CELLS.filter(c=>usable(c) && (c.id!==rRamp || isMust));
       const r=srFillBar(R, pool, {barLen, meter, wt:c=>c.w*fresh(c.id), must:isMust?rRamp:null, mustLast:isMust && rRamp==='tie',
-        first:b===0, tieIn, endLong:b===bars-1});
+        first:b===0, tieIn, endLong:b===bars-1, noTieOut:b<bars-1 && barPos[b+1]!==barPos[b]});   // no holding a key while the hand moves
       rbars.push(r.cells); tieIn=r.tieOut;
     }
     // Cells -> notes, with ties and where each starts
@@ -5371,11 +5499,13 @@ function srPiece(o){
     };
     rh=notesOf(rbars);   // the hand that reads the tune (the left one in a left-hand piece)
     // The notes: a walk through the hand position from its first note back to it; a tied note keeps its pitch
-    const pRamp=perBar && !rRamp ? ramp : null;   // fg, skip or leap coming in
+    // (pRamp: fg, skip or leap coming in, or a Phase B thing in some bars)
     const degB=b=>pRamp==='fg' ? (must.has(b)?5:3) : has('fg')?5:3;
     const maxAll=warm==='notes' ? (has('skip')?2:1) : has('leap')?4:has('skip')?2:1;
     const maxB=b=>pRamp==='skip' ? (must.has(b)?2:1) : pRamp==='leap' ? (must.has(b)?4:2) : maxAll;
     heads=[]; rh.forEach(bar=>bar.forEach(c=>c.notes.forEach(n=>{ if(!n.rest) heads.push(n); })));
+    // 8va bars and naturals need bars without ties across the bar line; a natural needs a note heard twice
+    if(pRamp==='ova' && attempt<29 && [...must].some(b=>heads.some(n=>n.bar===b && tied(n)))) continue;
     const IW=[0.5,4,3,1.6,1.2];
     if(warm==='rhythm') seq=heads.map(()=>0);
     else {
@@ -5404,7 +5534,21 @@ function srPiece(o){
         // The bars that must show the new notes or moves do
         let needOk=true;
         for(const b of must){
-          if(!pRamp) break;
+          if(pRamp==='nat'){
+            const seen={}; let twice=false;
+            heads.forEach((n,i)=>{ if(n.bar===b && !tied(n)){ seen[s[i]]=(seen[s[i]]||0)+1; if(seen[s[i]]>1) twice=true; } });
+            if(!twice){ needOk=false; break; }
+            continue;
+          }
+          // a sharp (or flat) needs a note in the bar a whole step below (or above) the next one, as the key spells it
+          if(pRamp==='sharp' || pRamp==='flat'){
+            const dir=pRamp==='sharp'?1:-1, P=barPos[b].p;
+            const can=d=>{ const n=srSpell(P,d,keyF); if(srKeyAlt(keyF,n.letter)) return false;
+              const abs=P[1]*7+P[0]+d+dir, nb=srSpell([abs%7, Math.floor(abs/7)],0,keyF); return Math.abs(nb.midi-n.midi)===2; };
+            if(!heads.some((n,i)=>n.bar===b && !tied(n) && can(s[i]))){ needOk=false; break; }
+            continue;
+          }
+          if(pRamp!=='fg' && pRamp!=='skip' && pRamp!=='leap') break;
           let got=false;
           for(let i=0;i<heads.length;i++){
             if(heads[i].bar!==b) continue;
@@ -5418,34 +5562,94 @@ function srPiece(o){
       if(!seq && attempt===29) seq=fallback || heads.map(()=>0);
     }
   }
-  const mainHand=hand==='both'?'R':hand, notes5=SR_POS[mainHand+'-'+pos];
-  const fingerOf=(h,d)=>h==='R'?d+1:5-d;
-  heads.forEach((n,i)=>{ n.midi=notes5[seq[i]]; n.deg=seq[i]; n.hand=mainHand; });
-  // Hands together 1: the left hand holds the key note or the fifth, whichever suits the tune above it
+  // 8va (an octave higher than written; 8vb for the left hand): whole bars, never tied across the bar line
+  for(let b=0;b<bars && hand!=='both' && !plain;b++){
+    const clean=!heads.some(n=>n.bar===b && tied(n));
+    if(clean && (pRamp==='ova' ? must.has(b) : has('ova') && R2()<often('ova')*0.6)) ovaBars.push(b);
+  }
+  heads.forEach((n,i)=>{
+    n.deg=seq[i]; n.hand=mainHand;
+    if(i>0 && held(n)){ const p=heads[i-1]; Object.assign(n,{letter:p.letter, oct:p.oct, alter:p.alter, midi:p.midi, since:p.since}); return; }
+    const P=barPos[n.bar]; Object.assign(n, srSpell(P.p, seq[i], keyF));
+    n.since=P.since || srNoteIntro(n.midi, intro);
+    if(n.alter && key!=='C') n.since=Math.max(n.since, intro[keyFam]||1);
+    if(ovaBars.includes(n.bar)){ const k=mainHand==='R'?1:-1; n.oct+=k; n.midi+=12*k; n.since=Math.max(n.since, intro.ova||1); }
+  });
+  // The first note after the hand moves (it gets its fingering)
+  for(const b of moveBars){ const n=heads.find(x=>x.bar===b && !held(x)); if(n) n.moved=true; }
+  // Sharps, flats and naturals: one note in the bar is raised or lowered, and stays so to the end of the bar.
+  // A natural cancels the key signature, or the bar's earlier sharp or flat.
+  const accKinds=['sharp','flat','nat'].filter(has), accBars={};
+  const SHARP_W={0:3,3:4,4:2,1:1}, FLAT_W={6:4,2:3,5:2,1:1,4:1};
+  for(let b=0;b<bars && accKinds.length && !plain;b++){
+    let kind=['sharp','flat','nat'].includes(pRamp) ? (must.has(b)?pRamp:null) : null;
+    if(!kind && b<bars-1 && R2()<0.15) kind=accKinds[Math.floor(R2()*accKinds.length)];
+    if(!kind) continue;
+    const inBar=heads.filter(n=>n.bar===b && !tied(n));
+    const groups={}; inBar.forEach(n=>{ const k=n.letter+'/'+n.oct; (groups[k]=groups[k]||[]).push(n); });
+    const gap=(n,dir)=>{ const nl=(n.letter+(dir>0?1:6))%7, no=n.oct+(dir>0 && n.letter===6?1:dir<0 && n.letter===0?-1:0);
+      const m2=(no+1)*12+SR_LET[nl]+srKeyAlt(keyF,nl); return Math.abs(m2-n.midi); };
+    const opts=[];
+    for(const k in groups){
+      const g=groups[k], n=g[0], kAlt=srKeyAlt(keyF,n.letter);
+      if(kind==='sharp' && kAlt===0 && gap(n,1)===2) opts.push([g,1,SHARP_W[n.letter]||0.5]);
+      if(kind==='flat' && kAlt===0 && gap(n,-1)===2) opts.push([g,-1,FLAT_W[n.letter]||0.5]);
+      if(kind==='nat' && kAlt!==0) opts.push([g,0,2]);
+      if(kind==='nat' && kAlt===0 && g.length>1){
+        if(gap(n,1)===2) opts.push([g,'n+',SHARP_W[n.letter]||0.5]);
+        else if(gap(n,-1)===2) opts.push([g,'n-',FLAT_W[n.letter]||0.5]);
+      }
+    }
+    if(!opts.length) continue;
+    let sum=opts.reduce((a,x)=>a+x[2],0), r=R2()*sum, pick=opts[opts.length-1];
+    for(const x of opts){ r-=x[2]; if(r<=0){ pick=x; break; } }
+    const [g,how]=pick, since=intro[kind]||1;
+    g.forEach((n,i)=>{
+      const to=how==='n+' ? (i<g.length-1?1:0) : how==='n-' ? (i<g.length-1?-1:0) : how;
+      n.midi+=to-n.alter; n.alter=to; n.since=Math.max(n.since, since);
+    });
+    accBars[b]=kind;
+  }
+  // Hands together: the left hand holds the key note or the fifth (1), or plays them in quarter notes (2),
+  // whichever suits the tune above it
   let lh=null;
   if(hand==='both'){
-    const lhNotes=SR_POS['L-'+pos];
-    const lbars=rh.map((bar,b)=>{
+    const lp=key==='C' ? SR_KEYS.C.L[pos==='G'?1:0] : K.L[0];
+    const lnote=(deg,d,type,dot,b,t)=>Object.assign({d, type, dot, rest:0, bar:b, t, deg, hand:'L', since:0}, srSpell(lp, deg, keyF));
+    const harmony=(b,t,len)=>{
+      const above=heads.filter(n=>n.bar===b && n.t>=t && n.t<t+len);
+      const dom=above.filter(n=>n.deg===1||n.deg===3||n.deg===4).length, ton=above.filter(n=>n.deg===0||n.deg===2).length;
+      return (b===0 || b===bars-1 || dom<=ton) ? 0 : 4;
+    };
+    lh=rh.map((bar,b)=>{
+      if(lhq && b<bars-1){
+        const pats=[[[0,2,4,2],[0,4,2,4],[0,4,0,4]], [[4,1,3,1],[4,3,4,3],[4,1,4,1]]];
+        const cells=[];
+        for(let t=0;t<barLen;t+=24>barLen?barLen:24){
+          const len=Math.min(24,barLen-t), deg=harmony(b,t,len), pat=pats[deg?1:0][Math.floor(R2()*3)];
+          for(let q=0;q<len/12;q++){ const n=lnote(pat[q%4],12,'quarter',0,b,t+q*12); cells.push({id:'lh', notes:[n]}); }
+        }
+        return cells;
+      }
       const spans=meter==='4/4' ? (b<bars-1 && R()<0.5 ? [24,24] : [48]) : meter==='3/4' ? [36] : [24];
       let t=0;
       return spans.map(len=>{
-        const above=heads.filter(n=>n.bar===b && n.t>=t && n.t<t+len);
-        const dom=above.filter(n=>n.deg===1||n.deg===3||n.deg===4).length, ton=above.filter(n=>n.deg===0||n.deg===2).length;
-        const deg=(b===0 || b===bars-1 || dom<=ton) ? 0 : 4;
-        const v=len===48?SR_VAL.w:len===36?SR_VAL.dh:SR_VAL.h;
-        const n={d:v[0], type:v[1], dot:v[2]?1:0, rest:0, bar:b, t, midi:lhNotes[deg], deg, hand:'L'};
+        const deg=harmony(b,t,len), v=len===48?SR_VAL.w:len===36?SR_VAL.dh:SR_VAL.h;
+        const n=lnote(deg, v[0], v[1], v[2]?1:0, b, t);
         t+=len; return {id:'lh', notes:[n]};
       });
     });
-    lh=lbars;
+    lh.forEach(bar=>bar.forEach(c=>c.notes.forEach(n=>{ n.since=srNoteIntro(n.midi,intro); if(n.alter) n.since=Math.max(n.since, intro[keyFam]||1); })));
   }
   // Training wheels: note names (st.N), fingering (st.F) and counting (st.C)
-  const newNote=m=>L-srNoteIntro(m,intro)<=8;
+  const newNote=n=>L-n.since<=8;
+  // Fingering: every note, then the first note and wherever the hand moves, then only where it moves (a piece
+  // that starts away from the C position counts as a move)
+  const startsAway=key!=='C' || pos!=='C' || !!ledger;
   const label=(n,first,firstInPiece)=>{
     if(n.rest || held(n)) return;
-    const name=SR_STEP_NAMES[n.midi%12];
-    n.name=(st.N===0 || (st.N===1 && first) || newNote(n.midi)) ? name : null;
-    n.f=(st.F===0 || firstInPiece) ? fingerOf(n.hand, n.deg) : null;
+    n.name=(st.N===0 || (st.N===1 && first) || newNote(n)) ? srNoteName(n) : null;
+    n.f=(st.F===0 || (firstInPiece && (st.F===1 || startsAway)) || n.moved) ? fingerOf(n.hand, n.deg) : null;
   };
   const markHand=bs=>{ let firstSeen=false; bs.forEach(bar=>{ let firstBar=true; bar.forEach(c=>c.notes.forEach(n=>{ if(n.rest||held(n)) return; label(n, firstBar, !firstSeen); firstBar=false; firstSeen=true; })); }); };
   markHand(rh); if(lh) markHand(lh);
@@ -5462,29 +5666,96 @@ function srPiece(o){
     counted++;
     bar.forEach(c=>c.notes.forEach(n=>{ if(!n.rest && !held(n)){ const lab=countLabel(n.t/SR_D, nb, bt); if(lab) n.count=lab; } }));
   });
-  const bpm=o.bpm||srStartBpm(L);
+  // Marks on the music: dynamics, hairpins, rit. and a tempo, 8va
+  const marks=[]; for(let b=0;b<bars;b++) marks.push({});
+  if(!plain){
+    const dynNew={dyn1:['p','f'], dyn2:['mp','mf'], dyn3:['pp','ff']};
+    const known=[].concat(...['dyn1','dyn2','dyn3'].filter(id=>it[id]===3).map(id=>dynNew[id]));
+    const dRamp=dynNew[pRamp]||null;
+    let last=null;
+    const pickDyn=list=>{ const l=list.filter(d=>d!==last); const d=l[Math.floor(R2()*l.length)]||list[0]; last=d; return d; };
+    for(let b=0;b<bars;b++){
+      if(dRamp && must.has(b)) marks[b].dyn=pickDyn(dRamp);
+      else if(known.length && (b===0 || (b<bars-1 && R2()<often('dyn1')*0.6))) marks[b].dyn=pickDyn(known);
+    }
+    // Hairpins: louder or softer across the bar, into the next bar's dynamic
+    const levelAt=b=>{ for(let k=b;k>=0;k--) if(marks[k].dyn) return SR_DYN_ORDER.indexOf(marks[k].dyn); return 3; };
+    const allDyn=known.length ? known : ['p','f'];
+    for(let b=0;b<bars-1;b++){
+      if(!(pRamp==='hair' ? must.has(b) : has('hair') && R2()<often('hair')*0.6)) continue;
+      // louder or softer, towards a dynamic you know (one that's there to go to)
+      const now=levelAt(b), louder=allDyn.filter(d=>SR_DYN_ORDER.indexOf(d)>now), softer=allDyn.filter(d=>SR_DYN_ORDER.indexOf(d)<now);
+      const up=!softer.length || (louder.length && R2()<0.5), to=up?louder:softer;
+      marks[b].wedge=up?'crescendo':'diminuendo';
+      if(to.length && !marks[b+1].dyn) marks[b+1].dyn=to[Math.floor(R2()*to.length)];
+    }
+    // rit. ... a tempo in the middle; or a rit. into the last bar
+    for(let b=0;b<bars-1;b++) if(pRamp==='rit' && must.has(b)){ marks[b].words=['rit.']; marks[b+1].words=['a tempo']; }
+    if(pRamp!=='rit' && has('rit') && R2()<0.3) marks[bars-1].words=['rit.'];
+    ovaBars.forEach(b=>{ marks[b].ova=mainHand==='R'?'8va':'8vb'; });
+  }
+  const bpm0=o.bpm||srStartBpm(L);
+  const bpm=word ? Math.max(40, Math.min(st.cap, Math.round(bpm0*SR_TEMPO_WORDS[word]))) : bpm0;
   const staves=hand==='both' ? [{clef:'G', bars:rh, nameLine:counted?2:1}, {clef:'F', bars:lh, nameLine:1}]
     : [{clef:hand==='L'?'F':'G', bars:rh, nameLine:counted?2:1}];
-  const xml=srXml({meter:[nb,bt], bpm, staves});
+  const xml=srXml({meter:[nb,bt], bpm, staves, fifths:keyF, minor:!!K.minor, word, marks});
   // Whether this piece shows the level's new thing, and in which bars
-  const inPiece={m34:meter==='3/4', m24:meter==='2/4', lh:hand==='L', ht1:hand==='both', gpos:pos==='G'};
+  const inPiece={m34:meter==='3/4', m24:meter==='2/4', lh:hand==='L', ht1:hand==='both' && !lhq, ht2:hand==='both' && lhq, gpos:pos==='G',
+    ledT:!!ledger && ledger[0]==='R', ledB:!!ledger && ledger[0]==='L', tword:!!word};
+  SR_KEY_FAMS.forEach(([id,keys])=>{ inPiece[id]=keys.includes(key); });
   const uses=lv.kind==='new' && !warm ? (lv.per==='piece' ? !!inPiece[lv.id] : true) : false;
   const newBars=!uses ? [] : perBar ? [...must].sort((a,b)=>a-b) : rh.map((_,b)=>b);
-  // What each bar is made of (the tests check the ramps with it): its rhythm cells and its notes
-  const barIds=rh.map(bar=>bar.map(c=>c.id)), barNotes=rh.map(bar=>[].concat(...bar.map(c=>c.notes.filter(n=>!n.rest).map(n=>({midi:n.midi, held:held(n), name:n.name||null, f:n.f||null, count:n.count||null})))));
-  return {xml, level:L, seed, meter, hand, pos, bpm, bars, newBars, uses, warm, barIds, barNotes};
+  // What each bar is made of (the tests check the ramps with it): its rhythm cells, its notes and its marks
+  const barIds=rh.map(bar=>bar.map(c=>c.id)), barNotes=rh.map(bar=>[].concat(...bar.map(c=>c.notes.filter(n=>!n.rest).map(n=>({midi:n.midi, held:held(n), name:n.name||null, f:n.f||null, count:n.count||null, alter:n.alter, letter:n.letter})))));
+  return {xml, level:L, seed, meter, hand, pos, bpm, bars, newBars, uses, warm, barIds, barNotes,
+    key, keyName:K.name, fifths:keyF, ledger, word, marks, moveBars, ovaBars, accBars,
+    handPos:srPosName(home.p, keyF), lhq};
 }
 // Bars of cells, on one or two staves, as MusicXML. o: meter [beats, beat type], bpm, staves [{clef 'G'/'F', bars,
 // nameLine}]. A note: d, type, dot, rest, tie, midi, f (finger), name, count (the counting under it).
 function srXml(o){
-  const two=o.staves.length>1, barLen=o.meter[0]*SR_D*4/o.meter[1];
+  const two=o.staves.length>1, barLen=o.meter[0]*SR_D*4/o.meter[1], f=o.fifths||0, marks=o.marks||[];
   const ALT=[0,1,0,1,0,0,1,0,1,0,1,0];
+  // Which notes need a sharp, flat or natural printed: one that differs from the key signature or from the bar's
+  // earlier accidental on that note. A tied note carries on without one. A note put back the bar after an
+  // accidental gets a reminder in brackets.
+  o.staves.forEach(st=>{
+    let before={};
+    st.bars.forEach(cells=>{
+      const state={}, now={};
+      cells.forEach(c=>c.notes.forEach(n=>{
+        n.acc=null; n.caut=false;
+        if(n.rest || n.letter==null) return;
+        const k=n.letter+'/'+n.oct, keyA=srKeyAlt(f,n.letter);
+        if(n.tie==='stop'||n.tie==='both') return;
+        const want=k in state ? state[k] : keyA;
+        if(n.alter!==want) n.acc=n.alter>0?'sharp':n.alter<0?'flat':'natural';
+        else if(!(k in state) && k in before && before[k]!==n.alter){ n.acc=n.alter>0?'sharp':n.alter<0?'flat':'natural'; n.caut=true; }
+        state[k]=n.alter; if(n.alter!==keyA) now[k]=n.alter;
+      }));
+      before=now;
+    });
+  });
+  const dt=x=>'<direction-type>'+x+'</direction-type>';
+  const dir=(x,place)=>{ const snd=/<sound [^>]*\/>$/.exec(x); if(snd) x=x.slice(0,snd.index);
+    return '<direction'+(place?' placement="'+place+'"':'')+'>'+x+(two?'<staff>1</staff>':'')+(snd?snd[0]:'')+'</direction>'; };
+  // rit.: the sound slows through the bar (to about 70%); a tempo: back to the tempo at the top
+  const tempoAt=bpm=>'<sound tempo="'+Math.round(bpm)+'"/>';
+  const marksBefore=m=>(m.words||[]).map(w=>dir(dt('<words font-style="italic">'+xmlEsc(w)+'</words>')+(w==='a tempo'?'<sound tempo="'+o.bpm+'"/>':''),'above')).join('')
+    +(m.dyn?dir(dt('<dynamics><'+m.dyn+'/></dynamics>'),'below'):'')
+    +(m.wedge?dir(dt('<wedge type="'+m.wedge+'"/>'),'below'):'')
+    +(m.ova?dir(dt('<octave-shift type="'+(m.ova==='8va'?'down':'up')+'" size="8"/>'),m.ova==='8va'?'above':'below'):'');
+  const marksAfter=m=>(m.wedge?dir(dt('<wedge type="stop"/>'),'below'):'')
+    +(m.ova?dir(dt('<octave-shift type="stop" size="8"/>'),m.ova==='8va'?'above':'below'):'');
   const lyric=(num,text,name)=>'<lyric number="'+num+'"'+(name?' name="'+name+'"':'')+' placement="below"><syllabic>single</syllabic><text>'+xmlEsc(text)+'</text></lyric>';
   const noteXml=(n,bl,s,si)=>{
-    let x='<note>'+(n.rest?'<rest/>':'<pitch><step>'+SR_STEP_NAMES[n.midi%12]+'</step>'+(ALT[n.midi%12]?'<alter>1</alter>':'')+'<octave>'+(Math.floor(n.midi/12)-1)+'</octave></pitch>')+'<duration>'+n.d+'</duration>';
+    const pitch=n.letter!=null ? '<pitch><step>'+SR_LETTERS[n.letter]+'</step>'+(n.alter?'<alter>'+n.alter+'</alter>':'')+'<octave>'+n.oct+'</octave></pitch>'
+      : '<pitch><step>'+SR_STEP_NAMES[n.midi%12]+'</step>'+(ALT[n.midi%12]?'<alter>1</alter>':'')+'<octave>'+(Math.floor(n.midi/12)-1)+'</octave></pitch>';
+    let x='<note>'+(n.rest?'<rest/>':pitch)+'<duration>'+n.d+'</duration>';
     if(n.tie==='start'||n.tie==='both') x+='<tie type="start"/>';
     if(n.tie==='stop'||n.tie==='both') x+='<tie type="stop"/>';
-    x+='<voice>'+(si*4+1)+'</voice><type>'+n.type+'</type>'+(n.dot?'<dot/>':'')+(two?'<staff>'+(si+1)+'</staff>':'')+bl.join('');
+    x+='<voice>'+(si*4+1)+'</voice><type>'+n.type+'</type>'+(n.dot?'<dot/>':'')
+      +(n.acc?'<accidental'+(n.caut?' cautionary="yes" parentheses="yes"':'')+'>'+n.acc+'</accidental>':'')+(two?'<staff>'+(si+1)+'</staff>':'')+bl.join('');
     const nt=[];
     if(n.tie==='start'||n.tie==='both') nt.push('<tied type="start"/>');
     if(n.tie==='stop'||n.tie==='both') nt.push('<tied type="stop"/>');
@@ -5501,13 +5772,18 @@ function srXml(o){
     let x='<measure number="'+(i+1)+'">';
     if(i>0 && i%2===0) x+='<print new-system="yes"/>';   // a phone shows two bars a line (renderPages' perLine)
     if(i===0){
-      x+='<attributes><divisions>'+SR_D+'</divisions><key><fifths>'+(o.fifths||0)+'</fifths></key><time><beats>'+o.meter[0]+'</beats><beat-type>'+o.meter[1]+'</beat-type></time>'+
+      x+='<attributes><divisions>'+SR_D+'</divisions><key><fifths>'+f+'</fifths>'+(o.minor?'<mode>minor</mode>':'')+'</key><time><beats>'+o.meter[0]+'</beats><beat-type>'+o.meter[1]+'</beat-type></time>'+
         (two?'<staves>2</staves>':'')+o.staves.map((s,k)=>clef(s.clef,k+1)).join('')+'</attributes>';
+      if(o.word) x+=dir(dt('<words font-weight="bold">'+xmlEsc(o.word)+'</words>'),'above');
       x+='<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+o.bpm+'</per-minute></metronome></direction-type>'+(two?'<staff>1</staff>':'')+'<sound tempo="'+o.bpm+'"/></direction>';
     }
     o.staves.forEach((s,si)=>{
       if(si>0) x+='<backup><duration>'+barLen+'</duration></backup>';
-      for(const c of s.bars[i]){ const bl=rgBeams(c.notes); c.notes.forEach((n,k)=>{ x+=noteXml(n,bl[k],s,si); }); }
+      if(si===0 && marks[i]) x+=marksBefore(marks[i]);
+      const rit=si===0 && marks[i] && (marks[i].words||[]).includes('rit.');
+      if(rit) x+=tempoAt(o.bpm*0.94);
+      for(const c of s.bars[i]){ const bl=rgBeams(c.notes); c.notes.forEach((n,k)=>{ if(rit && n.t>0) x+=tempoAt(o.bpm*(0.94-0.26*n.t/barLen)); x+=noteXml(n,bl[k],s,si); }); }
+      if(si===0 && marks[i]) x+=marksAfter(marks[i]);
     });
     if(i===nBars-1) x+='<barline location="right"><bar-style>light-heavy</bar-style></barline>';
     measures.push(x+'</measure>');
@@ -6674,7 +6950,7 @@ function srOpen(){
   const P=srProg();
   SR.level=Math.max(1,Math.min(SR_BUILT,parseInt(readPref('md-sr-level'),10)||1));
   SR.seed=parseInt(readPref('md-sr-seed'),10)||srPickSeed(SR.level,P);
-  SR.bpm=srBpmFor(SR.level); SR.warm=null; SR.test=false; SR.practice=false;
+  SR.bpm=srBpmFor(SR.level); SR.warm=null; SR.test=false; SR.practice=false; SR.place=null;
   srSave(P);
   srLoad().then(ok=>{ if(ok){ srPlacement(); srAutoCard(); } });
 }
@@ -6712,11 +6988,12 @@ function srUi(){
   Object.values(show).forEach(id=>{ $(id).hidden=id!==show[ph]; });
   $('rhLevel').max=String(SR_BUILT); $('rhLevel').value=String(L);
   $('rhEasier').disabled=L<=1 || !!w; $('rhHarder').disabled=L>=SR_BUILT || !!w; $('rhLevel').disabled=!!w;
-  $('rhLevelName').textContent=w ? 'Warm-up '+(w.i+1)+' of 3: '+SR_WARM[w.i].name : 'Level '+L+' of '+SR_MAX+' · '+srLevelText(lv);
+  $('rhLevelName').textContent=w ? 'Warm-up '+(w.i+1)+' of 3: '+SR_WARM[w.i].name : SR.place ? 'Placement check · piece '+(SR.place.i+1)+' (level '+L+')' : 'Level '+L+' of '+SR_MAX+' · '+srLevelText(lv);
   $('rhSeed').value=String(SR.seed);
   $('srBpm').textContent=String(SR.bpm); $('srCap').textContent='limit '+lv.st.cap;
   $('srSlower').disabled=SR.bpm<=40;
-  $('srTest').hidden=!!w; $('srWarm').hidden=!!w; $('srWarmStop').hidden=!w;
+  $('srTest').hidden=!!w || !!SR.place; $('srWarm').hidden=!!w || !!SR.place; $('srWarmStop').hidden=!w;
+  $('rhEasier').disabled=$('rhEasier').disabled || !!SR.place; $('rhHarder').disabled=$('rhHarder').disabled || !!SR.place; $('rhLevel').disabled=!!w || !!SR.place;
   $('srWarm').textContent=P.warm===srToday() ? 'Warm-up ✓' : 'Warm-up';
   $('srProg').textContent=w ? 'Warm-ups don’t change your level or your streak.' : srProgText(P, L, lp);
   $('srCover').value=SR.opts.cover; $('srLookT').value=String(SR.opts.look);
@@ -6749,9 +7026,9 @@ function srCountDay(P, L, passed, warm){
 function srSetLevel(L){
   L=Math.max(1,Math.min(SR_BUILT,L|0));
   const P=srProg();
-  SR.level=L; SR.bpm=srBpmFor(L); SR.seed=srPickSeed(L,P); SR.warm=null; SR.test=false; SR.practice=false;
+  SR.level=L; SR.bpm=srBpmFor(L); SR.seed=srPickSeed(L,P); SR.warm=null; SR.test=false; SR.practice=false; SR.place=null;
   srSave(P);
-  $('rhSuggest').hidden=true; $('srReality').hidden=true;
+  $('rhSuggest').hidden=true; $('srReality').hidden=true; $('srBack').textContent='Done';
   return srLoad().then(ok=>{ if(ok) srAutoCard(); return ok; });
 }
 // The first time a level brings something new, its lesson card opens by itself
@@ -6766,8 +7043,10 @@ function srAutoCard(){
 function srPlacement(){
   if(readPref('md-sr-placed')) return;
   const old=parseInt(readPref('md-rh-level'),10), to=old>1 ? srFromOld(old) : 1;
-  if(to<=1 || Object.keys(srProg().lv).some(k=>(srProg().lv[k].runs||0)>0)){ writePref('md-sr-placed','1'); return; }
-  $('srPlaceMsg').textContent='You were on level '+old+' of the old Rhythm page. Level '+to+' here covers the same ground.';
+  if(Object.keys(srProg().lv).some(k=>(srProg().lv[k].runs||0)>0)){ writePref('md-sr-placed','1'); return; }
+  $('srPlaceMsg').textContent=to>1 ? 'You were on level '+old+' of the old Rhythm page. Level '+to+' here covers the same ground. Or let the placement check find your level.'
+    : 'New here? The placement check finds your level: a few short pieces, each a step harder, until one is too hard.';
+  $('srPlaceGo').hidden=to<=1;
   $('srPlaceGo').textContent='Start at level '+to;
   $('srPlaceGo').onclick=()=>{ writePref('md-sr-placed','1'); $('srPlace').hidden=true; srSetLevel(to); };
   $('srPlaceNo').onclick=()=>{ writePref('md-sr-placed','1'); $('srPlace').hidden=true; };
@@ -6789,7 +7068,7 @@ function srStart(o){
   const secs=SR.warm ? Math.min(SR.opts.look||15,15) : SR.opts.look;
   srChips(); srUi();
   srBoxes('new', SR.piece.newBars);
-  $('srLookHead').textContent=SR.test ? 'Test out: one pass skips this level. Look first' : 'Look first';
+  $('srLookHead').textContent=SR.place ? 'Placement piece '+(SR.place.i+1)+' (level '+SR.level+'). Look first' : SR.test ? 'Test out: one pass skips this level. Look first' : 'Look first';
   clearInterval(SR.lookTimer);
   if(secs>0){
     SR.lookEnd=performance.now()+secs*1000;
@@ -6802,16 +7081,25 @@ function srStart(o){
   } else $('srTimer').textContent='';
 }
 function srKeyText(p){
-  const where=p.pos==='G' ? 'G position: G A B C D' : 'C position: C D E F G';
   const hands=p.hand==='both' ? 'Both hands: the right hand on the treble staff, the left on the bass.' : p.hand==='L' ? 'Left hand, bass clef.' : 'Right hand, treble clef.';
-  return 'No sharps or flats. '+hands+' Hand in '+where+'.';
+  const moves=(p.moveBars&&p.moveBars.length ? ' The hand moves in bar '+p.moveBars.map(b=>b+1).join(' and ')+': the fingering shows where.' : '')
+    +(p.ovaBars&&p.ovaBars.length ? ' 8va'+(p.hand==='L'?'b':'')+' over bar '+p.ovaBars.map(b=>b+1).join(' and ')+': play it an octave '+(p.hand==='L'?'lower':'higher')+' than written.' : '');
+  if(!p.key || p.key==='C'){
+    if(p.ledger) return 'No sharps or flats. '+hands+' Hand on '+p.handPos+', '+(/hi/.test(p.ledger)?'above':'below')+' the staff: count the ledger lines.'+moves;
+    const where=p.pos==='G' ? 'G position: G A B C D' : 'C position: C D E F G';
+    return 'No sharps or flats. '+hands+' Hand in '+where+'.'+moves;
+  }
+  const n=Math.abs(p.fifths), list=(p.fifths>0?'FCGDAEB':'BEADGCF').slice(0,n).split('').map(c=>c+(p.fifths>0?'♯':'♭')).join(' ');
+  return p.keyName+': '+['','one','two','three'][n]+' '+(p.fifths>0?'sharp':'flat')+(n>1?'s':'')+' ('+list+'), on every one of those notes in the piece. '+hands+' Hand on '+p.handPos+'.'+moves;
 }
+const SR_WORD_TEXT={Andante:'Andante: at a walking pace, a little slower.', Moderato:'Moderato: at a moderate speed.', Allegro:'Allegro: quick and bright, a little faster.'};
 function srTimeText(m){
   return {'4/4':'4/4: four quarter-note beats in a bar. Count “1 2 3 4”.', '3/4':'3/4: three quarter-note beats in a bar. Count “1 2 3”.', '2/4':'2/4: two quarter-note beats in a bar. Count “1 2”.'}[m]||m;
 }
 function srChips(){
   const p=SR.piece, lv=srLevel(SR.level), box=$('srChips');
   const chips=[{id:'key', label:'Key and hands', note:srKeyText(p)}, {id:'time', label:'Time '+p.meter, note:srTimeText(p.meter)},
+    ...(p.word ? [{id:'tempo', label:p.word, note:SR_WORD_TEXT[p.word]+' The metronome mark says exactly how fast.'}] : []),
     {id:'hard', label:'Hardest bar', note:'Tap the bar on the music that looks hardest, and read it twice.'}];
   if(!SR.warm){
     if(lv.kind==='start') chips.push({id:'new', label:'How to sight-read', card:'howto'});
@@ -6863,6 +7151,7 @@ async function srBeginRun(){
   SR.phase='play'; SR.beat=-1; SR.bar=-2; SR.endArm=0; $('srEnd').textContent='End run';
   srUi();
   document.body.classList.add('sr-run');
+  document.body.classList.toggle('sr-noline', !SR.warm && !SR.practice && srLevel(SR.level).st.L>=1);
   loopOn=false; Player.loop=null; drawLoopBoxes();
   if(Player.playing) Player.pause();
   if(Midi.wait) Midi.stop();
@@ -6920,7 +7209,7 @@ function srStopRun(){
   if(Player.playing) Player.pause();
   Player.silent=false; Player.takeClicks=null;
   if(Player.data) Player.seek(0);
-  document.body.classList.remove('sr-run');
+  document.body.classList.remove('sr-run','sr-noline');
   srClearBoxes(); $('rhBeats').innerHTML=''; $('rhPanel').classList.remove('flash','down');
 }
 function srRunDone(){
@@ -6948,6 +7237,7 @@ function srCheckUi(){
   $('srCheckHead').textContent=SR.practice ? 'Practice run. How did it go?' : 'Be honest: did you play it as written?';
 }
 function srResult(){
+  if(SR.place){ srPlaceResult(SR.ans.every(a=>a===true)); return; }
   const pass=SR.ans.every(a=>a===true), P=srProg(), L=SR.level, lp=srLvOf(P,L), lv=srLevel(L);
   let msg; const w=SR.warm;
   $('rhSuggest').hidden=true; $('srReality').hidden=true;
@@ -6965,15 +7255,15 @@ function srResult(){
     if(SR.test && pass){
       lp.done=1; lp.tested=1;
       msg='Pass: you’ve tested out of level '+L+'.';
-      if(L<SR_BUILT){ $('rhSuggestMsg').textContent='Go on to level '+(L+1)+': '+srLevelText(srLevel(L+1))+'?'; $('rhUp').hidden=false; $('rhSuggest').hidden=false; }
+      if(L<SR_BUILT) srSuggestUp(L, '');
     } else if(SR.test){
       msg='Not this time. Carry on at level '+L+'; you can test out again whenever you like.';
     } else if(pass){
       msg='Pass: '+lp.streak+' in a row at level '+L+'.';
       if(lp.streak>=3){
         lp.done=1;
-        if(L<SR_BUILT){ $('rhSuggestMsg').textContent='3 passes in a row. Try level '+(L+1)+': '+srLevelText(srLevel(L+1))+'?'; $('rhUp').hidden=false; $('rhSuggest').hidden=false; }
-        else { $('rhSuggestMsg').textContent='3 passes in a row at the last level so far. More levels arrive with the next update.'; $('rhUp').hidden=true; $('rhSuggest').hidden=false; }
+        if(L<SR_BUILT) srSuggestUp(L, '3 passes in a row. ');
+        else { $('rhSuggestMsg').textContent='3 passes in a row at the last level so far. More levels arrive with the next update.'; $('rhUp').hidden=true; $('rhKc').hidden=true; $('rhSuggest').hidden=false; }
       }
     } else msg='Not yet. Keep going: steady beats fast.';
     if(pass && P.passes%5===0) $('srReality').hidden=false;
@@ -7026,14 +7316,15 @@ function srHearPieceStop(){
 // Leaving the page (back to the library)
 function rhLeave(){
   if(RH.on) srQuiet();
-  RH.on=false; document.body.classList.remove('rhythm-on','sr-run'); $('rhPanel').hidden=true; $('rhSuggest').hidden=true; $('srReality').hidden=true;
+  RH.on=false; document.body.classList.remove('rhythm-on','sr-run','sr-noline'); $('rhPanel').hidden=true; $('rhSuggest').hidden=true; $('srReality').hidden=true;
 }
 
 /* --- the levels list --- */
 function srLevelsOpen(){
   const box=$('srLvList'), P=srProg(); box.textContent='';
-  const heads={A:'Levels 1–'+SR_BUILT, B:'Levels '+(SR_BUILT+1)+'–'+SR_LEVELS.filter(l=>l.ph!=='C').length+': notes beyond the hand position, sharps and flats, keys, dynamics. They arrive with the next update.',
-    C:'Levels '+(SR_LEVELS.filter(l=>l.ph!=='C').length+1)+'–'+SR_MAX+': articulation, pedal, repeats, harder rhythms. Later.'};
+  const nA=SR_LEVELS.filter(l=>l.ph==='A').length;
+  const heads={A:'Levels 1–'+nA, B:'Levels '+(nA+1)+'–'+SR_BUILT+': notes beyond the hand position, sharps and flats, keys, dynamics',
+    C:'Levels '+(SR_BUILT+1)+'–'+SR_MAX+': articulation, pedal, repeats, harder rhythms. They arrive with the next update.'};
   let ph=null;
   for(const lv of SR_LEVELS){
     if(lv.ph!==ph){ ph=lv.ph; const h=document.createElement('h3'); h.textContent=heads[ph]; box.appendChild(h); }
@@ -7151,6 +7442,338 @@ function srQuizNew(tok){
   });
 }
 
+/* ===================== SIGHT-READING: KNOWLEDGE CHECK, NOTE RUSH, PLACEMENT CHECK ===================== */
+// Three extras around the levels. The knowledge check is a 6-question quiz on what a level brought in (note names,
+// values and rests, symbols, keys, dynamics, plus a listening question from the level's Learn card); passing it
+// (5 of 6) comes before the "go up a level" suggestion, which can always be skipped. Note rush is a 60-second
+// note-naming drill. The placement check plays a few pieces from across the levels, test-out style, to find
+// where to start.
+
+// --- Notes drawn straight as SVG, in the music font (quick enough for a drill: no score to lay out) ---
+let srFont=null;
+async function srGlyphFont(){
+  if(srFont) return srFont;
+  try{ await jazzGlyphs(); srFont=jazzFont || await jazzFindFont(); }catch(e){ console.warn(e); }
+  return srFont;
+}
+// One glyph as an SVG path, its origin at (x, y); sp is the staff space in px (a font's em is 4 staff spaces)
+function srGlyph(font, code, x, y, sp){
+  const g=font && font.glyphs && font.glyphs[code]; if(!g || !g.o) return '';
+  const k=sp*4/(font.resolution||1000), t=g.o.trim().split(/\s+/), d=[];
+  const P=(a,b)=>(x+a*k).toFixed(1)+' '+(y-b*k).toFixed(1);
+  for(let i=0;i<t.length;){
+    const c=t[i++], v=j=>parseFloat(t[i+j]);
+    if(c==='m'){ d.push('M'+P(v(0),v(1))); i+=2; }
+    else if(c==='l'){ d.push('L'+P(v(0),v(1))); i+=2; }
+    else if(c==='q'){ d.push('Q'+P(v(2),v(3))+' '+P(v(0),v(1))); i+=4; }
+    else if(c==='b'){ d.push('C'+P(v(2),v(3))+' '+P(v(4),v(5))+' '+P(v(0),v(1))); i+=6; }
+    else if(c==='z') d.push('Z');
+  }
+  return '<path d="'+d.join('')+'"/>';
+}
+// A staff with a clef, a key signature and whole notes. o: clef 'G' or 'F', key (sharps + / flats −),
+// notes [{letter (C=0 … B=6), oct, alter}]
+const SR_KEYSIG={G:{s:[38,35,39,36,33,37,34], f:[34,37,33,36,32,35,31]}, F:{s:[24,21,25,22,19,23,20], f:[20,23,19,22,18,21,17]}};
+function srStaffSvg(font, o){
+  const sp=10, top=3.5*sp, base=o.clef==='F'?18:30, key=o.key||0, notes=o.notes||[], scale=o.scale||1.6;
+  const yOf=dn=>top+4*sp-(dn-base)*sp/2;
+  const nKey=Math.abs(key), x0=3.6*sp+nKey*sp, w=Math.max(12*sp, x0+Math.max(1,notes.length)*5*sp+2*sp), h=11*sp;
+  let s='';
+  for(let i=0;i<5;i++) s+='<line x1="0" x2="'+w+'" y1="'+(top+i*sp)+'" y2="'+(top+i*sp)+'" stroke="#333" stroke-width="1"/>';
+  // clef: the G clef curls round the G line, the F clef's dots sit round the F line
+  const cy=o.clef==='F' ? yOf(24) : yOf(32);
+  s+=font ? srGlyph(font, o.clef==='F'?'v79':'v83', sp*0.5, cy, sp)
+    : '<text x="'+sp*0.4+'" y="'+(cy+(o.clef==='F'?sp*1.1:sp*1.4))+'" font-size="'+(o.clef==='F'?sp*3.4:sp*5.6)+'">'+(o.clef==='F'?'𝄢':'𝄞')+'</text>';
+  const acc=(alt,x,y)=>font ? srGlyph(font, alt>0?'v18':alt<0?'v44':'v4e', x, y, sp)
+    : '<text x="'+x+'" y="'+(y+sp*0.6)+'" font-size="'+sp*2+'">'+(alt>0?'♯':alt<0?'♭':'♮')+'</text>';
+  const ks=SR_KEYSIG[o.clef==='F'?'F':'G'][key>0?'s':'f'];
+  for(let i=0;i<nKey;i++) s+=acc(key>0?1:-1, 3.4*sp+i*sp, yOf(ks[i]));
+  // a whole note's width, for its ledger lines
+  const wg=font && font.glyphs && font.glyphs.v1d, head=wg ? (wg.x_max-wg.x_min)*sp*4/(font.resolution||1000) : sp*1.6;
+  notes.forEach((n,i)=>{
+    const dn=n.oct*7+n.letter, x=x0+i*5*sp+2.4*sp, y=yOf(dn), lx1=x-sp*0.45, lx2=x+head+sp*0.45;
+    for(let d=base-2; d>=dn; d-=2) s+='<line x1="'+lx1+'" x2="'+lx2+'" y1="'+yOf(d)+'" y2="'+yOf(d)+'" stroke="#333" stroke-width="1.2"/>';
+    for(let d=base+10; d<=dn; d+=2) s+='<line x1="'+lx1+'" x2="'+lx2+'" y1="'+yOf(d)+'" y2="'+yOf(d)+'" stroke="#333" stroke-width="1.2"/>';
+    if(n.alter!=null && n.showAcc) s+=acc(n.alter, x-sp*1.5, y);
+    s+=font ? srGlyph(font,'v1d',x,y,sp) : '<ellipse cx="'+(x+sp*0.8)+'" cy="'+y+'" rx="'+sp*0.75+'" ry="'+sp*0.5+'" fill="none" stroke="#1D1D1D" stroke-width="2"/>';
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w*scale+'" height="'+h*scale+'" fill="#1D1D1D" role="img" aria-label="A note on the staff">'+s+'</svg>';
+}
+// The notes a level reads (letter, octave, clef): its hand positions, ledger lines once they're in. all: every
+// note from the G below the treble staff to the C two ledger lines above it, and the bass staff's from C2 to E4.
+function srNotePool(L, all){
+  const it=srLevel(L).st.it, has=id=>all || (it[id]||0)>=1, out=[], seen=new Set();
+  const add=(clef,from,to)=>{ for(let d=from;d<=to;d++){ const k=clef+d; if(seen.has(k)) continue; seen.add(k); out.push({clef, letter:d%7, oct:Math.floor(d/7)}); } };
+  add('G', 28, has('fg')?32:30);                    // C4 to G4 (C D E first)
+  if(has('gpos')) add('G', 33, 36);                 // A4 to D5
+  if(has('ledT')){ add('G', 37, 42); add('G', 25, 27); }   // E5 to C6, G3 to B3
+  if(has('lh')){
+    add('F', 21, 25);                               // C3 to G3
+    if(has('gpos')) add('F', 18, 20);               // G2 to B2
+    if(has('ledB')){ add('F', 26, 30); add('F', 14, 17); }  // A3 to E4, C2 to F2
+  }
+  return out;
+}
+const SR_LETTER_NAMES='CDEFGAB';
+
+// --- The knowledge check ---
+const SR_KC_TOPIC={start:'note', q:'value', fg:'note', rest:'value', skip:'interval', m34:'time', lh:'note', leap:'interval', e:'value',
+  tie:'tie', m24:'time', gpos:'note', ht1:'note', er:'value', dq:'value', dyn1:'dyn', ledT:'ledger', hair:'hair', ledB:'ledger',
+  dyn2:'dyn', shift:'note', sharp:'acc', flat:'acc', nat:'acc', kG:'key', kF:'key', dyn3:'dyn', tword:'tword', rit:'rit', kD:'key',
+  minor:'key', wide:'note', ova:'ova', k3:'key', ht2:'note'};
+const SR_DYN_MEAN={pp:'Very soft', p:'Soft', mp:'Fairly soft', mf:'Fairly loud', f:'Loud', ff:'Very loud'};
+// Up to n options: the answer and others from the list (kept in the list's order)
+function srKcOpts(R, list, ans, n, must){
+  must=(must||[]).filter(x=>x!==ans && list.includes(x));
+  const others=list.filter(x=>x!==ans && !must.includes(x)); for(let i=others.length-1;i>0;i--){ const j=Math.floor(R()*(i+1)); [others[i],others[j]]=[others[j],others[i]]; }
+  const pick=new Set([ans, ...must, ...others.slice(0,Math.max(0,(n||4)-1-must.length))]);
+  const opts=list.filter(x=>pick.has(x)); return {opts, ans:opts.indexOf(ans)};
+}
+// The question makers, by topic. Each gives {q, svg (notes drawn here) or show (examples drawn as music),
+// play (to listen to), opts, ans}
+function srKcMakers(L){
+  const lv=srLevel(L), it=lv.st.it, has=id=>(it[id]||0)>=1;
+  const M={};
+  const noteQ=(R,pool)=>{
+    const n=Object.assign({}, srPick(R,pool));
+    let name=SR_LETTER_NAMES[n.letter], list=SR_LETTER_NAMES.split('');
+    // with sharps or flats in, some notes carry one
+    if((has('sharp')||has('flat')) && R()<0.4){
+      const sh=has('sharp') && (!has('flat') || R()<0.5), set=sh?'FCGDA':'BEADG', sign=sh?'♯':'♭';
+      const cand=pool.filter(p=>set.includes(SR_LETTER_NAMES[p.letter]));
+      if(cand.length){
+        Object.assign(n, srPick(R,cand)); n.alter=sh?1:-1; n.showAcc=true;
+        const L0=SR_LETTER_NAMES[n.letter]; name=L0+sign;
+        list=[]; SR_LETTER_NAMES.split('').forEach(c=>{ if(c===L0) list.push(c); if(set.includes(c)) list.push(c+sign); });
+        const o=srKcOpts(R, list, name, 4, [L0]);
+        return {q:'What’s this note?', svg:{clef:n.clef, notes:[n]}, opts:o.opts, ans:o.ans};
+      }
+    }
+    const o=srKcOpts(R, list, name, 4);
+    return {q:'What’s this note?', svg:{clef:n.clef, notes:[n]}, opts:o.opts, ans:o.ans};
+  };
+  M.note=R=>noteQ(R, srNotePool(L));
+  if(has('ledT')||has('ledB')) M.ledger=R=>{ const all=srNotePool(L);
+    const led=all.filter(p=>p.clef==='G' ? (p.oct*7+p.letter>36 || p.oct*7+p.letter<28) : (p.oct*7+p.letter>25 || p.oct*7+p.letter<18));
+    return noteQ(R, led.length?led:all); };
+  const vals=[['C4w','4 beats','start'],['C4h','2 beats','start'],['C4q','1 beat','q'],['rq','1 beat','rest'],['rh','2 beats','rest'],['rw','4 beats','rest'],
+    ['C4h.','3 beats','m34'],['C4e','½ beat','e'],['re','½ beat','er'],['C4q.','1½ beats','dq']].filter(v=>has(v[2]));
+  const beatList=['½ beat','1 beat','1½ beats','2 beats','3 beats','4 beats'].filter(b=>vals.some(v=>v[1]===b));
+  if(vals.length>1 && beatList.length>1) M.value=R=>{ const v=srPick(R,vals), o=srKcOpts(R, beatList, v[1], 4);
+    return {q:'In 4/4, how long does this '+(v[0][0]==='r'?'rest':'note')+' last?', show:[srMini({music:v[0]})], opts:o.opts, ans:o.ans}; };
+  const meters=['2/4','3/4','4/4'].filter(m=>m==='4/4'||has(m==='3/4'?'m34':'m24'));
+  if(meters.length>1) M.time=R=>{ const m=srPick(R,meters), nb=+m[0], tune={2:'C4q D4q | E4h',3:'C4q D4q E4q | C4h.',4:'C4q D4q E4q F4q | G4w'}[nb];
+    const o=srKcOpts(R, meters.map(x=>x[0]), String(nb), 3);
+    return {q:'How many beats in each bar?', show:[srMini({time:m, music:tune})], opts:o.opts, ans:o.ans}; };
+  if(has('skip')){ const kinds=['Step','Skip'].concat(has('leap')?['Leap']:[]);
+    M.interval=R=>{ const k=srPick(R,kinds), a=srPick(R,['C4','D4','E4']), gap=k==='Step'?1:k==='Skip'?2:3+Math.floor(R()*2);
+      const d=28+'CDE'.indexOf(a[0])+gap, b=SR_LETTER_NAMES[d%7]+Math.floor(d/7), o=srKcOpts(R, kinds, k, 3);
+      return {q:'Step, skip or leap?', show:[srMini({music:a+'h '+b+'h'})], opts:o.opts, ans:o.ans}; }; }
+  if(has('tie')) M.tie=R=>{ const o=srKcOpts(R, ['Play the first and hold it through the second','Play both notes','Play both short'], 'Play the first and hold it through the second', 3);
+    return {q:'Two notes of the same pitch joined by a curve (a tie). What do you play?', show:[srMini({music:'C4q E4h~ | E4q D4q C4h'})], opts:o.opts, ans:o.ans}; };
+  const dyns=[].concat(has('dyn1')?['p','f']:[], has('dyn2')?['mp','mf']:[], has('dyn3')?['pp','ff']:[]);
+  if(dyns.length) M.dyn=R=>{ const d=srPick(R,dyns), o=srKcOpts(R, Object.values(SR_DYN_MEAN), SR_DYN_MEAN[d], 4);
+    return {q:'What does this mark mean?', show:[srMini({music:'!'+d+' C4q E4q G4h'})], opts:o.opts, ans:o.ans}; };
+  if(has('hair')) M.hair=R=>{ const up=R()<0.5, o=srKcOpts(R, ['Gradually louder','Gradually softer','Gradually slower'], up?'Gradually louder':'Gradually softer', 3);
+    return {q:'What does this sign under the notes mean?', show:[srMini({music:(up?'!cresc':'!dim')+' C4q D4q E4q F4q !end | G4w'})], opts:o.opts, ans:o.ans}; };
+  const accQ=[];
+  if(has('sharp')) accQ.push(['What does a sharp (♯) do to a note?','Raises it a half step','F#4h G4h']);
+  if(has('flat')) accQ.push(['What does a flat (♭) do to a note?','Lowers it a half step','Bb4h A4h']);
+  if(has('nat')) accQ.push(['What does a natural (♮) do?','Cancels a sharp or flat','F#4q G4q F4h']);
+  if(has('sharp')||has('flat')) accQ.push(['A sharp or flat in the middle of a bar lasts…','To the end of the bar',null]);
+  if(accQ.length) M.acc=R=>{ const a=srPick(R,accQ);
+    const list=a[2]===null ? ['Just that one note','To the end of the bar','To the end of the piece'] : ['Raises it a half step','Lowers it a half step','Cancels a sharp or flat'];
+    const o=srKcOpts(R, list, a[1], 3);
+    return {q:a[0], show:a[2]?[srMini({music:a[2]})]:null, opts:o.opts, ans:o.ans}; };
+  const keys=['C'].concat(...SR_KEY_FAMS.filter(([id])=>has(id)).map(([,k])=>k));
+  if(keys.length>1) M.key=R=>{
+    const minors=keys.filter(k=>SR_KEYS[k].minor), useMinor=minors.length>1 && R()<0.4;
+    const pool=useMinor ? minors : keys.filter(k=>!SR_KEYS[k].minor);
+    const withSig=pool.filter(k=>SR_KEYS[k].f!==0), k=srPick(R, withSig.length && R()<0.85 ? withSig : pool), names=pool.map(x=>SR_KEYS[x].name);
+    const o=srKcOpts(R, names, SR_KEYS[k].name, 4);
+    return {q:'Which '+(useMinor?'minor':'major')+' key has this key signature?', svg:{clef:'G', key:SR_KEYS[k].f, notes:[]}, opts:o.opts, ans:o.ans}; };
+  if(has('tword')) M.tword=R=>{ const w=srPick(R,['Andante','Moderato','Allegro']), mean={Andante:'At a walking pace', Moderato:'At a moderate speed', Allegro:'Quick and bright'};
+    const o=srKcOpts(R, ['Very slow','At a walking pace','At a moderate speed','Quick and bright'], mean[w], 4);
+    return {q:'What does '+w+' mean?', show:null, opts:o.opts, ans:o.ans}; };
+  if(has('rit')) M.rit=R=>{ const w=R()<0.6?'rit.':'a tempo', ans=w==='rit.'?'Gradually slower':'Back to the first speed';
+    const o=srKcOpts(R, ['Gradually slower','Gradually faster','Back to the first speed'], ans, 3);
+    return {q:'What does '+w+' mean?', show:null, opts:o.opts, ans:o.ans}; };
+  if(has('ova')) M.ova=R=>{ const up=R()<0.5, o=srKcOpts(R, ['Play an octave higher','Play an octave lower','Play eight notes'], up?'Play an octave higher':'Play an octave lower', 3);
+    return {q:(up?'8va over the notes':'8vb under the notes')+' means…', show:null, opts:o.opts, ans:o.ans}; };
+  return M;
+}
+// The questions for level L: two on what the level brought in, one listening question from its Learn card
+// (or the newest card with one), the rest from what's come before, newest first. The first levels know only a
+// few notes, so their checks are shorter (no question twice).
+function srKcQuestions(L, R){
+  const M=srKcMakers(L), qs=[], seen=new Set();
+  const add=topic=>{ if(!M[topic]) return false;
+    for(let t=0;t<12;t++){ const q=M[topic](R), key=q.q+'|'+q.opts[q.ans]+'|'+JSON.stringify(q.svg||q.show||''); if(seen.has(key)) continue; seen.add(key); q.topic=topic; qs.push(q); return true; }
+    return false; };
+  const news=SR_LEVELS.slice(0,L).filter(l=>l.kind==='new' || l.kind==='start').reverse();
+  const own=news.length ? (SR_KC_TOPIC[news[0].id]||'note') : 'note';
+  add(own); add(own);
+  const cardLv=SR_LEVELS.slice(0,L).reverse().find(l=>l.card && srCard(l.card) && srCard(l.card).quiz);
+  if(cardLv){ const c=srCard(cardLv.card), q=c.quiz.make(R); qs.push({q:c.quiz.q, show:q.show||null, play:q.play, opts:c.quiz.opts, ans:q.ans, topic:'ear', card:c.id}); }
+  const topics=[...new Set(news.map(l=>SR_KC_TOPIC[l.id]).filter(Boolean))].filter(t=>t!==own);
+  let i=0; if(!qs.some(q=>q.topic==='note'||q.topic==='ledger')) add('note');
+  while(qs.length<6 && i<40){ const t=topics.length ? topics[Math.min(topics.length-1, Math.floor(Math.pow(R(),1.6)*topics.length))] : 'note'; add(t) || add('note'); i++; }
+  for(let k=qs.length-1;k>0;k--){ const j=Math.floor(R()*(k+1)); [qs[k],qs[j]]=[qs[j],qs[k]]; }
+  return qs.slice(0,6);
+}
+const KC={qs:null, i:0, right:0, answered:false, L:1, tok:0};
+async function srKcShowQ(){
+  const q=KC.qs[KC.i], tok=++KC.tok; KC.answered=false;
+  srHearStop();
+  $('srKcTag').textContent='Level '+KC.L+' · question '+(KC.i+1)+' of '+KC.qs.length;
+  $('srKcQ').textContent=q.q; $('srKcMsg').textContent=q.play ? 'Tap Play, listen, then answer.' : '';
+  $('srKcPlay').hidden=!q.play; $('srKcNext').hidden=true; $('srKcUp').hidden=true; $('srKcBody').hidden=false;
+  const show=$('srKcShow'); show.textContent=''; show.hidden=!(q.svg||q.show);
+  if(q.svg){ const font=await srGlyphFont(); if(tok!==KC.tok) return; const d=document.createElement('div'); d.className='srex srkcstaff'; d.innerHTML=srStaffSvg(font,q.svg); show.appendChild(d); }
+  (q.show||[]).forEach((xml,i)=>{
+    const d=document.createElement('div'); d.className='srquizex';
+    if(q.show.length>1){ const lab=document.createElement('strong'); lab.textContent=q.opts[i]; d.appendChild(lab); }
+    const ex=document.createElement('div'); ex.className='srex'; d.appendChild(ex); show.appendChild(d);
+    SR.cardTok++; srRenderEx(ex, xml, SR.cardTok);
+  });
+  const opts=$('srKcOpts'); opts.textContent='';
+  q.opts.forEach((label,i)=>{
+    const b=document.createElement('button'); b.type='button'; b.className='btn small'; b.textContent=label;
+    b.onclick=()=>{
+      if(KC.answered) return; KC.answered=true;
+      const ok=i===q.ans; if(ok) KC.right++;
+      b.classList.add(ok?'right':'wrong'); if(!ok) opts.children[q.ans].classList.add('right');
+      $('srKcMsg').textContent=ok ? 'Right!' : 'Not quite: it’s '+q.opts[q.ans]+'.';
+      $('srKcNext').hidden=false; $('srKcNext').textContent=KC.i<KC.qs.length-1 ? 'Next question' : 'See how you did';
+    };
+    opts.appendChild(b);
+  });
+}
+function srKcOpen(L){
+  KC.L=L||SR.level; KC.qs=srKcQuestions(KC.L, Math.random); KC.i=0; KC.right=0;
+  $('srKcScrim').classList.add('open');
+  srKcShowQ();
+}
+function srKcEnd(){
+  const n=KC.qs.length, pass=KC.right>=Math.ceil(n*5/6), P=srProg(), lp=srLvOf(P,KC.L);   // 5 of 6 (all of a shorter one)
+  lp.kc=Math.max(lp.kc||0, KC.right); if(pass) lp.kcPass=1; srSave(P);
+  $('srKcBody').hidden=true;
+  $('srKcTag').textContent='Level '+KC.L+' · knowledge check';
+  $('srKcMsg').textContent='';
+  $('srKcResult').textContent=KC.right+' of '+n+' right. '+(pass ? (KC.L<SR_BUILT ? 'Passed: level '+(KC.L+1)+' is a good next step.' : 'Passed.')
+    : 'Have another look at the Learn cards for this level, then try again whenever you like. (It’s only a suggestion: you can still go up.)');
+  $('srKcResult').hidden=false;
+  $('srKcNext').hidden=false; $('srKcNext').textContent='Try again';
+  $('srKcUp').hidden=!(pass && KC.L===SR.level && KC.L<SR_BUILT); $('srKcUp').textContent='Go up to level '+(KC.L+1);
+  // the suggestion under the result updates to match
+  if(KC.L===SR.level && !$('rhSuggest').hidden) srSuggestUp(KC.L);
+}
+function srKcClose(){ srHearStop(); KC.tok++; $('srKcScrim').classList.remove('open'); $('srKcResult').hidden=true; }
+// The "go up a level" suggestion: the knowledge check first, unless it's passed (it can always be skipped)
+function srSuggestUp(L, why){
+  const lp=srProg().lv[L]||{};
+  if(why!=null) SR.upWhy=why;
+  if(lp.kcPass){
+    $('rhSuggestMsg').textContent=(SR.upWhy||'')+'Knowledge check passed. Try level '+(L+1)+': '+srLevelText(srLevel(L+1))+'?';
+    $('rhKc').hidden=true; $('rhUp').textContent='Go up a level'; $('rhUp').classList.add('primary');
+  } else {
+    $('rhSuggestMsg').textContent=(SR.upWhy||'')+'Before level '+(L+1)+': a quick knowledge check, 6 questions on what this level brought in.';
+    $('rhKc').hidden=false; $('rhUp').textContent='Skip, go up'; $('rhUp').classList.remove('primary');
+  }
+  $('rhUp').hidden=false; $('rhSuggest').hidden=false;
+}
+
+// --- Note rush ---
+const RUSH={on:false, end:0, score:0, wrong:0, cur:null, timer:0, pool:null, busy:false, font:null, len:60000};
+function srRushBest(){ try{ return JSON.parse(readPref('md-sr-rush')||'{}')||{}; }catch(e){ return {}; } }
+function srRushRange(){ return $('srRushRange').value==='all' ? 'all' : 'level'; }
+function srRushStat(){
+  const left=RUSH.on ? Math.max(0,Math.ceil((RUSH.end-performance.now())/1000)) : 0, best=srRushBest()[srRushRange()]||0;
+  $('srRushStat').textContent=RUSH.on ? left+' s · '+RUSH.score+' right' : (best ? 'Best: '+best : '');
+}
+async function srRushOpen(){
+  $('srRushScrim').classList.add('open');
+  RUSH.font=await srGlyphFont();
+  srRushIdle();
+}
+function srRushIdle(){
+  RUSH.on=false; clearInterval(RUSH.timer);
+  const pool=srNotePool(srRushRange()==='all'?SR_BUILT:SR.level, srRushRange()==='all');
+  const clefs=[...new Set(pool.map(p=>p.clef))].map(c=>c==='G'?'treble':'bass').join(' and ');
+  $('srRushHint').textContent='Name as many notes as you can in 60 seconds: '+pool.length+' notes, '+clefs+' clef. Tap the letter (or type it).';
+  $('srRushStaff').innerHTML=srStaffSvg(RUSH.font,{clef:'G', notes:[], scale:2.4});
+  $('srRushGo').hidden=false; $('srRushRange').disabled=false;
+  [...$('srRushKeys').children].forEach(b=>{ b.disabled=true; b.classList.remove('right','wrong'); });
+  srRushStat();
+}
+function srRushNext(){
+  let n; do{ n=srPick(Math.random, RUSH.pool); }while(RUSH.pool.length>1 && RUSH.cur && n.clef===RUSH.cur.clef && n.letter===RUSH.cur.letter && n.oct===RUSH.cur.oct);
+  RUSH.cur=n; RUSH.busy=false;
+  $('srRushStaff').innerHTML=srStaffSvg(RUSH.font,{clef:n.clef, notes:[n], scale:2.4});
+  [...$('srRushKeys').children].forEach(b=>b.classList.remove('right','wrong'));
+}
+function srRushGo(){
+  RUSH.pool=srNotePool(srRushRange()==='all'?SR_BUILT:SR.level, srRushRange()==='all');
+  RUSH.on=true; RUSH.score=0; RUSH.wrong=0; RUSH.cur=null; RUSH.end=performance.now()+RUSH.len;
+  $('srRushGo').hidden=true; $('srRushRange').disabled=true; $('srRushMsg').textContent='';
+  [...$('srRushKeys').children].forEach(b=>{ b.disabled=false; });
+  clearInterval(RUSH.timer);
+  RUSH.timer=setInterval(()=>{ srRushStat(); if(performance.now()>=RUSH.end) srRushDone(); },200);
+  srRushNext(); srRushStat();
+}
+function srRushAnswer(letter){
+  if(!RUSH.on || RUSH.busy || !RUSH.cur) return;
+  const ok=letter===RUSH.cur.letter, keys=$('srRushKeys').children;
+  RUSH.busy=true;
+  if(ok){ RUSH.score++; keys[letter].classList.add('right'); setTimeout(()=>{ if(RUSH.on) srRushNext(); },150); }
+  else { RUSH.wrong++; keys[letter].classList.add('wrong'); keys[RUSH.cur.letter].classList.add('right');
+    $('srRushMsg').textContent='That was '+SR_LETTER_NAMES[RUSH.cur.letter]+'.'; setTimeout(()=>{ if(RUSH.on){ $('srRushMsg').textContent=''; srRushNext(); } },700); }
+  srRushStat();
+}
+function srRushDone(){
+  const r=srRushRange(), B=srRushBest(), prev=B[r]||0;
+  if(RUSH.score>prev){ B[r]=RUSH.score; writePref('md-sr-rush', JSON.stringify(B)); }
+  const msg='Time! '+RUSH.score+' right'+(RUSH.wrong?', '+RUSH.wrong+' wrong':'')+'.'+(RUSH.score>prev && prev ? ' A new best!' : prev ? ' Best: '+prev+'.' : '');
+  srRushIdle(); $('srRushMsg').textContent=msg; $('srRushGo').textContent='Again';
+}
+function srRushClose(){ RUSH.on=false; clearInterval(RUSH.timer); $('srRushScrim').classList.remove('open'); }
+
+// --- The placement check: pieces from across the levels, each a step harder, test-out style. The first one
+// you don't pass sets where you start (just after the last one you passed). ---
+const SR_PLACE_LEVELS=[4, 11, 18, 26, 34, 44, 51, 59, 69, 79, 92, 105, 117];
+function srPlaceStart(){
+  $('srPlace').hidden=true; srLevelsClose();
+  SR.place={i:0, passed:0, back:SR.level};
+  srPlaceLoad();
+}
+function srPlaceLoad(){
+  const Lp=SR_PLACE_LEVELS[SR.place.i];
+  SR.level=Lp; SR.bpm=srStartBpm(Lp); SR.seed=1+Math.floor(Math.random()*9999); SR.warm=null; SR.practice=false;
+  $('rhSuggest').hidden=true; $('srReality').hidden=true;
+  srLoad().then(ok=>{ if(ok) srStart({test:true}); });
+}
+function srPlaceResult(pass){
+  const pl=SR.place, Lp=SR_PLACE_LEVELS[pl.i], P=srProg();
+  if(pass){ const lp=srLvOf(P,Lp); lp.done=1; lp.tested=1; pl.passed=Lp; }
+  const last=!pass || pl.i>=SR_PLACE_LEVELS.length-1;
+  let msg;
+  if(!last){ pl.i++; msg='Pass. Placement piece '+(pl.i+1)+' of up to '+SR_PLACE_LEVELS.length+' is from level '+SR_PLACE_LEVELS[pl.i]+'.'; }
+  else { pl.to=Math.min(SR_BUILT, pass ? Lp : (pl.passed ? pl.passed+1 : 1)); pl.over=true;
+    msg=(pass ? 'You passed them all. ' : 'Not this one, and that’s just what this is for. ')+'Start at level '+pl.to+' ('+srLevelText(srLevel(pl.to)).replace(/^New: /,'new: ')+').'; }
+  writePref('md-sr-placed','1');
+  srSave(P);
+  $('srVerdict').textContent=msg; $('srVerdict').className='srverdict '+(pass?'pass':'notyet');
+  $('srFaster').hidden=true; $('srAgain').hidden=true;
+  $('srNext').textContent=pl.over ? 'Start at level '+pl.to : 'Next placement piece';
+  $('srBack').textContent=pl.over ? 'Done' : 'Stop here';
+  SR.test=false; SR.phase='result'; srUi();
+}
+function srPlaceFinish(){
+  const pl=SR.place; if(!pl) return;
+  SR.place=null; $('srBack').textContent='Done';
+  srSetLevel(pl.over ? pl.to : (pl.passed ? pl.passed+1 : pl.back));
+}
+
 /* --- wiring --- */
 $('rhBtn').onclick=srOpen;
 $('rhLevel').addEventListener('input',()=>{ const L=+$('rhLevel').value; $('rhLevelName').textContent='Level '+L+' of '+SR_MAX+' · '+srLevelText(srLevel(L)); });
@@ -7182,12 +7805,13 @@ $('srEnd').onclick=()=>{
 };
 $('srCheckQs').querySelectorAll('.srq').forEach((row,i)=>row.querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ SR.ans[i]=b.dataset.a==='1'; srCheckUi(); }; }));
 $('srDone').onclick=srResult;
-$('srNext').onclick=()=>srNext(false);
+$('srNext').onclick=()=>{ if(SR.place){ if(SR.place.over) srPlaceFinish(); else srPlaceLoad(); return; } srNext(false); };
 $('srFaster').onclick=()=>srNext(true);
 $('srHearIt').onclick=srHearPiece;
 $('srAgain').onclick=()=>srStart({practice:true});
-$('srBack').onclick=()=>{ if(SR.hearing) srHearPieceStop(); if(SR.warm){ $('srWarmStop').click(); return; } SR.phase='ready'; srUi(); };
+$('srBack').onclick=()=>{ if(SR.hearing) srHearPieceStop(); if(SR.place){ srPlaceFinish(); return; } if(SR.warm){ $('srWarmStop').click(); return; } SR.phase='ready'; srUi(); };
 $('rhUp').onclick=()=>{ $('rhSuggest').hidden=true; srSetLevel(SR.level+1); };
+
 $('rhStay').onclick=()=>{ $('rhSuggest').hidden=true; const P=srProg(); srLvOf(P,SR.level).streak=0; srSave(P); };
 $('srRealityGo').onclick=()=>{ $('srReality').hidden=true; $('rhCheck').click(); };
 $('srRealityNo').onclick=()=>{ $('srReality').hidden=true; };
@@ -7206,6 +7830,27 @@ $('srCardBack').onclick=srLearnList;
 $('srLearnScrim').addEventListener('click',e=>{ if(e.target===$('srLearnScrim')) srLearnClose(); });
 $('srQuizPlay').onclick=()=>{ const Q=SR.quiz; if(Q && Q.q) srHear(Q.q.play); };
 $('srQuizNext').onclick=()=>srQuizNew();
+$('rhKc').onclick=()=>srKcOpen(SR.level);
+$('srKcOpen').onclick=()=>{ srLearnClose(); srKcOpen(SR.level); };
+$('srKcPlay').onclick=()=>{ const q=KC.qs&&KC.qs[KC.i]; if(q && q.play) srHear(q.play); };
+$('srKcNext').onclick=()=>{ if(!$('srKcResult').hidden){ $('srKcResult').hidden=true; srKcOpen(KC.L); return; } if(KC.i<KC.qs.length-1){ KC.i++; srKcShowQ(); } else srKcEnd(); };
+$('srKcUp').onclick=()=>{ srKcClose(); $('rhSuggest').hidden=true; srSetLevel(KC.L+1); };
+$('srKcClose').onclick=srKcClose;
+$('srKcScrim').addEventListener('click',e=>{ if(e.target===$('srKcScrim')) srKcClose(); });
+$('srRush').onclick=srRushOpen;
+$('srRushOpen').onclick=()=>{ srLearnClose(); srRushOpen(); };
+$('srRushGo').onclick=srRushGo;
+$('srRushRange').addEventListener('change',srRushIdle);
+[...$('srRushKeys').children].forEach((b,i)=>{ b.onclick=()=>srRushAnswer(i); });
+$('srRushClose').onclick=srRushClose;
+$('srRushScrim').addEventListener('click',e=>{ if(e.target===$('srRushScrim')) srRushClose(); });
+window.addEventListener('keydown',e=>{
+  if(!$('srRushScrim').classList.contains('open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const i=SR_LETTER_NAMES.indexOf((e.key||'').toUpperCase());
+  if(e.key && e.key.length===1 && i>=0){ e.preventDefault(); srRushAnswer(i); }
+});
+$('srPlaceCheck').onclick=srPlaceStart;
+$('srPlaceOpen').onclick=srPlaceStart;
 // While a run is on: no pausing, seeking or jumping by key or tap; during the look a tap on the music picks the
 // hardest bar. (Capturing, so these come before the viewer's own handlers.)
 window.addEventListener('keydown',e=>{
@@ -7229,7 +7874,8 @@ document.addEventListener('click',e=>{
   const chip=$('srChips').querySelector('[data-chip="hard"]'); if(chip) chip.setAttribute('aria-pressed','true');
   $('srChipNote').textContent='Bar '+(i+1)+': read it twice. Which finger starts it, and where does the hand go?';
 },true);
-window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel, levelText:srLevelText, piece:srPiece, startBpm:srStartBpm,
+window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel, levelText:srLevelText, piece:srPiece, startBpm:srStartBpm, kcQuestions:srKcQuestions, notePool:srNotePool, placeLevels:SR_PLACE_LEVELS,
+  kc:()=>KC.qs ? {i:KC.i, n:KC.qs.length, ans:KC.qs[KC.i].ans, topic:KC.qs[KC.i].topic} : null, rush:()=>RUSH.cur, rushTime:ms=>{ RUSH.len=ms; },
   fromOld:srFromOld, cards:SR_CARDS, mini:srMini, state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
   layout:current&&current.follow ? current.follow.layout : null})};
 

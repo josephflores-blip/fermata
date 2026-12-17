@@ -47,7 +47,7 @@ async function run(answers) {
   await answer(answers);
 }
 
-test('The ladder: 175 levels, 53 built, each changing one thing; hands together 1 after the G position; tempo limits only rise', async () => {
+test('The ladder: 175 levels, 117 built, each changing one thing; hands together 1 after the G position; tempo limits only rise', async () => {
   const r = await page.evaluate(() => {
     const F = window.FermataSight, L = F.levels, out = [];
     for (let i = 1; i < L.length; i++) {
@@ -59,17 +59,17 @@ test('The ladder: 175 levels, 53 built, each changing one thing; hands together 
     const ht1 = L.filter(l => l.id === 'ht1').map(l => l.L), gpos = L.filter(l => l.id === 'gpos').map(l => l.L);
     return { max: F.max, built: F.built, out, ht1, gpos, start: L.map(l => [l.st.cap, F.startBpm(l.L)]), phases: L.map(l => l.ph).join('') };
   });
-  assert.equal(r.max, 175); assert.equal(r.built, 53);
+  assert.equal(r.max, 175); assert.equal(r.built, 117);
   for (const x of r.out) { assert.equal(x.ch.length, 1, 'level ' + x.L + ' changes ' + x.ch); assert.ok(x.capUp); }
   assert.deepEqual(r.ht1, [42, 43, 44]); assert.ok(r.gpos[2] < r.ht1[0], 'hands together comes after the G position');
   r.start.forEach(([cap, s]) => assert.equal(s, Math.max(52, cap - 12)));
   assert.match(r.phases, /^A{53}B+C+$/);
 });
 
-test('Pieces: full bars, the right staves and notes, ending on the key note, the new thing in the right number of bars', async () => {
+test('Pieces, levels 1-53: full bars, the right staves and notes, ending on the key note, the new thing in the right number of bars', async () => {
   const r = await page.evaluate(() => {
     const F = window.FermataSight, NAT = [0, 2, 4, 5, 7, 9, 11], out = [];
-    for (let level = 1; level <= F.built; level++) for (let seed = 1; seed <= 16; seed++) {
+    for (let level = 1; level <= 53; level++) for (let seed = 1; seed <= 16; seed++) {
       const p = F.piece({ level, seed }), lv = F.level(level);
       const doc = new DOMParser().parseFromString(p.xml, 'application/xml');
       if (doc.querySelector('parsererror')) { out.push({ level, seed, error: 'parse' }); continue; }
@@ -142,16 +142,18 @@ test('The page: the Sight-read button, a one-time placement from the old Rhythm 
   await setSeed(12, s0);
   assert.equal(await page.evaluate(() => window.FermataSight.state().piece.xml), xml0);
   await page.click('.sropts summary');
-  // The levels list: every level, those past 53 locked; tap one to go there
+  // The levels list: every level, those past 117 locked; tap one to go there
   await page.click('#srLevels');
   assert.equal(await page.locator('#srLvList .srlv').count(), 175);
-  assert.equal(await page.locator('#srLvList .srlv:disabled').count(), 122);
+  assert.equal(await page.locator('#srLvList .srlv:disabled').count(), 58);
+  assert.deepEqual(await page.locator('#srLvList h3').allTextContents(), ['Levels 1–53', 'Levels 54–117: notes beyond the hand position, sharps and flats, keys, dynamics',
+    'Levels 118–175: articulation, pedal, repeats, harder rhythms. They arrive with the next update.']);
   assert.match(await page.textContent('#srLvList .srlv.here'), /^12/);
   await page.locator('#srLvList .srlv').nth(52).click();
   await waitPiece(53); await page.waitForTimeout(400); await closeCard();
   assert.equal(await page.isVisible('#srLvScrim.open'), false);
   assert.equal(await page.evaluate(() => localStorage.getItem('md-sr-level')), '53');
-  assert.equal(await page.isDisabled('#rhHarder'), true);
+  assert.equal(await page.isDisabled('#rhHarder'), false);
 });
 
 test('A run: the look (timer, checklist, tap the hardest bar), then locked play with cover; End run takes two taps and doesn\'t count', async () => {
@@ -224,7 +226,10 @@ test('Results: 3 passes in a row suggest the next level, a 5th pass offers Check
     assert.equal(await page.isVisible('#rhSuggest'), i === 3);
     assert.equal(await page.isVisible('#srReality'), i === 3, 'reality check on the 5th pass in all');
   }
-  assert.match(await page.textContent('#rhSuggestMsg'), /^3 passes in a row\. Try level 53: /);
+  // The suggestion: a knowledge check first, which can be skipped
+  assert.match(await page.textContent('#rhSuggestMsg'), /^3 passes in a row\. Before level 53: a quick knowledge check/);
+  assert.equal(await page.isVisible('#rhKc'), true);
+  assert.equal(await page.textContent('#rhUp'), 'Skip, go up');
   let p = await prog();
   assert.deepEqual([p.lv[L].streak, p.lv[L].passes, p.lv[L].runs, p.lv[L].done, p.passes, p.runs], [3, 3, 4, 1, 5, 6]);
   assert.equal(p.sess.runs, 4);
@@ -255,7 +260,7 @@ test('Results: 3 passes in a row suggest the next level, a 5th pass offers Check
   await page.click('#srGo');
   await answer([true, true, true]);
   assert.match(await page.textContent('#srVerdict'), /tested out of level 51/);
-  assert.match(await page.textContent('#rhSuggestMsg'), /^Go on to level 52/);
+  assert.match(await page.textContent('#rhSuggestMsg'), /^Before level 52: a quick knowledge check/);
   p = await prog();
   assert.deepEqual([p.lv[51].done, p.lv[51].tested], [1, 1]);
   await page.click('#rhUp'); await waitPiece(52); await page.waitForTimeout(400); await closeCard();
