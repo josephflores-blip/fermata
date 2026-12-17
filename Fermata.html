@@ -559,8 +559,18 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
   .popts{flex:0 1 auto;margin:0;max-width:none;flex-wrap:nowrap}
   .looprow{flex:1 1 100%;margin-top:0}
   #mbar .mrow{flex:1 1 220px;margin:0}
-  .kbd{height:clamp(48px,15vh,140px)}
+  .kbd{height:clamp(40px,11vh,140px)}
   .vbody{padding-top:4px}
+}
+/* Sight-read, turned sideways: its panel goes beside the music instead of under it, so the whole piece stays in
+   view (under it, the panel left room for about one line of music) */
+@media (max-height:500px) and (min-width:600px){
+  .rhythm-on .viewer.open{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,40vw,380px);grid-template-rows:auto minmax(0,1fr) auto}
+  .rhythm-on .viewer.open>.vhead{grid-column:1/-1;grid-row:1}
+  .rhythm-on .viewer.open>.vbody{grid-column:1;grid-row:2}
+  .rhythm-on .viewer.open>.inkbar{grid-column:1;grid-row:3}
+  .rhythm-on .viewer.open>#pbar{grid-column:2;grid-row:2/4;display:block;overflow-y:auto;overscroll-behavior:contain;border-top:0;border-left:1px solid var(--line);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  .rhythm-on .viewer.open>#pbar .rhpanel{margin:0;border-bottom:0}
 }
 
 /* ---------- Compact view (the shrink button in the title bar) ---------- */
@@ -4057,6 +4067,12 @@ async function showSheet(token, generated){
     setToolsEnabled(true);
     pg.classList.toggle('tappable', !!token.follow);
     updateFollow(); drawLoopBoxes(); drawRgBoxes(); Ink.render();
+    // A short screen (a phone turned sideways): open at the first line of music rather than the title above it,
+    // which would fill the view. The title is still there to scroll back to, and printed as usual.
+    if(innerHeight<=500 && !it.rhythm && kind==='musicxml' && !single && $('vBody').scrollTop<10){
+      const st=pg.querySelector('.pg svg .vf-measure');   // the first bar (its box takes in notes and fingering above the staff)
+      if(st){ const b=$('vBody'), y=st.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop-14; if(y>20) b.scrollTop=y; }
+    }
     // A library score whose thumbnail is the older kind (the whole first page, with the file's own title), or a
     // MIDI file's piano roll, gets a new one cropped to the music, once, a moment after it opens
     if(it.thumbV!==2 && token.blob && (kind==='musicxml' || kind==='pdf') && Store.items.some(x=>x.id===it.id)){
@@ -4199,6 +4215,40 @@ syncGroups();
 const onSheetMode=()=>{ PANELS.forEach(([b,p,k])=>applyPanel(b,p,panelOpen(k))); };
 if(sheetMq.addEventListener) sheetMq.addEventListener('change',onSheetMode); else if(sheetMq.addListener) sheetMq.addListener(onSheetMode);
 $('vSize').addEventListener('change',()=>{ writePref('md-size',$('vSize').value); if(current) showSheet(current, current.generated); });
+/* ---------- Pinch to resize the music ---------- */
+// On a touch screen, pinching the music steps the Size setting: spread two fingers for larger, pinch them
+// together for smaller (a big spread goes two steps). While the fingers move, the music scales as a preview;
+// on release it's redrawn sharp at the new size. Only for music Fermata draws itself (MusicXML, MIDI and
+// scales); PDFs and photos keep the browser's own zoom. Not on the Sight-read page, which sizes its music to
+// fit the screen.
+(function(){
+  const body=$('vBody'), pages=$('pages'), ORDER=['s','m','l'];
+  let pinch=null;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
+  const can=()=>!$('vSizeWrap').hidden && !$('vSize').disabled && !(current && current.item && current.item.sight);
+  body.addEventListener('touchstart',e=>{
+    if(e.touches.length===2 && can()){ const d=dist(e.touches); if(d>20) pinch={d, r:1}; }
+  },{passive:true});
+  body.addEventListener('touchmove',e=>{
+    if(!pinch || e.touches.length!==2) return;
+    e.preventDefault();   // the music resizes instead of the whole page zooming
+    pinch.r=dist(e.touches)/pinch.d;
+    pages.style.transformOrigin='50% 0'; pages.style.transform='scale('+Math.max(0.7,Math.min(1.5,pinch.r)).toFixed(3)+')';
+  },{passive:false});
+  const end=()=>{
+    if(!pinch) return;
+    const r=pinch.r; pinch=null; pages.style.transform=''; pages.style.transformOrigin='';
+    const i=ORDER.indexOf($('vSize').value); if(i<0) return;
+    const j=Math.max(0, Math.min(2, i + (r>1.5?2:r>1.15?1:r<0.67?-2:r<0.87?-1:0)));
+    if(j===i){ if(r>1.15||r<0.87) toast(j===2?'That’s the largest size.':'That’s the smallest size.'); return; }
+    $('vSize').value=ORDER[j]; $('vSize').dispatchEvent(new Event('change'));
+    toast('Size: '+$('vSize').selectedOptions[0].textContent);
+  };
+  body.addEventListener('touchend',e=>{ if(e.touches.length<2) end(); });
+  body.addEventListener('touchcancel',()=>{ pinch=null; pages.style.transform=''; pages.style.transformOrigin=''; });
+  // iPhone Safari zooms the page on its own gesture events: hold that back while the music is being pinched
+  document.addEventListener('gesturestart',e=>{ if(can() && e.target && e.target.closest && e.target.closest('#vBody')) e.preventDefault(); });
+})();
 $('vPaper').addEventListener('change',()=>{ paper=$('vPaper').value; writePref('md-paper',paper); applyPaper(); });
 applyPaper();
 // Colour each hand's notes (blue right, orange left). Styling only, so it switches instantly.

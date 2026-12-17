@@ -158,3 +158,51 @@ test('Dialogs: focus moves in, Tab stays inside, focus comes back; Flash beat is
   assert.deepEqual(page.errors, []);
   await context.close();
 });
+
+test('Pinch the music to resize it; turned sideways, Sight-read puts its panel beside the music and a score opens at its first line', async () => {
+  const { context, page } = await phone();
+  await addScore(page, 'two-hands.musicxml', 'Minuet in G');
+  await page.locator('.score', { hasText: 'Minuet in G' }).click();
+  await h.waitForSheet(page);
+  // Two fingers on the music, spread apart then lifted (synthetic touches: the handler reads clientX/Y)
+  const pinch = (from, to) => page.evaluate(([from, to]) => {
+    const b = document.getElementById('vBody'), r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + 150;
+    const pts = d => [{ clientX: cx - d / 2, clientY: cy }, { clientX: cx + d / 2, clientY: cy }];
+    const fire = (type, touches) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: touches }); b.dispatchEvent(e); return e.defaultPrevented; };
+    fire('touchstart', pts(from));
+    const held = fire('touchmove', pts(to));
+    const preview = document.getElementById('pages').style.transform;
+    fire('touchend', []);
+    return { held, preview, after: document.getElementById('pages').style.transform };
+  }, [from, to]);
+  assert.equal(await page.inputValue('#vSize'), 'm');
+  const p1 = await pinch(100, 140);
+  assert.ok(p1.held && /scale\(1\.4/.test(p1.preview) && p1.after === '', 'the music scales while pinching, then is redrawn: ' + JSON.stringify(p1));
+  assert.equal(await page.inputValue('#vSize'), 'l', 'spread: larger');
+  assert.equal(await page.evaluate(() => localStorage.getItem('md-size')), 'l');
+  await h.waitForSheet(page);
+  await pinch(140, 60);
+  assert.equal(await page.inputValue('#vSize'), 's', 'a big pinch: two steps smaller');
+  await h.waitForSheet(page);
+  // Sideways: a score opens at its first line of music, not its title
+  await page.click('#vBack');
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(300);
+  await page.locator('.score', { hasText: 'Minuet in G' }).click();
+  await h.waitForSheet(page);
+  await page.waitForFunction(() => document.getElementById('vBody').scrollTop > 20, null, { timeout: 10000 });
+  const first = await page.evaluate(() => { const b = document.getElementById('vBody').getBoundingClientRect(), m = document.querySelector('#vBody .pg svg .vf-measure').getBoundingClientRect(); return { top: m.top - b.top, h: b.height }; });
+  assert.ok(first.top >= 0 && first.top < 40, 'the first bar is at the top of the view: ' + JSON.stringify(first));
+  await page.click('#vBack');
+  // Sideways Sight-read: the panel is to the right of the music, and the whole piece is in view
+  await page.click('#rhBtn');
+  await page.waitForFunction(() => { const s = window.FermataSight && window.FermataSight.state(); return s && s.layout && s.layout.length && document.querySelector('#pages .pg svg'); }, null, { timeout: 60000 });
+  if (await page.isVisible('#srLearnScrim.open')) await page.click('#srLearnClose');
+  await page.waitForTimeout(800);
+  const lay = await page.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); const b = r('vBody'), p = r('pbar');
+    const ms = [...document.querySelectorAll('#pages .pg svg .vf-measure')], svg = { bottom: Math.max(...ms.map(m => m.getBoundingClientRect().bottom)) };
+    return { bodyRight: b.right, panelLeft: p.left, panelTop: p.top, bodyTop: b.top, svgBottom: svg.bottom, bodyBottom: b.bottom, start: document.getElementById('srStart').getBoundingClientRect().left >= p.left }; });
+  assert.ok(lay.panelLeft >= lay.bodyRight - 1 && Math.abs(lay.panelTop - lay.bodyTop) < 2 && lay.start, 'panel beside the music: ' + JSON.stringify(lay));
+  assert.ok(lay.svgBottom <= lay.bodyBottom + 2, 'the whole piece fits: ' + JSON.stringify(lay));
+  assert.deepEqual(page.errors, []);
+  await context.close();
+});
