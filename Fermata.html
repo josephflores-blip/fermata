@@ -251,6 +251,73 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
 .scwhy summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:32px}
 .scwhy p{margin:.5em 0;color:var(--muted)}
 .scpanel [hidden]{display:none!important}
+/* ---------- Course: built around you, aimed at a song (computer first) ---------- */
+.crpanel{max-width:1040px}
+.crpanel [hidden]{display:none!important}
+.crhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.crhead h2{margin:0;flex:0 0 auto}
+.crchecker{flex:1 1 260px;font-size:.92rem;color:var(--muted);padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.crchecker[data-k="midi"]{color:var(--ink);background:var(--brass-soft);border-color:var(--brass)}
+.crchecker[data-k="midi"]::before{content:"● ";color:var(--brass)}
+.crsong{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--accent-soft);margin-bottom:14px}
+.crsongtop{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.crgoal{margin:0;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.crsongtitle{margin:0;font-family:var(--serif);font-size:1.8rem;line-height:1.1}
+.crsongsub{margin:2px 0 0;color:var(--muted)}
+.crcredit{margin:10px 0 0;font-size:.85rem;color:var(--muted)}
+.crgrid{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:900px){ .crgrid{grid-template-columns:1fr 1fr} .crbox.wide{grid-column:1/-1} }
+.crbox{border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.crbox h3{margin-top:4px}
+.crboxhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.crmins{font-size:.92rem;display:flex;align-items:center;gap:6px}
+.crtoday{margin:6px 0;padding-left:1.4em}
+.crtoday li{display:flex;align-items:center;gap:10px;margin:4px 0}
+.crtoday li::marker{color:var(--muted)}
+.crgo{flex:1;text-align:left;background:none;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color:inherit;cursor:pointer;min-height:40px}
+.crgo:hover{border-color:var(--accent);background:var(--accent-soft)}
+.crtoday li.done .crgo{color:var(--muted)}
+.crtoday .crmins{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.crprof{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:6px 0}
+.crprof dt{color:var(--muted)}
+.crprof dd{margin:0}
+.crgrade{font-weight:600}
+.crwhy{margin:4px 0 10px;padding-left:1.3em;color:var(--muted)}
+.crtime{border-collapse:collapse;width:100%;max-width:640px}
+.crtime th,.crtime td{text-align:left;padding:5px 10px;border-bottom:1px solid var(--line)}
+.crtime th{font-size:.82rem;color:var(--muted);font-weight:600}
+.crnote{color:var(--muted);font-size:.9rem;margin-top:8px}
+.crlist{display:grid;grid-template-columns:1fr;gap:6px}
+@media (min-width:900px){ .crlist{grid-template-columns:1fr 1fr} }
+.critem{display:grid;grid-template-columns:28px 1fr;gap:4px 8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.critem .crmark{font-size:1.2rem;line-height:1.4;text-align:center;color:var(--muted)}
+.critem.yes .crmark{color:var(--brass)}
+.critem.part .crmark{color:var(--accent)}
+.critem .crtxt strong{display:block}
+.critem .crst{font-size:.8rem;color:var(--muted)}
+.critem .crtxt p{margin:4px 0 0;font-size:.9rem}
+.critem .crlinks{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.crstrands{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:900px){ .crstrands{grid-template-columns:1fr 1fr 1fr} }
+.crstrand{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.crstrand.main{border-color:var(--accent)}
+.crstrand p{margin:4px 0 8px;font-size:.9rem;color:var(--muted)}
+.crstrand.flash{box-shadow:0 0 0 3px var(--accent)}
+.crqtitle{font-size:1.25rem;text-transform:none;letter-spacing:0;color:var(--ink);margin:6px 0 10px}
+.crqbody{min-height:220px}
+.crchecks{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.crcheck{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.crchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.crchip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;min-height:38px}
+.crchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.crfast{border-top:1px dashed var(--line);margin-top:12px;padding-top:8px}
+.crstage{min-height:200px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:#fff;margin:10px 0}
+.crstage svg{max-width:100%;height:auto}
+.crstage.wrong{animation:crwrong .35s}
+@keyframes crwrong{30%{box-shadow:inset 0 0 0 4px var(--danger)}}
+.crchordsym{font-family:var(--serif);font-size:4.5rem;color:#1D1D1D}
+.crdstat{font-weight:600;min-height:1.5em}
+
 /* ---------- Rhythm page ---------- */
 .rhpanel{display:flex;flex-direction:column;gap:8px;padding:8px 10px;margin:0 -10px 8px;border-radius:12px;border-bottom:1px solid var(--line)}
 .rhpanel[hidden],.rhpanel [hidden]{display:none!important}
@@ -363,7 +430,9 @@ select.sort{border:1px solid var(--line);background:var(--surface);border-radius
   .top .hbtn[data-short]::after,.top .addshort{font-size:.72rem;line-height:1}
 }
 /* A narrow phone: the subtitle makes way for the buttons */
-@media (max-width:379.98px){ .top .brand small{display:none} .top .bar{gap:6px} }
+@media (max-width:379.98px){ .top .brand small{display:none} .top .bar{gap:6px}
+  /* with the Course button there's no room for the name: the mark stays, the name is still read out */
+  .top .brand{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} }
 .rglegend{font-size:.8rem;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:4px}
 .rglegend .wrong,.rglegend .miss{color:var(--danger)}
 .rgbox{position:absolute;pointer-events:none;border-radius:3px}
@@ -636,6 +705,10 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
     <button class="btn hbtn" id="rhBtn" data-short="Sight-read" type="button" aria-label="Sight-reading" title="Read and play short new pieces, level by level">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 4v11.2A3 3 0 1 0 11 18V8h6v5.2A3 3 0 1 0 19 16V4z"/></svg>
       <span class="hlbl">Sight-read</span>
+    </button>
+    <button class="btn hbtn" id="crBtn" data-short="Course" type="button" aria-label="Course: The Entertainer" title="Your course, built around you, aimed at The Entertainer">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="M10 4l5 2.5-5 2.5"/></svg>
+      <span class="hlbl">Course</span>
     </button>
     <button class="btn primary" id="addBtn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -1091,6 +1164,65 @@ kbd{font:600 .8rem var(--sans);border:1px solid var(--line);border-bottom-width:
       <p>The key signature lists them once at the start of each line instead of on every note. Keys next to each other on the circle share all but one note, which is why music moves between them so easily. Each major key has a relative minor (inside the circle) with the same notes and signature, just a different home note. Changing key also moves a tune higher or lower to suit a voice or an instrument.</p>
     </details>
     <div class="actions"><button class="btn" id="scClose" type="button">Close</button><button class="btn primary" id="scOpen" type="button">Open</button></div>
+  </div>
+</div>
+<!-- Course: built around you, aimed at a song -->
+<div class="scrim" id="crScrim">
+  <div class="panel rgpanel crpanel" role="dialog" aria-modal="true" aria-labelledby="crTitle">
+    <div class="crhead">
+      <h2 id="crTitle">Course</h2>
+      <span class="crchecker" id="crChecker" aria-live="polite"></span>
+      <button class="btn small" id="crConnect" type="button" hidden>Connect MIDI keyboard</button>
+      <button class="btn small" id="crClose" type="button">Close</button>
+    </div>
+    <div id="crHome">
+      <section class="crsong">
+        <div class="crsongtop">
+          <div><p class="crgoal">Your goal</p><p class="crsongtitle">The Entertainer</p><p class="crsongsub">Scott Joplin, 1902 · A Ragtime Two Step</p></div>
+          <button class="btn primary" id="crSongOpen" type="button">Add the song to my library</button>
+        </div>
+        <p class="crcredit" id="crCredit"></p>
+      </section>
+      <div class="crgrid">
+        <section class="crbox">
+          <div class="crboxhead"><h3>Today’s practice</h3><label class="crmins">Time <select id="crMins"><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label></div>
+          <ol class="crtoday" id="crToday"></ol>
+          <p class="srhint" id="crTodaySum"></p>
+        </section>
+        <section class="crbox">
+          <div class="crboxhead"><h3>What I know</h3><button class="btn small" id="crSelfGo" type="button">Take the self-check</button></div>
+          <div id="crProfile"></div>
+        </section>
+        <section class="crbox wide">
+          <h3>Honest level and time</h3>
+          <div id="crLevel"></div>
+        </section>
+        <section class="crbox wide">
+          <div class="crboxhead"><h3>What the song uses</h3><span class="srhint" id="crListSum"></span></div>
+          <p class="srhint">Worked out from the score by Fermata. Each item links to what trains it. ✓ ready · ◐ partly, from your self-check · ○ to learn. You can mark anything you already know.</p>
+          <div class="crlist" id="crList"></div>
+        </section>
+        <section class="crbox wide">
+          <h3>Skill strands</h3>
+          <div class="crstrands" id="crStrands"></div>
+        </section>
+      </div>
+    </div>
+    <div id="crSelf" hidden>
+      <p class="srhint" id="crQStep"></p>
+      <h3 class="crqtitle" id="crQTitle"></h3>
+      <div class="crqbody" id="crQBody"></div>
+      <div class="actions"><button class="btn" id="crQCancel" type="button">Cancel</button><button class="btn" id="crQBack" type="button">Back</button><button class="btn" id="crQSkip" type="button">Skip</button><button class="btn primary" id="crQNext" type="button">Next</button></div>
+    </div>
+    <div id="crDrill" hidden>
+      <h3 class="crqtitle" id="crDTitle"></h3>
+      <p id="crDHint"></p>
+      <p class="crchecker" id="crDCheck" hidden></p>
+      <div class="crstage" id="crDStage" aria-live="polite"></div>
+      <p class="crdstat" id="crDStat" aria-live="polite"></p>
+      <div class="rhrow" id="crDSelf" hidden><button class="btn" id="crDYes" type="button">I played it</button><button class="btn" id="crDNo" type="button">Not yet</button></div>
+      <div class="actions"><button class="btn" id="crDStop" type="button">Stop</button><button class="btn primary" id="crDDone" type="button" hidden>Done</button></div>
+    </div>
   </div>
 </div>
 <!-- Sight-read page: every lesson card, and the list of levels -->
@@ -4703,12 +4835,16 @@ document.addEventListener('keydown',e=>{
 // (any order), for the hands switched on. Fermata doesn't play those notes itself.
 const Midi={
   access:null, wait:false, idx:0, hit:new Set(), stats:null, wrongHere:false,
+  // Every key press (with velocity), release and sustain-pedal change goes to listeners (the Course checks with them)
+  listeners:new Set(), changed:new Set(), held:new Map(), pedal:false,
+  listen(fn){ this.listeners.add(fn); return ()=>this.listeners.delete(fn); },
+  emit(ev){ for(const f of [...this.listeners]) try{ f(ev); }catch(e){ console.error(e); } },
   supported(){ return typeof navigator.requestMIDIAccess==='function'; },
   async connect(){
     if(this.access) return true;
     try{ this.access=await navigator.requestMIDIAccess(); }
     catch(e){ console.warn('MIDI', e); toast('Fermata couldn’t reach a MIDI keyboard. Check the browser allowed it, then try again.'); return false; }
-    const hook=()=>{ for(const inp of this.access.inputs.values()) inp.onmidimessage=ev=>this.message(ev.data); this.ui(); };
+    const hook=()=>{ for(const inp of this.access.inputs.values()) inp.onmidimessage=ev=>this.message(ev.data); this.ui(); this.changed.forEach(f=>{ try{ f(); }catch(e){} }); };
     hook(); this.access.onstatechange=hook;
     return true;
   },
@@ -4716,7 +4852,10 @@ const Midi={
   message(d){
     if(!d || d.length<3) return;
     const cmd=d[0]&0xf0;
-    if(cmd===0x90 && d[2]>0) this.noteOn(d[1]);
+    const t=performance.now();
+    if(cmd===0x90 && d[2]>0){ this.held.set(d[1], d[2]); this.emit({type:'on', note:d[1], vel:d[2], t}); this.noteOn(d[1]); }
+    else if(cmd===0x80 || (cmd===0x90 && d[2]===0)){ this.held.delete(d[1]); this.emit({type:'off', note:d[1], t}); }
+    else if(cmd===0xb0 && d[1]===64){ this.pedal=d[2]>=64; this.emit({type:'pedal', down:this.pedal, t}); }
   },
   groups(){ return stepGroups(); },
   expected(){
@@ -8501,6 +8640,701 @@ window.FermataSight={levels:SR_LEVELS, max:SR_MAX, built:SR_BUILT, level:srLevel
   pedalHalo:()=>({built:!!Piano.resGate, until:Piano.resClose||0, now:Piano.ctx?Piano.ctx.currentTime:0}), check:()=>srCheckList(SR.piece), state:()=>({phase:SR.phase, level:SR.level, seed:SR.seed, bpm:SR.bpm, piece:SR.piece, warm:SR.warm,
   layout:current&&current.follow ? current.follow.layout : null})};
 
+/* ============================================================================================================
+   COURSE: built around you, aimed at a song (course phase 1)
+   The Course button in the library header. The goal is a song (The Entertainer, from the Mutopia Project's
+   public-domain score); the skill strands are how you get there. This phase: the song (added to the library with
+   its credit), what the song uses (worked out from the score, as a checklist), an honest level and time, the
+   self-check that builds the "What I know" profile, quick checks for what you already know, Key rush, and
+   Today's practice. Playing is checked by a MIDI keyboard when one is plugged in (exact keys, chords, timing,
+   velocity) and by the microphone otherwise; the page says which. Nothing leaves this computer.
+   Saved: md-course-profile (the profile), md-course-prog (progress, history, today), both in the library backup.
+   ============================================================================================================ */
+
+/* --- the songs: data, so another song can be added later --- */
+// data: the song's MusicXML, gzipped and base64'd by tools/song-build.js (which also checks every note against the
+// source's own MIDI). Only The Entertainer is built now.
+const SONGS=[{
+  id:'entertainer', title:'The Entertainer', subtitle:'A Ragtime Two Step', composer:'Scott Joplin', year:1902,
+  tempo:72, tempoWord:'Not fast',
+  source:{name:'Mutopia Project', ref:'Mutopia-2008/12/21-263', url:'https://www.ibiblio.org/mutopia/cgibin/piece-info.cgi?id=263',
+    license:'Public domain', edition:'the 1902 John Stark & Son edition'},
+  data:/*SONG-DATA:entertainer:BEGIN*/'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'/*SONG-DATA:entertainer:END*/
+}];
+const songCredit=s=>s.title+', '+s.composer+', '+s.year+'. Score from the '+s.source.name+' ('+s.source.ref+'), '+s.source.license.toLowerCase()+', from '+s.source.edition+'. The easier versions and the fingering are Fermata’s.';
+const SONG_CACHE={};
+async function songXml(song){
+  if(SONG_CACHE[song.id]) return SONG_CACHE[song.id];
+  const bin=Uint8Array.from(atob(song.data), c=>c.charCodeAt(0));
+  const text=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return (SONG_CACHE[song.id]=text);
+}
+
+/* --- reading a song's score --- */
+// Every note with its bar, start (in quarter notes from the bar's start), length, pitch, staff and hand. The hand
+// comes from the voice (1-4 right, 5-8 left), so notes written on the other staff stay with their hand.
+function songParse(xml){
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const part=doc.querySelector('part'); const bars=[];
+  let div=1, fifths=0, tempo=null; const keys=[], repeats=[], endings=[];
+  const kid=(el,n)=>{ for(const c of el.children) if(c.tagName===n) return c; return null; };
+  const txt=(el,n)=>{ const c=kid(el,n); return c?c.textContent:null; };
+  [...part.children].filter(m=>m.tagName==='measure').forEach((m,bi)=>{
+    const bar={n:bi+1, notes:[], dyn:[], wedges:0, words:[], fifths, oct:false};
+    let pos=0, last=0;
+    for(const c of m.children){
+      if(c.tagName==='attributes'){
+        const d=txt(c,'divisions'); if(d) div=+d;
+        const k=c.querySelector('key fifths'); if(k){ fifths=+k.textContent; bar.fifths=fifths; keys.push({bar:bi+1, fifths}); }
+      } else if(c.tagName==='direction'){
+        c.querySelectorAll('dynamics > *').forEach(d=>bar.dyn.push({t:pos/div, mark:d.tagName}));
+        if(c.querySelector('wedge[type="crescendo"],wedge[type="diminuendo"]')) bar.wedges++;
+        c.querySelectorAll('words').forEach(w=>bar.words.push(w.textContent));
+        if(c.querySelector('octave-shift[type="down"],octave-shift[type="up"]')) bar.oct=true;
+        const s=c.querySelector('sound[tempo]'); if(s && tempo==null) tempo=+s.getAttribute('tempo');
+      } else if(c.tagName==='backup'){ pos-=+txt(c,'duration'); }
+      else if(c.tagName==='forward'){ pos+=+txt(c,'duration'); }
+      else if(c.tagName==='barline'){
+        const r=c.querySelector('repeat'); if(r) repeats.push({bar:bi+1, dir:r.getAttribute('direction')});
+        const e=c.querySelector('ending[type="start"]'); if(e) endings.push({bar:bi+1, n:e.getAttribute('number')});
+      } else if(c.tagName==='note'){
+        if(kid(c,'grace')) continue;
+        const chord=!!kid(c,'chord'), dur=+(txt(c,'duration')||0), start=chord?last:pos;
+        if(!chord){ last=pos; pos+=dur; }
+        const p=kid(c,'pitch'); if(!p) continue;
+        const step=txt(p,'step'), alter=+(txt(p,'alter')||0), oct=+txt(p,'octave');
+        const midi=12*(oct+1)+[0,2,4,5,7,9,11]['CDEFGAB'.indexOf(step)]+alter;
+        const voice=+(txt(c,'voice')||1), staff=+(txt(c,'staff')||1);
+        const ties=[...c.querySelectorAll(':scope > tie')].map(t=>t.getAttribute('type'));
+        bar.notes.push({t:start/div, dur:dur/div, midi, step, alter, oct, staff, voice, hand:voice<5?'R':'L',
+          tieStart:ties.includes('start'), tieStop:ties.includes('stop'), marc:!!c.querySelector('strong-accent'), hidden:c.getAttribute('print-object')==='no'});
+      }
+    }
+    bars.push(bar);
+  });
+  const ts=doc.querySelector('time'); const beats=ts?+txt(ts,'beats'):4, beatType=ts?+txt(ts,'beat-type'):4;
+  return {bars, keys, repeats, endings, tempo, beats, beatType, barLen:beats*4/beatType};
+}
+
+/* --- what the song uses, worked out from the score --- */
+const CR_KEY_NAMES={0:'C major',1:'G major',2:'D major',3:'A major','-1':'F major','-2':'B♭ major','-3':'E♭ major'};
+const keyPcs=f=>{ const pcs=new Set([0,2,4,5,7,9,11]); const sh=[5,0,7,2,9,4,11], fl=[11,4,9,2,7,0,5];
+  if(f>0) for(let i=0;i<f;i++){ pcs.delete(sh[i]); pcs.add((sh[i]+1)%12); }
+  if(f<0) for(let i=0;i<-f;i++){ pcs.delete(fl[i]); pcs.add((fl[i]+11)%12); }
+  return pcs; };
+const rangeName=m=>['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][((m%12)+12)%12]+(Math.floor(m/12)-1);
+// Ledger lines a note needs on its staff (0 if it sits on or in the staff)
+function ledgerOf(n){
+  const dn=n.oct*7+'CDEFGAB'.indexOf(n.step);
+  if(n.staff===1){ if(dn>=40) return Math.floor((dn-38)/2); if(dn<=28) return Math.floor((30-dn)/2); return 0; }   // treble: E4 (30) to F5 (38)
+  if(dn>=28) return Math.floor((dn-26)/2); if(dn<=16) return Math.floor((18-dn)/2); return 0;                     // bass: G2 (18) to A3 (26)
+}
+function songAnalyse(sc){
+  const notes=[].concat(...sc.bars.map(b=>b.notes.filter(n=>!n.hidden).map(n=>Object.assign({bar:b.n, fifths:b.fifths}, n))));
+  const R=notes.filter(n=>n.hand==='R'), L=notes.filter(n=>n.hand==='L');
+  const barsWith=f=>[...new Set(notes.filter(f).map(n=>n.bar))].sort((a,b)=>a-b);
+  const beat=4/sc.beatType;   // a beat in quarter notes
+  const out={};
+  // keys
+  const kseq=[]; sc.bars.forEach(b=>{ const k=kseq[kseq.length-1]; if(!k || k.fifths!==b.fifths) kseq.push({fifths:b.fifths, from:b.n, to:b.n}); else k.to=b.n; });
+  out.keys=kseq.map(k=>({name:CR_KEY_NAMES[k.fifths]||(k.fifths+' sharps/flats'), fifths:k.fifths, from:k.from, to:k.to}));
+  // note values
+  const minDur=Math.min(...notes.map(n=>n.dur));
+  out.smallest=minDur<=0.25?'16th':minDur<=0.5?'8th':'quarter';
+  out.barsWith16=barsWith(n=>n.dur<=0.25+1e-6);
+  // syncopation: a note starting off the beat that lasts over the next beat, or is tied on
+  const off=n=>Math.abs(n.t/beat-Math.round(n.t/beat))>1e-6;
+  const crosses=n=>Math.floor(n.t/beat+1e-6)!==Math.floor((n.t+n.dur)/beat-1e-6);
+  const sync=notes.filter(n=>!n.tieStop && off(n) && (crosses(n) || n.tieStart));
+  out.sync={count:sync.length, bars:[...new Set(sync.map(n=>n.bar))].sort((a,b)=>a-b)};
+  // ties, and those across a bar line
+  out.ties={count:notes.filter(n=>n.tieStart).length, overBar:notes.filter(n=>n.tieStart && n.t+n.dur>=sc.barLen-1e-6).length};
+  // range and ledger lines
+  const lo=a=>Math.min(...a.map(n=>n.midi)), hi=a=>Math.max(...a.map(n=>n.midi));
+  out.range={R:[lo(R),hi(R)], L:[lo(L),hi(L)]};
+  out.ledger={max:Math.max(...notes.map(ledgerOf)), bars:barsWith(n=>ledgerOf(n)>0)};
+  // jumps: the left hand from each bass note or chord to the next (lowest notes), the right hand's top line
+  const events=(arr)=>{ const m=new Map(); for(const n of arr){ const k=n.bar*1000+Math.round(n.t*48); const e=m.get(k)||{bar:n.bar, t:n.t, lo:n.midi, hi:n.midi, size:0}; e.lo=Math.min(e.lo,n.midi); e.hi=Math.max(e.hi,n.midi); e.size++; m.set(k,e); } return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]); };
+  const le=events(L.filter(n=>!n.tieStop)), re=events(R.filter(n=>!n.tieStop));
+  let lj=0, ljBig=0; const ljBars=new Set();
+  for(let i=1;i<le.length;i++){ const d=Math.abs(le[i].lo-le[i-1].lo); lj=Math.max(lj,d); if(d>=10){ ljBig++; ljBars.add(le[i].bar); } }
+  let rj=0, rjBig=0; for(let i=1;i<re.length;i++){ const d=Math.abs(re[i].hi-re[i-1].hi); rj=Math.max(rj,d); if(d>9) rjBig++; }
+  out.jumps={L:{max:lj, big:ljBig, bars:[...ljBars].sort((a,b)=>a-b)}, R:{max:rj, big:rjBig}};
+  // octaves and chord sizes
+  const octR=re.filter(e=>e.hi-e.lo===12 && e.size>=2), octL=le.filter(e=>e.hi-e.lo===12 && e.size===2);
+  out.octaves={R:octR.length, L:octL.length, barsR:[...new Set(octR.map(e=>e.bar))]};
+  out.chords={R:Math.max(...re.map(e=>e.size)), L:Math.max(...le.map(e=>e.size))};
+  // accidentals: notes outside the key; chromatic runs of 3 or more half steps in the right hand's top line
+  const accs=notes.filter(n=>!n.tieStop && !keyPcs(n.fifths).has(((n.midi%12)+12)%12));
+  let runs=0, cur=1; for(let i=1;i<re.length;i++){ if(Math.abs(re[i].hi-re[i-1].hi)===1) cur++; else { if(cur>=3) runs++; cur=1; } } if(cur>=3) runs++;
+  out.accidentals={count:accs.length, bars:[...new Set(accs.map(n=>n.bar))].sort((a,b)=>a-b), runs};
+  // repeats and endings: the bars as played
+  const fwd=sc.repeats.filter(r=>r.dir==='forward').length, played=songPlayedBars(sc);
+  out.repeats={sections:fwd, endings:sc.endings.length, written:sc.bars.length, played:played.length};
+  // dynamics and accents
+  const dyn={}; sc.bars.forEach(b=>b.dyn.forEach(d=>dyn[d.mark]=(dyn[d.mark]||0)+1));
+  out.dynamics={marks:dyn, hairpins:sc.bars.reduce((a,b)=>a+b.wedges,0), marcato:notes.filter(n=>n.marc).length};
+  out.ottava=sc.bars.some(b=>b.oct); out.words=[...new Set([].concat(...sc.bars.map(b=>b.words)))];
+  out.tempo=sc.tempo;
+  // hands: bars where the two hands play different rhythms
+  let indep=0; sc.bars.forEach(b=>{ const on=h=>[...new Set(b.notes.filter(n=>n.hand===h && !n.tieStop).map(n=>Math.round(n.t*48)))].sort().join(','); if(on('R') && on('L') && on('R')!==on('L')) indep++; });
+  out.hands={different:indep, bars:sc.bars.length};
+  // different bars (the song repeats a lot: only these need learning)
+  const sig=b=>b.notes.map(n=>n.hand+n.midi+'@'+n.t+':'+n.dur).sort().join(' ');
+  out.unique=new Set(sc.bars.map(sig)).size;
+  out.notes=notes;
+  return out;
+}
+// Bar numbers in playing order: repeats taken, first ending then second
+function songPlayedBars(sc){
+  const n=sc.bars.length, out=[], fwd=new Set(sc.repeats.filter(r=>r.dir==='forward').map(r=>r.bar)), back=new Map();
+  sc.repeats.filter(r=>r.dir==='backward').forEach(r=>back.set(r.bar,true));
+  const endAt=new Map(sc.endings.map(e=>[e.bar,e.n]));
+  let start=1, i=1, second=false;
+  while(i<=n){
+    if(fwd.has(i)) start=i;
+    const e=endAt.get(i);
+    if(e==='1' && second){ // skip the first ending on the way round
+      while(i<=n && endAt.get(i)!=='2') i++; second=false; continue;
+    }
+    out.push(i);
+    if(back.get(i) && !second){ second=true; i=start; continue; }
+    if(back.get(i) && second) second=false;
+    i++;
+  }
+  return out;
+}
+
+/* --- the checklist: each thing the song uses, what trains it, and whether you've got it --- */
+// status: 'yes' passed, 'part' partly (from your self-check), 'no' still to learn. You can mark any item known.
+function crSrPassed(card){
+  const L=srCardLevel(card); if(L==null) return false;
+  const P=srProg(); return Object.keys(P.lv).some(k=>+k>=L && (P.lv[k].passes||0)>0);
+}
+function crChecklist(an, prof, prog){
+  const fmtBars=b=>!b.length?'':b.length>6?b.length+' bars':'bars '+b.join(', ');
+  const has=(x,k)=>!!(x && x[k]);
+  const known=id=>!!(prog.known && prog.known[id]);
+  const items=[];
+  const add=(id,title,detail,links,auto)=>{ const st=known(id)?'yes':auto||'no'; items.push({id,title,detail,links,status:st,marked:known(id)}); };
+  const ks=an.keys.map(k=>k.name+' (bars '+k.from+'–'+k.to+')').join(', then ');
+  const keyNames=[...new Set(an.keys.map(k=>k.name.replace(' major','')))];
+  const scalesKnown=prof.scales && prof.scales.keys ? keyNames.every(k=>prof.scales.keys.includes(k)) : false;
+  add('keys','Keys: '+[...new Set(an.keys.map(k=>k.name))].join(' and '), ks, [{learn:'keys'}], scalesKnown||crSrPassed('keys')?'yes':(prof.scales&&prof.scales.keys&&prof.scales.keys.length?'part':'no'));
+  add('time','2/4 time: two quarter-note beats in a bar', 'Every bar. Ragtime counts in 2, with the left hand marking the beats.', [{learn:'time'}], crSrPassed('time')?'yes':'no');
+  add('sixteenths','Sixteenth notes', 'In '+an.barsWith16.length+' of '+an.repeats.written+' bars. The smallest note is a '+an.smallest+'.', [{learn:'sixteenths'},{strand:6}], has(prof.rhythm,'s16')||crSrPassed('sixteenths')?'yes':'no');
+  add('sync','Syncopation', an.sync.count+' notes start off the beat and are held over it, in '+an.sync.bars.length+' of '+an.repeats.written+' bars. This is the heart of ragtime.', [{learn:'syncopation'},{strand:4}], has(prof.rhythm,'eqe')&&has(prof.rhythm,'ties')?'part':'no');
+  add('ties','Ties', an.ties.count+' ties, '+an.ties.overBar+' of them over a bar line.', [{learn:'ties'},{strand:4}], has(prof.rhythm,'ties')||crSrPassed('ties')?'yes':'no');
+  add('range','Range and ledger lines', 'Right hand '+rangeName(an.range.R[0])+' to '+rangeName(an.range.R[1])+', left hand '+rangeName(an.range.L[0])+' to '+rangeName(an.range.L[1])+'. Up to '+an.ledger.max+' ledger lines, in '+an.ledger.bars.length+' bars.', [{learn:'ledger'},{strand:1}],
+    prof.fast&&prof.fast.notes==='checked'?'yes':has(prof.notes,'ledger')?'part':'no');
+  add('jumps','Left-hand jumps (stride)', 'The left hand jumps a 7th or more '+an.jumps.L.big+' times, in '+an.jumps.L.bars.length+' bars; the biggest jump is '+an.jumps.L.max+' half steps. Bass note on the beat, chord on the "and".', [{strand:5}], prof.stride==='some'?'part':'no');
+  add('octaves','Octaves', 'Right-hand octaves in '+an.octaves.barsR.length+' bars; left-hand octave bass notes '+an.octaves.L+' times. Chords of up to '+an.chords.R+' notes in the right hand, '+an.chords.L+' in the left.', [{learn:'octave'},{strand:1}], prof.span>=8?'part':'no');
+  add('accidentals','Sharps, flats and naturals', an.accidentals.count+' notes outside the key, in '+an.accidentals.bars.length+' bars, with '+an.accidentals.runs+' chromatic runs (three or more half steps in a row).', [{learn:'accidentals'},{strand:1}], crSrPassed('accidentals')?'yes':'no');
+  add('repeats','Repeats and 1st and 2nd endings', an.repeats.sections+' repeated sections with '+an.repeats.endings+' endings: '+an.repeats.written+' bars written, '+an.repeats.played+' played.', [{learn:'repeats'}], crSrPassed('repeats')?'yes':'no');
+  const dm=Object.entries(an.dynamics.marks).map(([k,v])=>k+(v>1?' ×'+v:'')).join(', ');
+  add('dynamics','Dynamics', dm+'; '+an.dynamics.hairpins+' hairpins. With a MIDI keyboard Fermata can check them from how hard you play.', [{learn:'dynamics'},{learn:'hairpins'}], crSrPassed('dynamics')?'yes':'no');
+  if(an.dynamics.marcato) add('accents','Strong accents (marcato)', an.dynamics.marcato+' notes marked ^, mostly the left hand’s bass notes.', [{learn:'accents'}], crSrPassed('accents')?'yes':'no');
+  if(an.ottava) add('ottava','8va', 'Played an octave higher than written'+(an.words.some(w=>/8va/.test(w))?'; and “Repeat 8va”: the repeat of one section goes an octave up':'')+'.', [{learn:'ottava'}], crSrPassed('ottava')?'yes':'no');
+  add('tempo','Tempo: “'+(an.words.find(w=>/fast/i.test(w))||'Not fast')+'”, ♩ = '+an.tempo, 'Steady, never rushed. The course takes you from half speed up to ♩ = '+an.tempo+'.', [{learn:'tempo'},{strand:6}], 'no');
+  add('hands','Hands together, different rhythms', 'In '+an.hands.different+' of '+an.hands.bars+' bars the hands play different rhythms.', [{strand:3}], prof.hands==='independent'?'yes':prof.hands==='broken'?'part':'no');
+  return items;
+}
+
+/* --- honest level and time --- */
+function crLevel(an, prof, mins){
+  const why=[];
+  let pts=0;
+  if(an.smallest==='16th'){ pts+=2; why.push('sixteenth notes in '+an.barsWith16.length+' of '+an.repeats.written+' bars'); }
+  if(an.sync.bars.length>an.repeats.written*0.3){ pts+=2; why.push('syncopation in '+an.sync.bars.length+' bars'); }
+  if(an.jumps.L.big>40){ pts+=2; why.push('a left-hand stride with '+an.jumps.L.big+' jumps of a 7th or more'); }
+  if(an.octaves.barsR.length>10){ pts+=1; why.push('right-hand octaves and full chords in '+an.octaves.barsR.length+' bars'); }
+  if(an.accidentals.runs>3){ pts+=1; why.push(an.accidentals.runs+' chromatic runs'); }
+  if(an.keys.length>1){ pts+=0.5; why.push('a key change to '+an.keys.find(k=>k.fifths!==an.keys[0].fifths).name); }
+  const grade=pts>=7?'5–6':pts>=5?'4–5':pts>=3?'3–4':'2–3';
+  // time: the milestones in weeks at 20–30 minutes a day, 5 days a week, then your profile and minutes
+  let f=1; const notes=[];
+  const hf={hold:1.3, beat1:1.15, broken:1, independent:0.85}[prof.hands]; if(hf){ f*=hf; if(hf!==1) notes.push(hf>1?'hands together still settling in':'hands together already independent'); }
+  const sf={none:1.15, oompah:1, some:0.85}[prof.stride]; if(sf){ f*=sf; if(sf!==1) notes.push(sf>1?'stride is new to you':'you’ve some stride already'); }
+  const ks=prof.keySpeed&&prof.keySpeed.ms; if(ks){ const kf=ks<=800?0.9:ks<=1500?1:1.15; f*=kf; notes.push('Key rush: '+(ks/1000).toFixed(1)+' s a note'); }
+  const mf={10:1.8, 20:1.15, 30:0.95}[mins]||1; f*=mf;
+  const M=[['The opening melody, hands separately',1,2],['The first section, hands together, slowly',3,6],['The whole piece, slowly (about 60% tempo)',13,22],['The whole piece, steady at a “not fast” tempo',26,39]];
+  const wk=w=>Math.max(1,Math.round(w)), mo=w=>Math.round(w/4.3*2)/2;
+  const span=(a,b)=>b<10 ? wk(a)+'–'+wk(b)+' weeks' : a>=10 ? mo(a)+'–'+mo(b)+' months' : wk(a)+' weeks to '+mo(b)+' months';
+  const rows=M.map(([what,a,b])=>({what, when:span(a*f, b*f)}));
+  return {grade, why, rows, notes, factor:f, unique:an.unique};
+}
+
+/* --- checking: a MIDI keyboard first, the microphone otherwise --- */
+const CrIn={listeners:new Set(), mic:null,
+  mode(){ return Midi.access && Midi.inputs().length ? 'midi' : 'mic'; },
+  name(){ const i=Midi.inputs()[0]; return i ? (i.name||'MIDI keyboard') : ''; },
+  // Connect without asking when the browser already allows MIDI (Chrome remembers); otherwise the Connect button
+  async auto(){
+    if(!Midi.supported() || Midi.access) return;
+    try{ const p=await navigator.permissions.query({name:'midi'}); if(p.state==='granted') await Midi.connect(); }catch(e){}
+  },
+  label(){
+    if(this.mode()==='midi') return {k:'midi', text:'Checking with: MIDI keyboard ('+this.name()+')'};
+    if(!Midi.supported()) return {k:'mic', text:'Checking with: microphone (this browser has no MIDI support)'};
+    if(Midi.access) return {k:'mic', text:'Checking with: microphone. No MIDI keyboard found: plug one in and turn it on.'};
+    return {k:'mic', text:'Checking with: microphone. Connect a MIDI keyboard for exact notes, chords and dynamics.'};
+  },
+  ui(){
+    const l=this.label(), el=$('crChecker'); if(!el) return;
+    el.textContent=l.text; el.dataset.k=l.k;
+    $('crConnect').hidden=!Midi.supported() || (!!Midi.access && Midi.inputs().length>0);
+    $('crConnect').textContent=Midi.access ? 'Look again for a keyboard' : 'Connect MIDI keyboard';
+  },
+  // Listen for played notes: fn({note, vel, t, src:'midi'|'mic', held}). Returns stop().
+  async listen(fn){
+    this.listeners.add(fn);
+    if(this.mode()==='mic' && !this.mic){ try{ await CrMic.start(n=>this.emit(n)); this.mic=true; }catch(e){ this.listeners.delete(fn); throw e; } }
+    return ()=>{ this.listeners.delete(fn); if(!this.listeners.size && this.mic){ CrMic.stop(); this.mic=null; } };
+  },
+  emit(ev){ for(const f of [...this.listeners]) try{ f(ev); }catch(e){ console.error(e); } }
+};
+Midi.listen(ev=>{ if(ev.type==='on') CrIn.emit({note:ev.note, vel:ev.vel, t:ev.t, src:'midi', held:new Set(Midi.held.keys())}); else if(ev.type==='off') CrIn.emit({off:true, note:ev.note, t:ev.t, src:'midi', held:new Set(Midi.held.keys())}); });
+Midi.changed.add(()=>CrIn.ui());
+Midi.listen(ev=>{ if(typeof CR!=='undefined') CR.lastMidi={type:ev.type, note:ev.note, vel:ev.vel, down:ev.down}; });
+
+// The microphone, live: a new note's start (the sound jumping up), then its pitch from the moment just after.
+// Single notes only, and the octave can slip, so Key rush accepts the right note in a neighbouring octave by mic.
+const CrMic={timer:0, read:0, buf:null, sr:24000, fn:null, lastOn:-1, env:0, pend:[],
+  async start(fn){
+    this.fn=fn; await rgMicStart(); const cap=RG.cap; this.sr=cap.rate/cap.D; this.read=0; this.buf=new Float32Array(0); this.env=0; this.lastOn=-1; this.pend=[]; this.total=0;
+    this.timer=setInterval(()=>this.tick(), 30);
+  },
+  stop(){ clearInterval(this.timer); this.timer=0; this.fn=null; if(RG.cap) rgMicStop(); },
+  tick(){
+    const cap=RG.cap; if(!cap) return;
+    const fresh=cap.chunks.slice(this.read); this.read=cap.chunks.length; if(cap.chunks.length>400){ cap.chunks.splice(0, cap.chunks.length-50); this.read=cap.chunks.length; }
+    if(!fresh.length) return;
+    let n=this.buf.length; for(const c of fresh) n+=c.d.length;
+    const b=new Float32Array(n); b.set(this.buf); let o=this.buf.length; for(const c of fresh){ b.set(c.d,o); o+=c.d.length; }
+    const F=256, start=Math.max(0, this.buf.length-(this.buf.length%F));
+    for(let i=start;i+F<=b.length;i+=F){
+      let e=0; for(let j=i;j<i+F;j++) e+=b[j]*b[j]; e=Math.sqrt(e/F);
+      const abs=this.total-this.buf.length+i;
+      if(e>0.012 && e>this.env*2.2 && abs-this.lastOn>this.sr*0.12){ this.lastOn=abs; this.pend.push(abs); }
+      this.env=this.env*0.85+e*0.15;
+    }
+    this.total+=b.length-this.buf.length;
+    const keep=Math.round(this.sr*0.6); this.buf=b.length>keep?b.slice(b.length-keep):b;
+    // a note's pitch from 30 ms after its start, once there's 90 ms of it
+    const bufStart=this.total-this.buf.length;
+    this.pend=this.pend.filter(at=>{
+      const s=at+Math.round(this.sr*0.03)-bufStart, e=s+Math.round(this.sr*0.09);
+      if(e>this.buf.length) return s>=-this.sr;   // wait for more
+      if(s<0) return false;
+      const y=yinPitch(this.buf.subarray(s,e), this.sr, {fmin:45, fmax:2100});
+      if(y && y.conf>0.6 && this.fn) this.fn({note:Math.round(y.midi), vel:null, t:performance.now(), src:'mic', held:new Set([Math.round(y.midi)])});
+      return false;
+    });
+  }
+};
+
+/* --- your profile and progress --- */
+function crProfile(){ let p=null; try{ p=JSON.parse(readPref('md-course-profile')||'null'); }catch(e){} return p&&typeof p==='object'?p:{}; }
+function crSaveProfile(p){ p.at=Date.now(); writePref('md-course-profile', JSON.stringify(p)); }
+function crProg(){ let p=null; try{ p=JSON.parse(readPref('md-course-prog')||'null'); }catch(e){} p=p&&typeof p==='object'?p:{}; p.known=p.known||{}; p.hist=p.hist||[]; return p; }
+function crSaveProg(p){ if(p.hist.length>400) p.hist=p.hist.slice(-400); writePref('md-course-prog', JSON.stringify(p)); }
+const crToday=()=>{ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
+
+/* --- the page --- */
+const CR={song:SONGS[0], sc:null, an:null, view:'home', q:0, draft:null, drill:null, back:null};
+async function crLoadSong(){
+  if(CR.an) return CR.an;
+  const xml=await songXml(CR.song); CR.sc=songParse(xml); CR.an=songAnalyse(CR.sc); return CR.an;
+}
+async function crShow(){
+  $('crScrim').classList.add('open');
+  crView('home'); CrIn.ui(); CrIn.auto().then(()=>CrIn.ui());
+  $('crCredit').textContent=songCredit(CR.song);
+  try{ await crLoadSong(); }catch(e){ console.error(e); toast('The song’s score couldn’t be read.'); return; }
+  crRender();
+}
+function crHide(){ crDrillStop(); $('crScrim').classList.remove('open'); }
+function crView(v){
+  CR.view=v;
+  for(const [id,name] of [['crHome','home'],['crSelf','self'],['crDrill','drill']]) $(id).hidden=name!==v;
+  $('crScrim').querySelector('.panel').scrollTop=0;
+}
+function crSongItem(){ return Store.items.find(x=>x.songId===CR.song.id); }
+function crRender(){
+  const an=CR.an, prof=crProfile(), prog=crProg(), mins=+($('crMins').value||20);
+  const it=crSongItem();
+  $('crSongOpen').textContent=it?'Open the song':'Add the song to my library';
+  // the checklist
+  const items=crChecklist(an, prof, prog), box=$('crList'); box.textContent='';
+  const done=items.filter(i=>i.status==='yes').length;
+  $('crListSum').textContent=done+' of '+items.length+' ready';
+  for(const i of items){
+    const row=document.createElement('div'); row.className='critem '+i.status; row.dataset.id=i.id;
+    const mark={yes:'✓', part:'◐', no:'○'}[i.status], said={yes:'Ready', part:'Partly, from your self-check', no:'To learn'}[i.status];
+    row.innerHTML='<span class="crmark" aria-hidden="true"></span><div class="crtxt"><strong></strong><span class="crst"></span><p></p></div><div class="crlinks"></div>';
+    row.querySelector('.crmark').textContent=mark;
+    row.querySelector('strong').textContent=i.title; row.querySelector('.crst').textContent=said; row.querySelector('p').textContent=i.detail;
+    const lk=row.querySelector('.crlinks');
+    for(const l of i.links){
+      const b=document.createElement('button'); b.type='button'; b.className='btn small';
+      if(l.learn){ const c=SR_CARDS.find(c=>c.id===l.learn); if(!c) continue; b.textContent='Learn card: '+c.title; b.onclick=()=>srLearnOpen(l.learn); }
+      else { b.textContent='Strand '+l.strand; b.onclick=()=>{ const s=$('crStrands').querySelector('[data-n="'+l.strand+'"]'); if(s){ s.scrollIntoView({block:'center'}); s.classList.add('flash'); setTimeout(()=>s.classList.remove('flash'),1200); } }; }
+      lk.appendChild(b);
+    }
+    const k=document.createElement('button'); k.type='button'; k.className='btn small crknow';
+    k.textContent=i.marked?'Not known after all':'I know this'; k.setAttribute('aria-pressed',String(i.marked));
+    k.onclick=()=>{ const p=crProg(); if(p.known[i.id]) delete p.known[i.id]; else p.known[i.id]=Date.now(); crSaveProg(p); crRender(); };
+    lk.appendChild(k);
+    box.appendChild(row);
+  }
+  // level and time
+  const lv=crLevel(an, prof, mins);
+  $('crLevel').innerHTML='<p class="crgrade"></p><ul class="crwhy"></ul><table class="crtime"><thead><tr><th>Milestone</th><th>Realistic time</th></tr></thead><tbody></tbody></table><p class="crnote"></p>';
+  $('crLevel').querySelector('.crgrade').textContent='About Grade '+lv.grade+' (ABRSM/Trinity scale), upper intermediate. Simply Piano’s intermediate 3 is nearer Grade 2–3, so this is a real stretch, and a good goal. My estimate, from the score:';
+  const ul=$('crLevel').querySelector('.crwhy'); lv.why.forEach(w=>{ const li=document.createElement('li'); li.textContent=w; ul.appendChild(li); });
+  const tb=$('crLevel').querySelector('tbody'); lv.rows.forEach(r=>{ const tr=document.createElement('tr'); tr.innerHTML='<td></td><td></td>'; tr.children[0].textContent=r.what; tr.children[1].textContent=r.when; tb.appendChild(tr); });
+  $('crLevel').querySelector('.crnote').textContent='At '+mins+' minutes a day, 5 days a week'+(lv.notes.length?'; adjusted for '+lv.notes.join(', '):'; take the self-check to fit it to you')+'. '+an.repeats.written+' bars are written but only '+lv.unique+' are different: the song repeats a lot. Your real progress will replace this table as you go.';
+  // profile
+  crRenderProfile(prof);
+  // today
+  crRenderToday(prof, prog, items, mins);
+  // strands
+  crRenderStrands(prof, prog);
+}
+function crRenderProfile(prof){
+  const box=$('crProfile'); box.textContent='';
+  if(!prof.at){ box.innerHTML='<p>Not taken yet. About 5 minutes: you can skip any question, and quick-pass what you already know.</p>'; $('crSelfGo').textContent='Take the self-check'; return; }
+  $('crSelfGo').textContent='Redo the self-check';
+  const rows=[];
+  const n=prof.notes||{}; rows.push(['Notes', [n.treble&&'treble',n.bass&&'bass',n.ledger&&'ledger lines'].filter(Boolean).join(', ')||'not said', prof.fast&&prof.fast.notes]);
+  const c=prof.chords||{}; rows.push(['Chords', (c.known||[]).join(' ')+(c.inversions?' · inversions':'')+(c.sevenths?' · 7ths':'')||'not said', prof.fast&&prof.fast.chords]);
+  const s=prof.scales||{}; rows.push(['Scales', (s.keys||[]).join(' ')+(s.together?' · hands together':'')||'not said']);
+  rows.push(['Hands together', {hold:'left hand holds notes', beat1:'left-hand chords on beat 1', broken:'broken chords', independent:'different rhythms'}[prof.hands]||'not said', prof.fast&&prof.fast.hands]);
+  const r=prof.rhythm||{}; rows.push(['Rhythm', [r.eqe&&'eighth-quarter-eighth', r.ties&&'ties across the beat', r.s16&&'sixteenths'].filter(Boolean).join(', ')||'not said']);
+  rows.push(['Stride', {none:'none yet', oompah:'oom-pah', some:'some'}[prof.stride]||'not said']);
+  rows.push(['Hand span', {8:'an octave', 9:'a 9th', 10:'a 10th'}[prof.span]||'not said']);
+  const k=prof.keySpeed; rows.push(['Key rush', k ? (k.ms/1000).toFixed(2)+' s a note, '+Math.round(k.acc*100)+'% right first time ('+(k.via==='midi'?'MIDI':'mic')+')' : 'not done']);
+  const dl=document.createElement('dl'); dl.className='crprof';
+  for(const [a,b,f] of rows){ const dt=document.createElement('dt'); dt.textContent=a; const dd=document.createElement('dd'); dd.textContent=b+(f==='checked'?' ✓ checked':f==='skipped'?' (skipped: you know it)':''); dl.append(dt,dd); }
+  box.appendChild(dl);
+}
+// Today's practice: aimed at the song, sized to your minutes
+function crTodayPlan(prof, prog, items, mins){
+  const steps=[];
+  if(!prof.at) steps.push({id:'self', mins:5, text:'Take the self-check, so the course fits you', go:()=>crSelfStart()});
+  steps.push({id:'rush', mins:2, text:'Warm-up: Key rush, 1 minute, with the song’s notes', go:()=>crRushStart({timed:60})});
+  if(!prog.heard) steps.push({id:'hear', mins:4, text:'Listen to The Entertainer with the score', go:()=>crOpenSong({hear:true})});
+  const todo=items.filter(i=>i.status!=='yes' && i.links.some(l=>l.learn));
+  const nextLearn=todo[0];
+  if(nextLearn){ const l=nextLearn.links.find(l=>l.learn); steps.push({id:'learn-'+l.learn, mins:3, text:'Learn: '+nextLearn.title, go:()=>srLearnOpen(l.learn)}); }
+  if(mins>=20){
+    steps.push({id:'open', mins:6, text:'The opening (bars 5–8): loop it, play the right hand along slowly', go:()=>crOpenSong({loop:[5,8]})});
+    if(!(prof.fast&&prof.fast.chords)) steps.push({id:'chords', mins:3, text:'Quick check: your chords', go:()=>crChordStart()});
+    else if(todo[1]){ const l=todo[1].links.find(l=>l.learn); if(l) steps.push({id:'learn-'+l.learn, mins:3, text:'Learn: '+todo[1].title, go:()=>srLearnOpen(l.learn)}); }
+  }
+  if(mins>=30) steps.push({id:'sight', mins:8, text:'Sight-read a few short pieces at your level', go:()=>{ crHide(); srOpen(); }});
+  return steps;
+}
+function crRenderToday(prof, prog, items, mins){
+  const steps=crTodayPlan(prof, prog, items, mins), day=crToday(), td=prog.today&&prog.today.day===day?prog.today:{day, done:{}};
+  const box=$('crToday'); box.textContent='';
+  let total=0;
+  for(const s of steps){
+    total+=s.mins;
+    const li=document.createElement('li'); li.className=td.done[s.id]?'done':'';
+    li.innerHTML='<button type="button" class="crgo"></button><span class="crmins"></span>';
+    li.querySelector('.crgo').textContent=(td.done[s.id]?'✓ ':'')+s.text; li.querySelector('.crmins').textContent=s.mins+' min';
+    li.querySelector('.crgo').onclick=()=>{ const p=crProg(); const t=p.today&&p.today.day===day?p.today:{day, done:{}}; t.done[s.id]=Date.now(); p.today=t; crSaveProg(p); s.go(); };
+    box.appendChild(li);
+  }
+  $('crTodaySum').textContent='About '+total+' minutes';
+}
+const CR_STRANDS=[
+  {n:1, name:'Notes onto keys, fast', main:true, now:'Key rush with the song’s notes is ready now.', later:'Shape drills and the song’s chromatic groups come in course phase 3.'},
+  {n:4, name:'Syncopation', main:true, now:'', later:'Comes in course phase 3, built from the song’s own rhythms.'},
+  {n:5, name:'Left-hand stride', main:true, now:'', later:'Comes in course phase 3, from the song’s own bass-to-chord jumps.'},
+  {n:6, name:'Speed', main:true, now:'Your Key rush times are kept as a history.', later:'Every drill and phrase gets its own tempo ladder in phases 2 and 3.'},
+  {n:2, name:'Your chords on the keys (short, optional)', main:false, now:'The chord quick check is ready now.', later:'More in course phase 4.'},
+  {n:3, name:'Hands together (short, optional)', main:false, now:'', later:'Comes in course phase 4.'}];
+function crRenderStrands(prof, prog){
+  const box=$('crStrands'); box.textContent='';
+  const runs=prog.hist.filter(h=>h.kind==='rush');
+  for(const s of CR_STRANDS){
+    const d=document.createElement('div'); d.className='crstrand'+(s.main?' main':''); d.dataset.n=String(s.n);
+    d.innerHTML='<strong></strong><p></p>';
+    d.querySelector('strong').textContent=s.n+'. '+s.name;
+    let p=[s.now, s.later].filter(Boolean).join(' ');
+    if(s.n===6 && runs.length) p+=' Last '+Math.min(5,runs.length)+': '+runs.slice(-5).map(r=>(r.ms/1000).toFixed(2)+' s').join(', ')+'.';
+    d.querySelector('p').textContent=p;
+    if(s.n===1){ const b=document.createElement('button'); b.type='button'; b.className='btn small'; b.textContent='Key rush'; b.onclick=()=>crRushStart({timed:60}); d.appendChild(b); }
+    if(s.n===2){ const b=document.createElement('button'); b.type='button'; b.className='btn small'; b.textContent='Chord quick check'; b.onclick=()=>crChordStart(); d.appendChild(b); }
+    box.appendChild(d);
+  }
+}
+// The song: in the library (added once, with its credit), opened in the viewer
+async function crOpenSong(o){
+  o=o||{};
+  let it=crSongItem();
+  if(!it){
+    try{
+      const xml=await songXml(CR.song);
+      const f=new File([xml],'the-entertainer.musicxml',{type:'application/xml'});
+      const prep=Object.assign(await prepareFile(f),{name:f.name,size:f.size});
+      let thumb=null; try{ thumb=await makeThumb(prep); }catch(e){}
+      const meta={title:CR.song.title, composer:CR.song.composer, level:'Intermediate', status:'learning', kind:prep.kind, fileName:f.name, songId:CR.song.id,
+        notes:'Your course song. '+songCredit(CR.song)+' '+CR.song.source.url};
+      await Store.add(meta, prep, thumb, null);
+      renderLibrary();
+      it=crSongItem();
+    }catch(err){ console.error(err); toast(saveErrorMessage(err)||'The song couldn’t be added to your library.'); return; }
+    toast('“'+CR.song.title+'” is in your library, with its credit.');
+  }
+  if(o.hear){ const p=crProg(); p.heard=Date.now(); crSaveProg(p); }
+  if(!it) return;
+  crHide(); CR.back=true;
+  await openViewer(it);
+  if(o.loop && Player.bars){
+    loopOn=true; $('pLoop').setAttribute('aria-pressed','true'); $('loopRow').hidden=false;
+    $('loopA').value=o.loop[0]; $('loopB').value=o.loop[1]; applyLoop(true);
+  }
+}
+
+/* --- the self-check --- */
+const CR_CHORDS=['C','F','G','Am','Dm','Em','D','A','E','B♭','E♭','G7','C7','D7','F7','Cmaj7'];
+const CR_SCALES=['C','G','D','A','E','F','B♭','E♭'];
+const CR_QS=[
+  {id:'notes', title:'Reading notes', body:p=>crChecks('notes',[['treble','Treble clef'],['bass','Bass clef'],['ledger','Ledger lines above and below']], p.notes||{})+crFast('notes','A 20-note Key rush with the song’s notes', p),
+    read:(b,p)=>{ p.notes=crReadChecks(b,'notes'); }},
+  {id:'chords', title:'Chords you know', body:p=>'<p>Tap the ones you can play without looking them up.</p>'+crChips('chords',CR_CHORDS,(p.chords||{}).known||[])+crChecks('chx',[['inversions','I can play inversions'],['sevenths','I know 7th chords']], p.chords||{})+crFast('chords','Play 6 of your chords as their names appear', p),
+    read:(b,p)=>{ const x=crReadChecks(b,'chx'); p.chords={known:crReadChips(b,'chords'), inversions:x.inversions, sevenths:x.sevenths}; }},
+  {id:'scales', title:'Scales you can play', body:p=>'<p>The song is in C and F major, so those matter most.</p>'+crChips('scales',CR_SCALES,(p.scales||{}).keys||[])+crChecks('scx',[['together','Hands together']], p.scales||{}),
+    read:(b,p)=>{ p.scales={keys:crReadChips(b,'scales'), together:crReadChecks(b,'scx').together}; }},
+  {id:'hands', title:'Hands together', body:p=>'<p>Which is closest to what you can do now?</p>'+crRadios('hands',[['hold','The left hand holds long notes'],['beat1','Left-hand chords on beat 1'],['broken','Broken chords under a melody'],['independent','Different rhythms in each hand']], p.hands)+crFast('hands','Play a short hands-together piece (Wait for me checks it with a MIDI keyboard)', p),
+    read:(b,p)=>{ p.hands=crReadRadio(b,'hands')||p.hands; }},
+  {id:'rhythm', title:'Rhythm', body:p=>crChecks('rhythm',[['eqe','Eighth, quarter, eighth (simple syncopation)'],['ties','Notes tied across the beat'],['s16','Sixteenth notes']], p.rhythm||{}),
+    read:(b,p)=>{ p.rhythm=crReadChecks(b,'rhythm'); }},
+  {id:'stride', title:'Left-hand stride', body:p=>'<p>Stride: a bass note on the beat, then a jump up to a chord.</p>'+crRadios('stride',[['none','None yet'],['oompah','Oom-pah: bass then chord, close together'],['some','Some real stride jumps']], p.stride),
+    read:(b,p)=>{ p.stride=crReadRadio(b,'stride')||p.stride; }},
+  {id:'span', title:'Hand span', body:p=>'<p>The song’s left hand needs octaves. What can your hand reach comfortably?</p>'+crRadios('span',[['8','An octave'],['9','A 9th'],['10','A 10th']], p.span!=null?String(p.span):null),
+    read:(b,p)=>{ const v=crReadRadio(b,'span'); if(v) p.span=+v; }},
+  {id:'speed', title:'Key speed', body:p=>'<p>A 1-minute Key rush on your piano, with the song’s notes: a note appears, you play it. '+(CrIn.mode()==='midi'?'Your MIDI keyboard checks each key.':'The microphone listens (single notes; the octave isn’t checked by mic).')+'</p><div class="rhrow"><button class="btn primary small" type="button" data-act="rush">Start the Key rush</button></div>'+(p.keySpeed?'<p class="srhint">Last time: '+(p.keySpeed.ms/1000).toFixed(2)+' s a note.</p>':''),
+    read:()=>{}}];
+const crChecks=(name,opts,val)=>'<div class="crchecks">'+opts.map(([k,t])=>'<label class="crcheck"><input type="checkbox" data-g="'+name+'" value="'+k+'"'+(val[k]?' checked':'')+'> '+t+'</label>').join('')+'</div>';
+const crReadChecks=(b,name)=>{ const o={}; b.querySelectorAll('input[data-g="'+name+'"]').forEach(i=>o[i.value]=i.checked); return o; };
+const crChips=(name,opts,val)=>'<div class="crchips" role="group">'+opts.map(o=>'<button type="button" class="crchip" data-g="'+name+'" data-v="'+o+'" aria-pressed="'+val.includes(o)+'">'+o+'</button>').join('')+'</div>';
+const crReadChips=(b,name)=>[...b.querySelectorAll('.crchip[data-g="'+name+'"][aria-pressed="true"]')].map(x=>x.dataset.v);
+const crRadios=(name,opts,val)=>'<div class="crchecks">'+opts.map(([k,t])=>'<label class="crcheck"><input type="radio" name="cr-'+name+'" data-g="'+name+'" value="'+k+'"'+(val===k?' checked':'')+'> '+t+'</label>').join('')+'</div>';
+const crReadRadio=(b,name)=>{ const i=b.querySelector('input[data-g="'+name+'"]:checked'); return i?i.value:null; };
+const crFast=(what,how,p)=>{ const f=p.fast&&p.fast[what]; return '<div class="crfast"><p>Already know this? '+(f==='checked'?'<strong>Checked ✓</strong>':f==='skipped'?'<strong>Skipped: you know it.</strong>':'Pass it quickly:')+'</p><div class="rhrow"><button class="btn small" type="button" data-act="fast-'+what+'">Quick check: '+how+'</button><button class="btn small" type="button" data-act="skip-'+what+'">Skip: I know this</button></div></div>'; };
+function crSelfStart(at){
+  CR.draft=Object.assign({}, crProfile()); CR.draft.fast=Object.assign({}, CR.draft.fast||{});
+  CR.q=at||0; crView('self'); crSelfShow();
+}
+function crSelfShow(){
+  const q=CR_QS[CR.q], b=$('crQBody');
+  $('crQStep').textContent='Question '+(CR.q+1)+' of '+CR_QS.length;
+  $('crQTitle').textContent=q.title;
+  b.innerHTML=q.body(CR.draft);
+  $('crQBack').disabled=CR.q===0;
+  $('crQNext').textContent=CR.q===CR_QS.length-1?'Save my profile':'Next';
+}
+function crSelfRead(){ CR_QS[CR.q].read($('crQBody'), CR.draft); }
+function crSelfSave(){ crSaveProfile(CR.draft); CR.draft=null; crView('home'); crRender(); toast('Your profile is saved. The course uses it from now on.'); }
+$('crQBody').addEventListener('click',e=>{
+  const chip=e.target.closest('.crchip'); if(chip){ chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed')!=='true')); return; }
+  const act=e.target.closest('[data-act]'); if(!act) return;
+  const a=act.dataset.act; crSelfRead();
+  if(a==='rush') return crRushStart({timed:60, fromSelf:true});
+  const [kind,what]=a.split('-');
+  if(kind==='skip'){ CR.draft.fast[what]='skipped'; crSelfShow(); return; }
+  if(what==='notes') return crRushStart({count:20, fromSelf:true, fast:'notes'});
+  if(what==='chords') return crChordStart({fromSelf:true});
+  if(what==='hands') return crHandsCheck();
+});
+$('crQNext').onclick=()=>{ crSelfRead(); if(CR.q<CR_QS.length-1){ CR.q++; crSelfShow(); } else crSelfSave(); };
+$('crQBack').onclick=()=>{ crSelfRead(); if(CR.q>0){ CR.q--; crSelfShow(); } };
+$('crQSkip').onclick=()=>{ if(CR.q<CR_QS.length-1){ CR.q++; crSelfShow(); } else crSelfSave(); };
+$('crQCancel').onclick=()=>{ CR.draft=null; crView('home'); crRender(); };
+
+/* --- drills: Key rush and the chord check --- */
+// A drill fills the drill view and listens through CrIn; it ends with a result and goes back where it came from.
+function crDrillStop(){ const d=CR.drill; if(!d) return; CR.drill=null; clearInterval(d.timer); clearTimeout(d.next); if(d.unlisten) d.unlisten(); }
+function crDrillBack(d){
+  if(d && d.o.fromSelf){ crView('self'); crSelfShow(); }
+  else { crView('home'); crRender(); }
+}
+function crDrillUi(title, hint){
+  crView('drill'); $('crDTitle').textContent=title; $('crDHint').textContent=hint; $('crDStage').textContent=''; $('crDStat').textContent=''; $('crDSelf').hidden=true;
+  $('crDCheck').textContent=CrIn.label().text; $('crDCheck').dataset.k=CrIn.mode();
+}
+async function crDrillListen(d, fn){
+  try{ d.unlisten=await CrIn.listen(fn); return true; }
+  catch(e){ console.warn(e); $('crDStat').textContent=e.user||'Fermata can’t hear you: connect a MIDI keyboard, or allow the microphone, then try again.'; return false; }
+}
+// The song's notes, as Key rush draws them: one per pitch and staff, more often the ones it uses most
+function crRushPool(){
+  const m=new Map();
+  for(const n of CR.an.notes){ if(n.tieStop || ledgerOf(n)>3) continue; const k=n.midi+'/'+n.staff; const e=m.get(k)||{midi:n.midi, staff:n.staff, letter:'CDEFGAB'.indexOf(n.step), oct:n.oct, alter:n.alter, w:0}; e.w++; m.set(k,e); }
+  return [...m.values()];
+}
+async function crRushStart(o){
+  o=o||{}; crDrillStop();
+  await crLoadSong();
+  const pool=crRushPool(), tot=pool.reduce((a,e)=>a+Math.sqrt(e.w),0);
+  const pick=prev=>{ for(let k=0;k<20;k++){ let r=Math.random()*tot; for(const e of pool){ r-=Math.sqrt(e.w); if(r<=0){ if(!prev || e.midi!==prev.midi) return e; break; } } } return pool[0]; };
+  const d={o, kind:'rush', n:0, right:0, wrongNow:false, wrong:0, times:[], cur:null, t0:0, end:o.timed?performance.now()+o.timed*1000:0};
+  CR.drill=d; CR.lastDrill=d;
+  crDrillUi(o.count?'Quick check: '+o.count+' notes':'Key rush', 'Play each note as it appears, on your piano. '+(CrIn.mode()==='midi'?'Your MIDI keyboard checks the exact key.':'The microphone checks the note (not its octave).'));
+  const font=await srGlyphFont();
+  const show=()=>{
+    d.cur=pick(d.cur); d.wrongNow=false; d.t0=performance.now();
+    $('crDStage').innerHTML=srStaffSvg(font,{clef:d.cur.staff===1?'G':'F', key:0, notes:[{letter:d.cur.letter, oct:d.cur.oct, alter:d.cur.alter, showAcc:!!d.cur.alter}], scale:2.2});
+    stat();
+  };
+  const stat=()=>{ const left=d.end?Math.max(0,Math.ceil((d.end-performance.now())/1000))+' s left':(o.count-d.n)+' to go'; $('crDStat').textContent=d.right+' right first time · '+d.wrong+' wrong · '+left; };
+  const finish=()=>{
+    crDrillStop();
+    const ms=d.times.length?d.times.slice().sort((a,b)=>a-b)[Math.floor(d.times.length/2)]:0, acc=d.n?d.right/d.n:0;
+    const via=CrIn.mode();
+    if(d.n){
+      const p=crProg(); p.hist.push({kind:'rush', at:Date.now(), n:d.n, right:d.right, ms, via}); crSaveProg(p);
+      const prof=o.fromSelf&&CR.draft?CR.draft:crProfile();
+      if(!o.count) prof.keySpeed={ms, acc, n:d.n, via, at:Date.now()};
+      if(o.fast){ prof.fast=prof.fast||{}; prof.fast[o.fast]=acc>=0.9?'checked':prof.fast[o.fast]; prof.fastScore=Object.assign(prof.fastScore||{},{[o.fast]:Math.round(acc*100)}); }
+      if(!(o.fromSelf&&CR.draft)) crSaveProfile(prof);
+    }
+    $('crDStage').innerHTML='';
+    $('crDStat').textContent=d.n ? d.n+' notes: '+d.right+' right first time ('+Math.round(acc*100)+'%), '+(ms/1000).toFixed(2)+' s a note (the middle time)'+(o.fast?(acc>=0.9?'. Passed: marked as known.':'. Not quite 90%: try again, or skip it.'):'.') : 'No notes played.';
+    $('crDDone').hidden=false;
+  };
+  d.finish=finish;
+  $('crDDone').hidden=true;
+  if(!(await crDrillListen(d, ev=>{
+    if(CR.drill!==d || ev.off || !d.cur) return;
+    const ok=ev.note===d.cur.midi || (ev.src==='mic' && ((ev.note-d.cur.midi)%12+12)%12===0 && Math.abs(ev.note-d.cur.midi)<=12);
+    if(!ok){ if(!d.wrongNow){ d.wrongNow=true; d.wrong++; } $('crDStage').classList.remove('wrong'); void $('crDStage').offsetWidth; $('crDStage').classList.add('wrong'); stat(); return; }
+    d.n++; if(!d.wrongNow) d.right++; d.times.push(performance.now()-d.t0);
+    if((o.count && d.n>=o.count) || (d.end && performance.now()>=d.end)) return finish();
+    show();
+  }))) return;
+  if(d.end) d.timer=setInterval(()=>{ if(performance.now()>=d.end) finish(); else stat(); }, 250);
+  show();
+}
+// Chords: pitch classes of a chord symbol
+function crChordPcs(sym){
+  const m=/^([A-G])([♯♭#b]?)(maj7|m7|m|7|dim)?$/.exec(sym); if(!m) return null;
+  const root=([0,2,4,5,7,9,11]['CDEFGAB'.indexOf(m[1])]+(m[2]==='♯'||m[2]==='#'?1:m[2]?-1:0)+12)%12;
+  const iv={'':[0,4,7], m:[0,3,7], '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10], dim:[0,3,6]}[m[3]||''];
+  return new Set(iv.map(i=>(root+i)%12));
+}
+async function crChordStart(o){
+  o=o||{}; crDrillStop();
+  const prof=o.fromSelf&&CR.draft?CR.draft:crProfile();
+  let pool=((prof.chords||{}).known||[]).filter(c=>crChordPcs(c));
+  if(pool.length<3) pool=['C','F','G','Am','Dm','Em'];
+  const seq=[]; while(seq.length<6) seq.push(...pool.slice().sort(()=>Math.random()-0.5)); seq.length=6;
+  const d={o, kind:'chords', i:0, right:0, wrongNow:false, seq};
+  CR.drill=d; CR.lastDrill=d; $('crDDone').hidden=true;
+  const midi=CrIn.mode()==='midi';
+  crDrillUi('Quick check: your chords', midi ? 'Play each chord as its name appears, any inversion. Your MIDI keyboard checks every note.' : 'Play each chord as its name appears. The microphone can’t tell which keys are in a chord, so say honestly whether you played it.');
+  const show=()=>{ d.wrongNow=false; $('crDStage').innerHTML='<div class="crchordsym"></div>'; $('crDStage').firstChild.textContent=seq[d.i]; $('crDStat').textContent=(d.i+1)+' of 6 · '+d.right+' right first time'; $('crDSelf').hidden=midi; };
+  const next=good=>{ if(good && !d.wrongNow) d.right++; d.i++; if(d.i>=seq.length) return finish(); show(); };
+  const finish=()=>{
+    crDrillStop();
+    const pass=d.right>=5, prof2=o.fromSelf&&CR.draft?CR.draft:crProfile();
+    prof2.fast=prof2.fast||{}; if(pass) prof2.fast.chords='checked'; prof2.fastScore=Object.assign(prof2.fastScore||{},{chords:d.right});
+    if(!(o.fromSelf&&CR.draft)) crSaveProfile(prof2);
+    const p=crProg(); p.hist.push({kind:'chords', at:Date.now(), right:d.right, of:6, via:midi?'midi':'self'}); crSaveProg(p);
+    $('crDStage').innerHTML=''; $('crDSelf').hidden=true;
+    $('crDStat').textContent=d.right+' of 6 right first time. '+(pass?'Passed: your chords are marked as known.':'Not quite: keep these in Simply Piano, or skip the check.');
+    $('crDDone').hidden=false;
+  };
+  d.finish=finish; d.next2=next;
+  if(midi){
+    if(!(await crDrillListen(d, ev=>{
+      if(CR.drill!==d || d.i>=seq.length) return;
+      const want=crChordPcs(seq[d.i]), held=[...ev.held], pcs=new Set(held.map(n=>((n%12)+12)%12));
+      if(held.length>=3 && [...want].every(p=>pcs.has(p)) && [...pcs].every(p=>want.has(p))){ d.lastVel=ev.vel; clearTimeout(d.next); d.next=setTimeout(()=>{ if(CR.drill===d) next(true); }, 250); return; }
+      if(!ev.off && held.length>=want.size && [...pcs].some(p=>!want.has(p))) d.wrongNow=true;
+    }))) return;
+  }
+  show();
+}
+$('crDYes').onclick=()=>{ const d=CR.drill; if(d && d.kind==='chords') d.next2(true); };
+$('crDNo').onclick=()=>{ const d=CR.drill; if(d && d.kind==='chords'){ d.wrongNow=true; d.next2(false); } };
+$('crDStop').onclick=()=>{ const d=CR.drill; if(d && d.finish) d.finish(); else { crDrillStop(); crDrillBack(d); } };
+$('crDDone').onclick=()=>crDrillBack(CR.lastDrill);
+// Hands together quick check: a short Sight-read piece with the left hand in quarter notes, in the viewer (Wait for
+// me checks it with a MIDI keyboard); your level in Sight-read doesn't change
+async function crHandsCheck(){
+  const L=SR_LEVELS.findIndex(l=>l.id==='ht2' && l.ramp===3)+1 || SR_LEVELS.findIndex(l=>l.id==='ht2')+1;
+  // (hands together comes in some pieces only at that level: take the first seed that has it)
+  let p=null; for(let k=0;k<60;k++){ p=srPiece({level:L, seed:1+Math.floor(Math.random()*9999)}); if(p.hand==='both') break; }
+  const it={id:'cr'+Date.now().toString(36), temp:true, course:'hands', kind:'musicxml', title:'Hands together check', composer:'Play it as written, steady', level:'',
+    file:new Blob([p.xml],{type:'text/plain'}), fileName:'hands.musicxml', createdAt:Date.now(), hasMidi:false, notes:''};
+  crHide(); CR.back='hands';
+  await openViewer(it);
+  toast(CrIn.mode()==='midi'?'Press Wait for me and play it through; Back when you’re done.':'Play it through steadily, then press Back.');
+}
+// Back from the viewer: the hands check asks how it went; anything else returns to the Course page
+function crReturn(item){
+  const was=CR.back; CR.back=null;
+  $('crScrim').classList.add('open'); CrIn.ui();
+  if(was==='hands'){
+    const s=Midi.stats;
+    crView('drill'); crDrillStop(); CR.drill={o:{fromSelf:!!CR.draft}, kind:'hands'};
+    $('crDTitle').textContent='How did the hands-together piece go?';
+    $('crDHint').textContent=s&&s.groups ? 'Wait for me: '+s.clean+' of '+s.groups+' right first time.' : 'Be honest: both hands, steady, no stopping?';
+    $('crDStage').textContent=''; $('crDStat').textContent=''; $('crDCheck').textContent=CrIn.label().text;
+    $('crDSelf').hidden=false; $('crDDone').hidden=true;
+    const good=s&&s.groups ? s.clean/s.groups>=0.85 : null;
+    $('crDYes').onclick=()=>crHandsResult(good!==false);
+    $('crDNo').onclick=()=>crHandsResult(false);
+    return;
+  }
+  crView('home'); crLoadSong().then(()=>crRender());
+}
+function crHandsResult(ok){
+  const prof=CR.draft||crProfile(); prof.fast=prof.fast||{}; if(ok) prof.fast.hands='checked';
+  if(!CR.draft) crSaveProfile(prof);
+  $('crDYes').onclick=()=>{ const d=CR.drill; if(d && d.kind==='chords') d.next2(true); };
+  $('crDNo').onclick=()=>{ const d=CR.drill; if(d && d.kind==='chords'){ d.wrongNow=true; d.next2(false); } };
+  const from=CR.drill; CR.drill=null; crDrillBack(from);
+  toast(ok?'Hands together: marked as known.':'Hands together stays on the list. The optional strand 3 can help.');
+}
+
+/* --- wiring --- */
+$('crBtn').onclick=()=>crShow();
+$('crClose').onclick=()=>crHide();
+$('crScrim').addEventListener('click',e=>{ if(e.target===e.currentTarget) crHide(); });
+$('crConnect').onclick=async()=>{ await Midi.connect(); if(Midi.access && !Midi.inputs().length) toast('No MIDI keyboard found. Plug it in and turn it on; Fermata will notice.'); CrIn.ui(); };
+$('crSelfGo').onclick=()=>crSelfStart();
+$('crSongOpen').onclick=()=>crOpenSong();
+$('crMins').value=readPref('md-course-mins')||'20';
+$('crMins').onchange=()=>{ writePref('md-course-mins',$('crMins').value); crRender(); };
+window.FermataCourse={
+  analysis:async()=>{ const an=await crLoadSong(); const o=Object.assign({}, an); delete o.notes; return o; },
+  checklist:async()=>{ await crLoadSong(); return crChecklist(CR.an, crProfile(), crProg()).map(i=>({id:i.id, title:i.title, status:i.status, links:i.links})); },
+  level:async(m)=>{ await crLoadSong(); return crLevel(CR.an, crProfile(), m||20); },
+  xml:()=>songXml(CR.song),
+  played:async()=>{ await crLoadSong(); return songPlayedBars(CR.sc); },
+  rushTarget:()=>CR.drill&&CR.drill.kind==='rush'&&CR.drill.cur?CR.drill.cur.midi:null,
+  chordTarget:()=>CR.drill&&CR.drill.kind==='chords'?[...crChordPcs(CR.drill.seq[CR.drill.i])]:null,
+  lastVel:()=>CR.drill&&CR.drill.lastVel,
+  mode:()=>CrIn.mode(),
+  lastMidi:()=>CR.lastMidi||null,
+  // The microphone's note finder on a made-up piano-like tone (silence, then the note): the notes it reports
+  micTest:(f0)=>{
+    const sr=24000, N=Math.round(sr*0.7), x=new Float32Array(N), out=[];
+    for(let i=Math.round(sr*0.2);i<N;i++){ const t=i/sr, a=0.3*Math.exp(-(t-0.2)*3); x[i]=a*(Math.sin(2*Math.PI*f0*t)+0.5*Math.sin(4*Math.PI*f0*t)+0.25*Math.sin(6*Math.PI*f0*t)); }
+    const saved=RG.cap, keepFn=CrMic.fn; RG.cap={chunks:[], rate:sr, D:1};
+    Object.assign(CrMic,{fn:n=>out.push(n.note), sr, read:0, buf:new Float32Array(0), env:0, lastOn:-1, pend:[], total:0});
+    for(let i=0;i<N;i+=1024){ RG.cap.chunks.push({f:i, d:x.slice(i,i+1024)}); CrMic.tick(); }
+    RG.cap=saved; CrMic.fn=keepFn; return out;
+  },
+  today:()=>[...$('crToday').querySelectorAll('.crgo')].map(b=>b.textContent)
+};
+
 /* ---------- room sound ---------- */
 $('pExpr').addEventListener('change',()=>{
   writePref('md-expr',$('pExpr').value);
@@ -8772,7 +9606,7 @@ function closeViewerPages(){
   if(current){ current.pages.forEach(p=>p.revoke&&URL.revokeObjectURL(p.src)); }
   current=null;
 }
-function closeViewer(){ const toScales=!!(current&&current.item&&current.item.scale); rgAbort(); rhLeave(); Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; if(toScales) scShow(); }
+function closeViewer(){ const toScales=!!(current&&current.item&&current.item.scale), toCourse=typeof CR!=='undefined' && !!CR.back; rgAbort(); rhLeave(); Wake.release(); Practice.stop(); Ink.setMode(false); Midi.stop(); closeSheets(); renderLibrary(); setFocus(false); if(Rec.mr) recStop(); recDiscard(); Player.unload(); Metro.stop(); $('viewer').classList.remove('open'); closeViewerPages(); $('pages').textContent=''; document.title='Fermata'; if(toScales) scShow(); if(toCourse) crReturn(); }
 $('vBack').onclick=closeViewer;
 document.addEventListener('keydown',e=>{
   const inField=/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
