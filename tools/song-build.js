@@ -20,6 +20,7 @@ const SONG={
   title:'The Entertainer', subtitle:'A Ragtime Two Step', composer:'Scott Joplin',
   rights:'Public domain. Score from the Mutopia Project (Mutopia-2008/12/21-263), from the 1902 John Stark & Son edition.',
   tempo:72,
+  fingering:path.join(ROOT,'songs/entertainer/fingering.txt'),
 };
 const DIV=12;                 // MusicXML divisions per quarter note
 const BAR=DIV*2;              // 2/4
@@ -412,8 +413,9 @@ function noteXml(e, v, staff, stem, beam){
   for(const d of dirs) x+='      '+d+'\n';
   const ty=e.type, dots='<dot/>'.repeat(e.dots||0);
   if(e.rest || e.space){
-    if(e.space){ return x+`      <forward><duration>${e.dur}</duration><voice>${v}</voice><staff>${staff}</staff></forward>\n`; }
-    return x+`      <note><rest/><duration>${e.dur}</duration><voice>${v}</voice><type>${ty}</type>${dots}<staff>${staff}</staff></note>\n`;
+    const ott=e.ottavaStop?`      <direction placement="above"><direction-type><octave-shift type="stop" size="8"/></direction-type><staff>${staff}</staff></direction>\n`:'';
+    if(e.space){ return x+`      <forward><duration>${e.dur}</duration><voice>${v}</voice><staff>${staff}</staff></forward>\n`+ott; }
+    return x+`      <note><rest/><duration>${e.dur}</duration><voice>${v}</voice><type>${ty}</type>${dots}<staff>${staff}</staff></note>\n`+ott;
   }
   const notes=e.notes.slice().sort((a,b)=>midiOf(a)-midiOf(b));
   notes.forEach((p,k)=>{
@@ -429,6 +431,7 @@ function noteXml(e, v, staff, stem, beam){
     if(!k && beam){ n+=`<beam number="1">${beam[0]}</beam>`; if(beam[1]) n+=`<beam number="2">${beam[1]}</beam>`; }
     const nots=[];
     if(tStop) nots.push('<tied type="stop"/>'); if(tStart) nots.push('<tied type="start"/>');
+    if(p.finger && !tStop) nots.push('<technical><fingering>'+p.finger+'</fingering></technical>');
     if(!k){ if(e.slurStart) nots.push('<slur type="start" number="1"/>'); if(e.slurStop) nots.push('<slur type="stop" number="1"/>');
       const arts=[]; if(e.marcato) arts.push('<strong-accent type="up"/>'); if(e.accent) arts.push('<accent/>'); if(e.staccato) arts.push('<staccato/>');
       if(arts.length) nots.push('<articulations>'+arts.join('')+'</articulations>'); }
@@ -438,6 +441,106 @@ function noteXml(e, v, staff, stem, beam){
   });
   if(e.ottavaStop) x+=`      <direction placement="above"><direction-type><octave-shift type="stop" size="8"/></direction-type><staff>${staff}</staff></direction>\n`;
   return x;
+}
+
+// ---------- fingering for the tricky bars (Fermata's own; the 1902 edition has none) ----------
+// songs/<id>/fingering.txt, one line per bar and hand:  13 R: E5@0=3 C5@1=1 ...
+// note@sixteenth=finger, the sixteenth counted 0-7 from the start of the 2/4 bar. Every entry must name a note
+// that's really there (that hand, that moment, that pitch), or the build stops.
+const NAME_RE=/^([A-G])(#|b)?(-?\d)$/;
+function applyFingering(parts, file){
+  if(!fs.existsSync(file)) return {bars:[], count:0};
+  const byHand={R:parts[0], L:parts[1]}, bars=new Set(); let count=0;
+  fs.readFileSync(file,'utf8').split(/\r?\n/).forEach((line,ln)=>{
+    line=line.replace(/(^|\s)#.*$/,'').trim(); if(!line) return;   // a comment starts with # (D#4 is a note)
+    const m=/^(\d+)\s+([RL]):\s*(.*)$/.exec(line); if(!m) throw new Error('fingering line '+(ln+1)+': '+line);
+    const bar=+m[1], P=byHand[m[2]], t0=(bar-1)*BAR;
+    for(const tok of m[3].split(/\s+/).filter(Boolean)){
+      const q=/^([^@]+)@(\d)=([1-5])$/.exec(tok); if(!q) throw new Error('fingering line '+(ln+1)+': '+tok);
+      const nm=NAME_RE.exec(q[1]); if(!nm) throw new Error('fingering note '+q[1]);
+      const want={L:'CDEFGAB'.indexOf(nm[1]), alt:nm[2]==='#'?1:nm[2]==='b'?-1:0, oct:+nm[3]}, pos=t0+(+q[2])*3;
+      const e=P.events.find(e=>e.pos===pos && e.notes.some(p=>midiOf(p)===midiOf(want) && p.L===want.L));
+      if(!e) throw new Error('fingering: bar '+bar+' '+m[2]+' has no '+q[1]+' at sixteenth '+q[2]);
+      e.notes.find(p=>midiOf(p)===midiOf(want) && p.L===want.L).finger=+q[3]; count++; bars.add(bar);
+    }
+  });
+  return {bars:[...bars].sort((a,b)=>a-b), count};
+}
+
+// ---------- the practice versions ("rungs"), made from the score ----------
+// melody  the right hand's top line: at each moment the highest note starting, unless a higher one is still held
+// bass    the left hand's bass notes: on each beat the lowest note; between the beats single notes and octaves
+//         (their lowest note), so a walking line stays; the chords on the "and" are left out
+// lh      the left hand as written · ht1 melody + bass · ht2 melody + left hand
+// A voice that loses notes but keeps others gets rests (or, sharing its staff, invisible space); a voice left with
+// nothing in a bar is dropped there. Marks on dropped notes move to the nearest note kept. Slurs are left out.
+const RUNGS=['melody','bass','lh','ht1','ht2'];
+function rungParts(parts, rung){
+  const clone=P=>Object.assign({}, P, {events:P.events.map(e=>{ const c=Object.assign({}, e, {notes:e.notes.map(p=>Object.assign({},p))}); delete c.tieTo; delete c.tieFrom; delete c.slurStart; delete c.slurStop; return c; })});
+  const T=clone(parts[0]), B=clone(parts[1]), keep=new Set();
+  const sounding=P=>P.events.filter(e=>e.notes.length);
+  const melody=()=>{
+    const ev=sounding(T), done=new Set();
+    for(const e of ev){
+      if(done.has(e.pos)) continue;
+      const start=ev.filter(o=>o.pos===e.pos), held=ev.filter(o=>o.pos<e.pos && o.pos+o.dur>e.pos);
+      const vis=[].concat(...start.map(o=>o.hidden?[]:o.notes)); if(!vis.length) continue;
+      const top=Math.max(...vis.map(midiOf));
+      done.add(e.pos);
+      if(held.some(o=>o.notes.some(p=>midiOf(p)>top))) continue;
+      for(const o of start){ const p=o.hidden?null:o.notes.find(p=>midiOf(p)===top); if(p){ keep.add(p); break; } }
+    }
+  };
+  const bass=()=>{
+    const byPos=new Map();
+    for(const e of sounding(B)) if(!e.hidden) (byPos.get(e.pos)||byPos.set(e.pos,[]).get(e.pos)).push(e);
+    for(const [pos,es] of byPos){
+      const ps=[].concat(...es.map(e=>e.notes)), ms=ps.map(midiOf), lo=Math.min(...ms), hi=Math.max(...ms), n=new Set(ms).size;
+      if(pos%DIV!==0 && !(n===1 || (n===2 && hi-lo===12))) continue;
+      keep.add(ps.find(p=>midiOf(p)===lo));
+    }
+  };
+  const all=P=>sounding(P).forEach(e=>e.notes.forEach(p=>keep.add(p)));
+  if(rung==='melody'||rung==='ht1'||rung==='ht2') melody();
+  if(rung==='bass'||rung==='ht1') bass();
+  if(rung==='lh'||rung==='ht2') all(B);
+  const vkey=e=>(e.part)+':'+e.voice+':'+e.staff+':'+Math.floor(e.pos/BAR);
+  for(const P of [T,B]){
+    for(const e of P.events) if(e.notes.length){ const had=e.notes.length; e.notes=e.notes.filter(p=>keep.has(p)); if(had && !e.notes.length) e.emptied=true; }
+    // which voices still have notes in each bar
+    const live=new Set(P.events.filter(e=>e.notes.length).map(vkey));
+    const dropped=[], kept=[];
+    for(const e of P.events) (live.has(vkey(e))?kept:dropped).push(e);
+    // per staff and bar: how many voices are left
+    const vc=new Map(); for(const k of live){ const [part,v,st,bar]=k.split(':'); const kk=st+':'+bar; vc.set(kk,(vc.get(kk)||0)+1); }
+    for(const e of kept) if(e.emptied){ if((vc.get(e.staff+':'+Math.floor(e.pos/BAR))||0)>1) e.space=true; else e.rest=true; delete e.marcato; delete e.tie; }
+    // marks from dropped notes go to the nearest kept note: starts forward, ends back
+    const order=kept.slice().sort((a,b)=>a.pos-b.pos);
+    const next=pos=>order.find(e=>e.pos>=pos), prev=pos=>{ for(let k=order.length-1;k>=0;k--) if(order[k].pos<=pos) return order[k]; return null; };
+    for(const e of dropped){
+      const n=next(e.pos), p=prev(e.pos+e.dur-1);
+      if(e.dyn && n && !n.dyn) n.dyn=e.dyn;
+      if(e.words && n) n.words=(n.words||[]).concat(e.words);
+      if(e.wedge && n && !n.wedge) n.wedge=e.wedge;
+      if(e.wedgeStop && p) p.wedgeStop=true;
+      if(e.ottavaStart && n) n.ottavaStart=true;
+      if(e.ottavaStop && p) p.ottavaStop=true;
+    }
+    P.events=kept;
+  }
+  return [T,B];
+}
+// Checks a rung against the score: every note it plays is in the score (same moment, same key, repeats unfolded),
+// and the one-line versions never play two notes at once in a hand
+function checkRung(rung, rparts, fullNotes, spans){
+  const mine=soundingNotes(rparts, spans), have=new Map();
+  for(const n of fullNotes){ const k=n.t+':'+n.midi; have.set(k,(have.get(k)||0)+1); }
+  const bad=mine.filter(n=>{ const k=n.t+':'+n.midi, c=have.get(k)||0; if(!c) return true; have.set(k,c-1); return false; });
+  if(bad.length) throw new Error('rung '+rung+': '+bad.length+' notes not in the score, first at played bar '+(Math.floor(bad[0].t/BAR)+1));
+  const one=(P)=>{ const m=new Map(); for(const n of soundingNotes([P], spans)) m.set(n.t,(m.get(n.t)||0)+1); return [...m.values()].filter(c=>c>1).length; };
+  if(rung==='melody' && one(rparts[0])) throw new Error('rung melody: two notes at once in '+one(rparts[0])+' places');
+  if(rung==='bass' && one(rparts[1])) throw new Error('rung bass: two notes at once in '+one(rparts[1])+' places');
+  return mine.length;
 }
 
 // ---------- build ----------
@@ -469,8 +572,17 @@ function build(){
     process.exit(1);
   }
   console.log('Every note matches the MIDI: pitch, start and length'+(merged?' ('+merged+' unisons between two voices counted once, as the MIDI does)':'')+'.');
+  // Fermata's fingering for the tricky bars, then the score and its practice versions
+  const fing=applyFingering([top,bottom], SONG.fingering);
+  if(fing.count) console.log('Fingering: '+fing.count+' notes in bars '+fing.bars.join(', ')+'.');
   const xml=writeXml([top,bottom], top.marks, top.repeats, top.end);
-  return {xml, bars, notes:mine.length};
+  const rungs={};
+  for(const r of RUNGS){
+    const rp=rungParts([top,bottom], r), n=checkRung(r, rp, mine, spans);
+    rungs[r]=writeXml(rp, top.marks, top.repeats, top.end);
+    console.log('Practice version "'+r+'": '+n+' notes played, every one in the score.');
+  }
+  return {xml, rungs, bars, notes:mine.length};
 }
 
 const r=build();
@@ -483,6 +595,12 @@ const b64=zlib.gzipSync(Buffer.from(r.xml,'utf8'),{level:9}).toString('base64');
 const begin='/*SONG-DATA:'+SONG.id+':BEGIN*/', end='/*SONG-DATA:'+SONG.id+':END*/';
 const i0=src.indexOf(begin), i1=src.indexOf(end);
 if(i0<0 || i1<0){ console.log('Fermata.html has no '+begin+' marker yet; not updated.'); process.exit(0); }
-const out=src.slice(0,i0+begin.length)+"'"+b64+"'"+src.slice(i1);
-if(out!==src){ fs.writeFileSync(html,out); console.log('Updated Fermata.html ('+b64.length+' characters of song data).'); }
+let out=src.slice(0,i0+begin.length)+"'"+b64+"'"+src.slice(i1);
+// The practice versions, all in one compressed block (they share most of their text)
+const rb64=zlib.gzipSync(Buffer.from(JSON.stringify(r.rungs),'utf8'),{level:9}).toString('base64');
+const rbegin='/*SONG-RUNGS:'+SONG.id+':BEGIN*/', rend='/*SONG-RUNGS:'+SONG.id+':END*/';
+const j0=out.indexOf(rbegin), j1=out.indexOf(rend);
+if(j0>=0 && j1>=0) out=out.slice(0,j0+rbegin.length)+"'"+rb64+"'"+out.slice(j1);
+else console.log('Fermata.html has no '+rbegin+' marker yet; practice versions not added.');
+if(out!==src){ fs.writeFileSync(html,out); console.log('Updated Fermata.html ('+b64.length+' characters of song data, '+rb64.length+' of practice versions).'); }
 else console.log('Fermata.html already up to date.');

@@ -165,21 +165,20 @@ test('MIDI first: found by itself, exact keys in Key rush, chords checked, veloc
   await context.close();
 });
 
-test('Today and the song: added to the library with its credit, opened at the opening bars, back to the course', async () => {
+test('Today and the song: added to the library with its credit, back to the course, a section opened looped', async () => {
   const { context, page } = await h.openApp(browser, server.url);
   await openCourse(page);
   const today = await page.evaluate(() => window.FermataCourse.today());
   assert.ok(today.some(t => /self-check/.test(t)) && today.some(t => /Key rush/.test(t)) && today.some(t => /Listen to The Entertainer/.test(t)), today.join(' | '));
   await page.selectOption('#crMins', '30');
   assert.ok((await page.evaluate(() => window.FermataCourse.today())).some(t => /Sight-read/.test(t)));
-  // the opening, looped: the song goes into the library first
-  await page.click('#crToday .crgo >> text=The opening (bars 5–8)');
+  // listening: the song goes into the library first (phase 2: the opening bars are a phrase step on the path)
+  await page.click('#crToday .crgo >> text=Listen to The Entertainer with the score');
   await h.waitForSheet(page);
   const it = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('music-desk'); q.onsuccess = () => { const g = q.result.transaction('scores').objectStore('scores').getAll(); g.onsuccess = () => r(g.result.map(x => ({ title: x.title, composer: x.composer, songId: x.songId, notes: x.notes }))); }; }));
   assert.strictEqual(it.length, 1);
   assert.strictEqual(it[0].songId, 'entertainer'); assert.strictEqual(it[0].composer, 'Scott Joplin');
   assert.match(it[0].notes, /Mutopia Project/);
-  assert.strictEqual(await page.inputValue('#loopA'), '5'); assert.strictEqual(await page.inputValue('#loopB'), '8');
   assert.strictEqual(await page.textContent('#pBpm'), '72');
   // Back: the Course page again, the step ticked, the song now opens instead of being added
   await page.click('#vBack');
@@ -187,9 +186,14 @@ test('Today and the song: added to the library with its credit, opened at the op
   await page.waitForFunction(() => document.querySelectorAll('#crList .critem').length > 10);
   assert.strictEqual(await page.textContent('#crSongOpen'), 'Open the song');
   assert.ok(await page.$('#crToday li.done'));
-  // the song isn't added twice
+  // the song isn't added twice; a section opens looped (the A section, bars 5-21)
   await page.click('#crSongOpen');
   await h.waitForSheet(page);
+  await page.click('#vBack');
+  await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
+  await page.click('#crPath .crsec:nth-child(2) .crsechead button');
+  await h.waitForSheet(page);
+  await page.waitForFunction(() => document.getElementById('loopA').value === '5' && document.getElementById('loopB').value === '21');
   await page.click('#vBack');
   const n = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('music-desk'); q.onsuccess = () => { const g = q.result.transaction('scores').objectStore('scores').count(); g.onsuccess = () => r(g.result); }; }));
   assert.strictEqual(n, 1);

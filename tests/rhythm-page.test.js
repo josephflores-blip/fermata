@@ -290,7 +290,7 @@ test('Learn: every card open from the start, with an example, Hear it and a quiz
   await page.$eval('#rhLevel', el => { el.value = '1'; el.dispatchEvent(new Event('change')); });
   await waitPiece(1); await page.waitForTimeout(400); await closeCard();
   await page.click('#srLearn');
-  assert.equal(await page.locator('#srLearnItems .srcarditem').count(), 34);
+  assert.equal(await page.locator('#srLearnItems .srcarditem').count(), 39, '34, and 5 ragtime cards for the Course (phase 2)');
   await page.locator('#srLearnItems .srcarditem', { hasText: 'Dynamics' }).click();
   assert.equal(await page.textContent('#srCardTitle'), 'Dynamics: pp to ff');
   await page.waitForSelector('#srCardEx svg', { timeout: 30000 });
