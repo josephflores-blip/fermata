@@ -44,12 +44,12 @@ test('The song: inside the app as built from the source, credited, and worked ou
   assert.ok(an.sync.count > 50 && an.sync.bars.length > 30, 'lots of syncopation: ' + an.sync.count);
   assert.ok(an.jumps.L.max >= 12 && an.jumps.L.big > 40, 'a stride left hand');
   assert.ok(an.unique < 92, 'it repeats: ' + an.unique + ' different bars');
-  // the checklist links each item to a Learn card or a strand
+  // the checklist links each item to a Learn card or the unit that trains it (course phase 3)
   const list = await page.evaluate(() => window.FermataCourse.checklist());
   for (const id of ['keys', 'sixteenths', 'sync', 'ties', 'range', 'jumps', 'accidentals', 'repeats', 'dynamics', 'tempo'])
     assert.ok(list.find(i => i.id === id), 'checklist has ' + id);
   assert.ok(list.every(i => i.links.length), 'every item links somewhere');
-  assert.deepStrictEqual(list.find(i => i.id === 'sync').links, [{ learn: 'syncopation' }, { strand: 4 }]);
+  assert.deepStrictEqual(list.find(i => i.id === 'sync').links, [{ learn: 'syncopation' }, { unit: 2 }]);
   // a Learn card opens from the checklist, over the Course page
   await page.click('.critem[data-id="sync"] .crlinks button:first-child');
   await page.waitForFunction(() => document.getElementById('srLearnScrim').classList.contains('open'));
@@ -148,7 +148,7 @@ test('MIDI first: found by itself, exact keys in Key rush, chords checked, veloc
   assert.strictEqual(list.find(i => i.id === 'keys').status, 'yes', 'C and F scales');
   assert.strictEqual(list.find(i => i.id === 'sync').status, 'part', 'from the self-check');
   // a timed Key rush keeps the key speed and its history
-  await page.click('.crstrand[data-n="1"] button');
+  await page.click('#crUnits [data-unit="1"] [data-go="rush"]');
   await page.waitForFunction(() => window.FermataCourse.rushTarget() != null);
   for (let i = 0; i < 5; i++) {
     const want = await page.evaluate(() => window.FermataCourse.rushTarget());
@@ -160,41 +160,53 @@ test('MIDI first: found by itself, exact keys in Key rush, chords checked, veloc
   const prof2 = await page.evaluate(() => JSON.parse(localStorage.getItem('md-course-profile')));
   assert.strictEqual(prof2.keySpeed.n, 5); assert.strictEqual(prof2.keySpeed.via, 'midi');
   await page.click('#crDDone');
-  assert.match(await page.textContent('.crstrand[data-n="6"]'), /Last 2:/);
+  assert.match(await page.textContent('#crUnits [data-unit="1"]'), /last 2: /);
   assert.deepStrictEqual(page.errors, []);
   await context.close();
 });
 
-test('Today and the song: added to the library with its credit, back to the course, a section opened looped', async () => {
+test('Today and the song: added to the library with its credit, back to the course, a section read whole', async () => {
   const { context, page } = await h.openApp(browser, server.url);
   await openCourse(page);
+  // (course phase 3: no listening first; the song's taste is offered, yours to take)
   const today = await page.evaluate(() => window.FermataCourse.today());
-  assert.ok(today.some(t => /self-check/.test(t)) && today.some(t => /Key rush/.test(t)) && today.some(t => /Listen to The Entertainer/.test(t)), today.join(' | '));
-  await page.selectOption('#crMins', '30');
-  assert.ok((await page.evaluate(() => window.FermataCourse.today())).some(t => /Sight-read/.test(t)));
-  // listening: the song goes into the library first (phase 2: the opening bars are a phrase step on the path)
-  await page.click('#crToday .crgo >> text=Listen to The Entertainer with the score');
+  assert.ok(today.some(t => /self-check/.test(t)) && today.some(t => /Key rush/.test(t)) && today.some(t => /Optional: a taste of the song, bars 5–8, right hand, in Read/.test(t)), today.join(' | '));
+  assert.ok(!today.some(t => /Listen/.test(t)), today.join(' | '));
+  // the song goes into the library, with its credit
+  await page.click('#crSongOpen');
   await h.waitForSheet(page);
   const it = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('music-desk'); q.onsuccess = () => { const g = q.result.transaction('scores').objectStore('scores').getAll(); g.onsuccess = () => r(g.result.map(x => ({ title: x.title, composer: x.composer, songId: x.songId, notes: x.notes }))); }; }));
   assert.strictEqual(it.length, 1);
   assert.strictEqual(it[0].songId, 'entertainer'); assert.strictEqual(it[0].composer, 'Scott Joplin');
   assert.match(it[0].notes, /Mutopia Project/);
   assert.strictEqual(await page.textContent('#pBpm'), '72');
-  // Back: the Course page again, the step ticked, the song now opens instead of being added
+  // Back: the Course page again; the song now opens instead of being added
   await page.click('#vBack');
   await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
   await page.waitForFunction(() => document.querySelectorAll('#crList .critem').length > 10);
   assert.strictEqual(await page.textContent('#crSongOpen'), 'Open the song');
+  // a step of Today: the taste opens in Read; back, it's ticked
+  await page.click('#crToday .crgo >> text=Optional: a taste of the song, bars 5–8, right hand, in Read');
+  await page.waitForSelector('#crPanel:not([hidden])', { timeout: 30000 });
+  await h.waitForSheet(page);
+  await page.click('#crPBack');
+  await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
   assert.ok(await page.$('#crToday li.done'));
-  // the song isn't added twice; a section opens looped (the A section, bars 5-21)
+  // the song isn't added twice; a section is read whole, in Read (the A section, bars 5-21)
   await page.click('#crSongOpen');
   await h.waitForSheet(page);
   await page.click('#vBack');
   await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
-  await page.click('#crPath .crsec:nth-child(2) .crsechead button');
+  await page.click('#crUnits [data-unit="6"] [data-go="open"]');
+  await page.waitForFunction(() => !document.getElementById('crPathBox').hidden);
+  await page.click('#crPath [data-whole="w5"]');
+  await page.waitForSelector('#crPanel:not([hidden])', { timeout: 30000 });
   await h.waitForSheet(page);
-  await page.waitForFunction(() => document.getElementById('loopA').value === '5' && document.getElementById('loopB').value === '21');
-  await page.click('#vBack');
+  const st = await page.evaluate(() => window.FermataCourse.stage());
+  assert.strictEqual(st.pid, 'w5'); assert.strictEqual(st.rid, 'full'); assert.deepStrictEqual([st.bars[0], st.bars[st.bars.length - 1]], [5, 21]);
+  assert.strictEqual(await page.isVisible('#pbar .pin'), false, 'no play button in Read');
+  await page.click('#crPBack');
+  await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
   const n = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('music-desk'); q.onsuccess = () => { const g = q.result.transaction('scores').objectStore('scores').count(); g.onsuccess = () => r(g.result); }; }));
   assert.strictEqual(n, 1);
   assert.deepStrictEqual(page.errors, []);

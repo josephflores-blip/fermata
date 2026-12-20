@@ -14,10 +14,17 @@ let server, browser;
 before(async () => { server = await h.startServer(); browser = await h.launch(); });
 after(async () => { await browser?.close(); server?.stop(); });
 
+// (course phase 3: the song's unit is unit 6; it opens itself later, or when you open it)
 async function openCourse(page) {
   await page.click('#crBtn');
   await page.waitForFunction(() => document.querySelectorAll('#crPath .crphrase').length > 10, null, { timeout: 30000 });
+  if (await page.evaluate(() => document.getElementById('crPathBox').hidden)) {
+    await page.click('#crUnits [data-unit="6"] [data-go="open"]');
+    await page.waitForFunction(() => !document.getElementById('crPathBox').hidden);
+  }
 }
+// The honest question after a take, answered
+const answer = (page, a) => page.evaluate(a => [...document.querySelectorAll('#rgCourse .crask button')].find(b => b.textContent === a).click(), a);
 // The notes of one bar in a MusicXML: [{p:'C3', staff, voice, t (in quarters), rest}]
 const barNotes = (xml, bar) => {
   const d = new DOMParser().parseFromString(xml, 'application/xml');
@@ -54,12 +61,14 @@ test('The path: phrases from the score, practice versions made from it, tricky b
   assert.deepStrictEqual(all, Array.from({ length: 92 }, (_, i) => i + 1));
   // the practice versions: notes from the score, thinned
   const rx = {};
-  for (const r of ['melody', 'bass', 'lh', 'ht1', 'ht2']) rx[r] = await page.evaluate(r => window.FermataCourse.rungXml(r), r);
+  for (const r of ['melody', 'bass', 'lh', 'rh', 'ht1', 'ht2']) rx[r] = await page.evaluate(r => window.FermataCourse.rungXml(r), r);
   const pitches = (xml, bar, staff) => page.evaluate(([x, b, s, f]) => eval(f)(x, b).filter(n => n.staff === s && !n.rest && !n.hidden && !n.tieStop).map(n => n.p + '@' + n.t), [xml, bar, staff, barNotes.toString()]);
   assert.deepStrictEqual(await pitches(rx.bass, 5, 2), ['C3@0', 'G2@1'], 'bar 5 bass: the bass notes on the beats');
   assert.deepStrictEqual(await pitches(rx.melody, 5, 2), [], 'the melody has no left hand');
   assert.deepStrictEqual(await pitches(rx.melody, 7, 1), ['E6@0', 'C6@0.25', 'D6@0.5', 'E6@0.75', 'B5@1.25', 'D6@1.5'], 'bar 7 melody: the top of each octave');
   assert.deepStrictEqual(await pitches(rx.lh, 5, 2), await pitches(await page.evaluate(() => window.FermataCourse.xml()), 5, 2), 'left hand as written');
+  assert.deepStrictEqual(await pitches(rx.rh, 7, 1), await pitches(await page.evaluate(() => window.FermataCourse.xml()), 7, 1), 'right hand as written (course phase 3)');
+  assert.deepStrictEqual(await pitches(rx.rh, 7, 2), [], 'the right hand has no left hand');
   assert.deepStrictEqual(await pitches(rx.ht1, 5, 2), ['C3@0', 'G2@1'], 'hands together, simple: melody over the bass notes');
   // one line at a time in the melody, everywhere
   const poly = await page.evaluate(([x, f]) => { const d = new DOMParser().parseFromString(x, 'application/xml'); let bad = []; for (const m of d.querySelectorAll('measure')) { const ns = eval(f)(x, +m.getAttribute('number')).filter(n => !n.rest && !n.hidden && n.staff === 1); const at = new Map(); ns.forEach(n => at.set(n.t, (at.get(n.t) || 0) + 1)); if ([...at.values()].some(c => c > 1)) bad.push(m.getAttribute('number')); } return bad; }, [rx.melody, barNotes.toString()]);
@@ -78,7 +87,7 @@ test('The path: phrases from the score, practice versions made from it, tricky b
   for (const t of P.tricky) for (const b of t.bars) assert.ok(fingBars.has(b), 'fingering in bar ' + b);
   assert.ok(fs.readFileSync(path.join(h.ROOT, 'songs/entertainer/fingering.txt'), 'utf8').includes("Fermata's suggestion"));
   // the Course page: the next step, every phrase with its steps
-  assert.match(await page.textContent('#crPathNext'), /^A 1 · bars 5–8 · Right hand: the melody at 50%$/);
+  assert.match(await page.textContent('#crPathNext'), /^A 1 · bars 5–8 · Right hand as written at 50%$/);
   assert.match(await page.textContent('#crPathSum'), /^0 of \d+ steps done$/);
   assert.match(await page.textContent('#crTricky'), /Tricky bar 6.*the same bar comes back in 14, 40, 48/);
   assert.deepStrictEqual(page.errors, []);
@@ -89,67 +98,71 @@ test('A phrase step: 50% and its own bar numbers, up the ladder, easier steps, t
   const { context, page } = await h.openApp(browser, server.url);
   await openCourse(page);
   const today = await page.evaluate(() => window.FermataCourse.today());
-  assert.ok(today.includes('Your phrase: A 1, bars 5–8 · Melody · 50%'), today.join(' | '));
+  assert.ok(today.includes('Unit 6, your step: A 1 · bars 5–8 · Right hand as written at 50%'), today.join(' | '));
   await page.click('#crPathGo');
   await page.waitForSelector('#crPanel:not([hidden])', { timeout: 30000 });
   await h.waitForSheet(page);
   const pl = await page.evaluate(() => window.FermataCourse.player());
   assert.strictEqual(pl.bpm, 36); assert.strictEqual(await page.textContent('#pBpm'), '36');
   assert.deepStrictEqual(pl.barNums, [5, 6, 7, 8]); assert.strictEqual(pl.bars, 4);
-  assert.match(await page.textContent('#crPTitle'), /A 1 · bars 5–8 · step 1 of 6: Right hand: the melody/);
-  assert.match(await page.textContent('#crPCheck'), /checks each key and your timing/);
+  assert.match(await page.textContent('#crPTitle'), /A 1 · bars 5–8 · step 1 of 3: Right hand as written/);
+  assert.match(await page.textContent('#crPCheck'), /checks each single note’s key and your timing; octaves and chords for timing only/);
   assert.strictEqual(await page.isVisible('#rhPanel'), false);
   const take = res => page.evaluate(r => window.FermataCourse.take(r), res);
   const st = () => page.evaluate(() => ({ s: window.FermataCourse.stage(), p: window.FermataCourse.progress() }));
-  // a pass: up a step
+  // a pass (the right hand has octaves and chords here, so you're asked about them): up a step
   await take({ accuracy: 0.86, notes: { checked: 10, right: 10 }, pitchOn: true });
+  assert.match(await page.textContent('#rgCourse'), /Be honest: Were the octaves and chords the right keys\?/);
+  await answer(page, 'Yes');
   let s = await st();
-  assert.strictEqual(s.s.pct, 0.6); assert.strictEqual(s.p.p5.melody.best, 0.5);
+  assert.strictEqual(s.s.pct, 0.6); assert.strictEqual(s.p.p5.rh.best, 0.5);
   assert.strictEqual(await page.textContent('#pBpm'), '43');
   assert.match(await page.textContent('#crPMsg'), /Passed at 50%\. Next: 60% \(43 BPM\)\./);
   // stopped early: doesn't count
   await take({ accuracy: 1, notes: { checked: 10, right: 10 }, pitchOn: true, stoppedEarly: true });
-  assert.strictEqual((await st()).p.p5.melody.tries, 1);
+  assert.strictEqual((await st()).p.p5.rh.tries, 1);
   assert.match(await page.textContent('#rgCourse'), /stopped early/);
   // keys wrong: not yet; twice: easier steps offered; three times: the Learn card, noted in the profile
   await take({ accuracy: 0.9, notes: { checked: 10, right: 7 }, pitchOn: true });
   assert.match(await page.textContent('#crPMsg'), /Not yet: some keys weren’t right \(70%\)\./);
   await take({ accuracy: 0.7, notes: { checked: 10, right: 10 }, pitchOn: true });
   const offer = await page.textContent('#crPOffer');
-  assert.ok(/Slower: 50%/.test(offer) && /Half the phrase/.test(offer) && /Notes first/.test(offer), offer);
+  assert.ok(/Slower: 50%/.test(offer) && /The melody alone/.test(offer) && /Melody, notes first/.test(offer) && /Half the phrase/.test(offer), offer);
   await take({ accuracy: 0.7, notes: { checked: 10, right: 10 }, pitchOn: true });
   assert.match(await page.textContent('#crPOffer'), /Learn card: /);
-  // your own word passes it (the self-mark): on to 70%, where this step is done
-  await page.click('#crPSelf');
-  s = await st(); assert.strictEqual(s.p.p5.melody.best, 0.6); assert.strictEqual(s.s.pct, 0.7);
-  await take({ accuracy: 0.9, notes: { checked: 12, right: 12 }, pitchOn: true });
+  // (no "I played it cleanly": only a Read run counts) a pass at 60%, then 70%, where this step is done
+  assert.strictEqual(await page.$('#crPSelf'), null);
+  await take({ accuracy: 0.9, notes: { checked: 12, right: 12 }, pitchOn: true }); await answer(page, 'Yes');
+  s = await st(); assert.strictEqual(s.p.p5.rh.best, 0.6); assert.strictEqual(s.s.pct, 0.7);
+  await take({ accuracy: 0.9, notes: { checked: 12, right: 12 }, pitchOn: true }); await answer(page, 'Yes');
   assert.match(await page.textContent('#crPMsg'), /This step is done\./);
-  assert.match(await page.textContent('#crPOffer'), /Next step: Left hand: the bass notes\..*Go on: Bass.*Keep climbing: 80%/);
-  // on to the bass notes; an easy first pass offers a jump or a skip
+  assert.match(await page.textContent('#crPOffer'), /Next step: Left hand as written\..*Go on: Left hand.*Keep climbing: 80%/);
+  // on to the left hand; an easy first pass (after the honest question) offers a jump or a skip
   await page.click('#crPOffer button:first-of-type');
-  await page.waitForFunction(() => window.FermataCourse.stage() && window.FermataCourse.stage().rid === 'bass');
-  await h.waitForSheet(page);
-  await take({ accuracy: 0.97, notes: { checked: 8, right: 8 }, pitchOn: true });
-  assert.match(await page.textContent('#crPOffer'), /That looked easy\..*Jump to 70%.*Skip ahead: Left hand/);
-  await page.click('#crPOffer >> text=Skip ahead: Left hand');
   await page.waitForFunction(() => window.FermataCourse.stage() && window.FermataCourse.stage().rid === 'lh');
   await h.waitForSheet(page);
-  assert.strictEqual((await st()).p.p5.bass.skipped, true);
-  // the left hand: chords and octaves, so after the timing passes the microphone asks; "Not quite" doesn't pass
-  assert.match(await page.textContent('#crPCheck'), /Octaves and chords: you say/);
-  await take({ accuracy: 0.9, notes: { checked: 5, right: 5 }, pitchOn: true });
+  assert.match(await page.textContent('#crPCheck'), /the key wherever the bass is a single note; octaves and chords for timing only/);
+  await take({ accuracy: 0.97, notes: { checked: 8, right: 8 }, pitchOn: true });
   assert.match(await page.textContent('#rgCourse'), /The microphone can’t tell which keys you pressed here\. Be honest: Were the octaves and chords the right keys\?/);
-  await page.evaluate(() => [...document.querySelectorAll('#rgCourse .crask button')].find(b => b.textContent === 'Not quite').click());
+  await answer(page, 'Yes');
+  assert.match(await page.textContent('#crPOffer'), /That looked easy\..*Jump to 70%.*Skip ahead: Together/);
+  await page.click('#crPOffer >> text=Skip ahead: Together');
+  await page.waitForFunction(() => window.FermataCourse.stage() && window.FermataCourse.stage().rid === 'full');
+  await h.waitForSheet(page);
+  assert.strictEqual((await st()).p.p5.lh.skipped, true);
+  // hands together: timing only, so after the timing passes you're asked; "Not quite" doesn't pass
+  await take({ accuracy: 0.9 });
+  assert.match(await page.textContent('#rgCourse'), /Be honest: Were the keys right in both hands\?/);
+  await answer(page, 'Not quite');
   assert.match(await page.textContent('#crPMsg'), /Not yet: some keys weren’t right\./);
-  await take({ accuracy: 0.9, notes: { checked: 5, right: 5 }, pitchOn: true });
-  await page.evaluate(() => [...document.querySelectorAll('#rgCourse .crask button')].find(b => b.textContent === 'Yes').click());
-  assert.strictEqual((await st()).p.p5.lh.best, 0.5);
+  await take({ accuracy: 0.9 }); await answer(page, 'Yes');
+  assert.strictEqual((await st()).p.p5.full.best, 0.5);
   // back to the course: the steps ticked on the path
   await page.click('#crPBack');
   await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
-  await page.waitForFunction(() => /✓ Melody/.test(document.querySelector('#crPath .crphrase[data-id="p5"]').textContent));
+  await page.waitForFunction(() => /✓ Right hand/.test(document.querySelector('#crPath .crphrase[data-id="p5"]').textContent));
   const row = await page.textContent('#crPath .crphrase[data-id="p5"]');
-  assert.ok(/– Bass/.test(row) && /Left hand 50%/.test(row), row);
+  assert.ok(/– Left hand/.test(row) && /Together 50%/.test(row), row);
   assert.strictEqual(await page.isVisible('#crPanel'), false);
   assert.deepStrictEqual(page.errors, []);
   await context.close();
@@ -173,22 +186,36 @@ test('Easier steps: notes first in an even rhythm, half the phrase, and the as-w
   // the 1st and 2nd endings, one after the other, labelled
   const ex3 = await page.evaluate(() => window.FermataCourse.extract('full', [17, 18, 19, 20, 21]));
   assert.ok(/1st ending/.test(ex3) && /2nd ending/.test(ex3) && !/<repeat /.test(ex3) && !/<ending /.test(ex3));
-  // half the phrase
+  // the easier steps, when you ask: half the phrase
   await page.click('#crPathGo');
   await page.waitForSelector('#crPanel:not([hidden])', { timeout: 30000 });
   await h.waitForSheet(page);
-  await page.click('#crPHalf');
+  await page.click('#crPEasier');
+  await page.click('#crPOffer >> text=Half the phrase');
   await page.waitForFunction(() => window.FermataCourse.stage().v && window.FermataCourse.stage().v.half === 1);
   await h.waitForSheet(page);
   assert.deepStrictEqual((await page.evaluate(() => window.FermataCourse.stage())).bars, [5, 6]);
-  assert.match(await page.textContent('#crPTitle'), /\(half the phrase\)/);
+  assert.match(await page.textContent('#crPTitle'), /easier step: half the phrase/);
   await page.evaluate(() => window.FermataCourse.take({ accuracy: 0.9, notes: { checked: 6, right: 6 }, pitchOn: true }));
+  await answer(page, 'Yes');
   assert.match(await page.textContent('#crPOffer'), /Back to the full phrase/);
-  assert.strictEqual((await page.evaluate(() => window.FermataCourse.progress())).p5.melody.best, 0, 'an easier step doesn’t move the ladder');
+  assert.strictEqual((await page.evaluate(() => window.FermataCourse.progress())).p5.rh.best, 0, 'an easier step doesn’t move the ladder');
+  // the melody alone: one line, so no question about chords
+  await page.click('#crPFull');
+  await page.waitForFunction(() => !window.FermataCourse.stage().v);
+  await h.waitForSheet(page);
+  await page.click('#crPEasier');
+  await page.click('#crPOffer >> text=The melody alone');
+  await page.waitForFunction(() => window.FermataCourse.stage().v && window.FermataCourse.stage().v.rung === 'melody');
+  await h.waitForSheet(page);
+  assert.match(await page.textContent('#crPCheck'), /^The microphone checks each key and your timing\.$/);
+  await page.evaluate(() => window.FermataCourse.take({ accuracy: 0.9, notes: { checked: 6, right: 6 }, pitchOn: true }));
+  assert.strictEqual(await page.$('#rgCourse .crask'), null);
+  assert.match(await page.textContent('#crPMsg'), /Passed the easier step\./);
   // the as-written step: timing only, keys and dynamics by you
   await page.click('#crPBack');
   await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
-  await page.click('#crPath .crphrase[data-id="p5"] .crrung:last-child');
+  await page.click('#crPath .crphrase[data-id="p5"] .crrung[data-rung="full"]');
   await page.waitForFunction(() => window.FermataCourse.stage() && window.FermataCourse.stage().rid === 'full');
   await h.waitForSheet(page);
   assert.match(await page.textContent('#crPCheck'), /timing; which keys and the dynamics: you say\. Dynamics, your call: p in bar 5/);
@@ -207,7 +234,7 @@ test('Easier steps: notes first in an even rhythm, half the phrase, and the as-w
 test('Review my take: Basic Pitch writes the take down, bars to listen to again are flagged, how sure it is', async () => {
   const { context, page } = await h.openApp(browser, server.url);
   await openCourse(page);
-  await page.click('#crPathGo');
+  await page.evaluate(() => window.FermataCourse.open('p5', 'rh', { v: { rung: 'melody' } }));
   await page.waitForSelector('#crPanel:not([hidden])', { timeout: 30000 });
   await h.waitForSheet(page);
   // a made-up take of the melody (bars 5-8 at 50%): bar 6 played a minor 3rd too high, bar 7 left out
@@ -229,9 +256,9 @@ test('Review my take: Basic Pitch writes the take down, bars to listen to again 
   assert.match(txt, /How sure the review is overall: (high|medium|low)\./);
   assert.match(txt, /No flags in bars 5, 8\./);
   assert.strictEqual(await page.locator('#pages .crhint').count(), 2, 'dashed boxes on the two bars');
-  // Loop bar 6: the loop is set on that bar
-  await page.click('#rgReview >> text=Loop bar 6');
-  assert.strictEqual(await page.inputValue('#loopA'), '2'); assert.strictEqual(await page.inputValue('#loopB'), '2');
+  // in Read, a flagged bar is read again (course phase 3), not looped with playback
+  assert.strictEqual(await page.locator('#rgReview >> text=Loop bar 6').count(), 0);
+  assert.strictEqual(await page.locator('#rgReview >> text=Read bar 6 again').count(), 1);
   // the model came from jsDelivr (the old address isn't served), and the take never left the computer
   assert.deepStrictEqual(page.errors, []);
   await context.close();
@@ -281,8 +308,8 @@ test('The song: a section opens looped and scrolled to its bars, the phrases sav
   const { context, page } = await h.openApp(browser, server.url);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openCourse(page);
-  // the D section (bars 76-92), from the path: the song goes into the library and opens on those bars
-  await page.click('#crPath .crsec:last-child .crsechead button');
+  // the D section (bars 76-92) in the song in the library (no longer a Course button: the Course reads it, in Read)
+  await page.evaluate(() => window.FermataCourse.openSong({ loop: [76, 92] }));
   await h.waitForSheet(page);
   await page.waitForFunction(() => document.getElementById('loopA').value === '76' && document.getElementById('loopB').value === '92', null, { timeout: 20000 });
   await page.waitForFunction(() => document.getElementById('vBody').scrollTop > 500, null, { timeout: 10000 });
@@ -298,7 +325,7 @@ test('The song: a section opens looped and scrolled to its bars, the phrases sav
   const n = secs.length;
   await page.click('#vBack');
   await page.waitForFunction(() => document.getElementById('crScrim').classList.contains('open'));
-  await page.click('#crPath .crsec:nth-child(2) .crsechead button');
+  await page.click('#crSongOpen');
   await h.waitForSheet(page);
   assert.strictEqual((await page.evaluate(() => window.FermataCourse.sections())).length, n, 'not added twice');
   await page.click('#vBack');
