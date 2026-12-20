@@ -471,10 +471,11 @@ function applyFingering(parts, file){
 // melody  the right hand's top line: at each moment the highest note starting, unless a higher one is still held
 // bass    the left hand's bass notes: on each beat the lowest note; between the beats single notes and octaves
 //         (their lowest note), so a walking line stays; the chords on the "and" are left out
-// lh      the left hand as written · ht1 melody + bass · ht2 melody + left hand
+// lh      the left hand as written · rh the right hand as written (the treble staff) · ht1 melody + bass
+// ht2     melody + left hand
 // A voice that loses notes but keeps others gets rests (or, sharing its staff, invisible space); a voice left with
 // nothing in a bar is dropped there. Marks on dropped notes move to the nearest note kept. Slurs are left out.
-const RUNGS=['melody','bass','lh','ht1','ht2'];
+const RUNGS=['melody','bass','lh','rh','ht1','ht2'];
 function rungParts(parts, rung){
   const clone=P=>Object.assign({}, P, {events:P.events.map(e=>{ const c=Object.assign({}, e, {notes:e.notes.map(p=>Object.assign({},p))}); delete c.tieTo; delete c.tieFrom; delete c.slurStart; delete c.slurStop; return c; })});
   const T=clone(parts[0]), B=clone(parts[1]), keep=new Set();
@@ -504,6 +505,7 @@ function rungParts(parts, rung){
   if(rung==='melody'||rung==='ht1'||rung==='ht2') melody();
   if(rung==='bass'||rung==='ht1') bass();
   if(rung==='lh'||rung==='ht2') all(B);
+  if(rung==='rh') all(T);
   const vkey=e=>(e.part)+':'+e.voice+':'+e.staff+':'+Math.floor(e.pos/BAR);
   for(const P of [T,B]){
     for(const e of P.events) if(e.notes.length){ const had=e.notes.length; e.notes=e.notes.filter(p=>keep.has(p)); if(had && !e.notes.length) e.emptied=true; }
